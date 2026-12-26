@@ -1,3 +1,4 @@
+import {signCanvas} from './scanLettering.js';
 import {findBrands,suggestedItem} from './scanMatch.js';
 
 let loading;
@@ -50,9 +51,16 @@ function strip(c){
   }
   g.putImageData(pixels,0,0);return t;
 }
-let active=null;
+// Serialize rapid taps on a single browser worker. Clearing a photo drops its queue.
+let generation=0, queue=Promise.resolve(),worker=null, active=null, idleTimer;
+function dispose(){
+  clearTimeout(idleTimer);
+  if(worker)worker.terminate();
+  worker=null;
+}
 export function cancelRead(){
-  if(active){active.stop();active=null}
+  generation++;queue=Promise.resolve();
+  active?.fail(); active=null; dispose();
 }
 // When a tap splits a long word, try a wider band. Inspect only a word
 // that crosses the tap, never the closest brand hiding in a different aisle.
@@ -71,48 +79,73 @@ export function wordAtTap(blocks,x,y,profiles){
     }
   return '';
 }
-export function readNames(c,profiles,expand){
-  cancelRead();
-  let worker,fail,timer,stopped=false;
-  const aborted=new Promise((_,reject)=>{fail=()=>reject(new Error('Reader interrupted'))});
-  const job={stop(){stopped=true;fail();clearTimeout(timer);worker?.terminate()}};
-  active=job;
-  timer=setTimeout(job.stop,45000);
-  async function run(){
-    const library=await ocrLibrary();
-    if(stopped)return;
-    const base=window.location.origin+'/ocr';
-    worker=await library.createWorker('eng',1,{
-      workerPath:base+'/worker.min.js',corePath:base,langPath:base,
-      workerBlobURL:false,cacheMethod:'none',errorHandler:fail
-    });
-    if(stopped){worker.terminate();return}
-    let text='';
-    for(const mode of ['11','7']){
-      await worker.setParameters({tessedit_pageseg_mode:mode});
-      if(stopped)return;
-      const {data}=await worker.recognize(mode==='11'?c:strip(c));
-      if(stopped)return;
-      const value=(data.text||'').trim().slice(0,400);
-      if(value && (mode==='11'||findBrands(profiles,value).length||suggestedItem(value)||!text))text=value;
-      if(findBrands(profiles,text).length)break;
+export function readNames(c,profiles,expand,notify,hasHint=false){
+  const ticket=generation;
+  const result=queue.then(async()=>{
+    if(ticket!==generation)throw Error('Photo changed');
+    clearTimeout(idleTimer);
+    let rejectNow,failed=false;
+    const interrupted=new Promise((_,reject)=>{rejectNow=reject});
+    const job={fail(){failed=true;rejectNow(new Error('Read interrupted'))}};
+    active=job;
+    const limit=setTimeout(job.fail,35000);
+    const current=()=>ticket===generation&&active===job&&!failed;
+    async function recognize(){
+      if(!worker){
+        notify?.('Loading the reader on this device…');
+        const library=await ocrLibrary();
+        if(!current())return;
+        const base=window.location.origin+'/ocr';
+        const opened=await library.createWorker('eng',1,{
+          workerPath:base+'/worker.min.js',corePath:base,langPath:base,
+          workerBlobURL:false,cacheMethod:'none',errorHandler:()=>{if(ticket===generation)active?.fail()}
+        });
+        if(!current()){opened.terminate();return}
+        worker=opened;
+      }
+      const engine=worker;
+      async function read(canvas,mode,options={text:true}){
+        if(!current())throw Error('Photo changed');
+        await engine.setParameters({tessedit_pageseg_mode:mode});
+        if(!current())throw Error('Photo changed');
+        const {data}=await engine.recognize(canvas,{},options);
+        if(!current())throw Error('Photo changed');
+        return data;
+      }
+      notify?.('Reading selected area…');
+      const first=await read(c,'11');
+      let text=(first.text||'').trim().slice(0,400);
+      if(hasHint||findBrands(profiles,text).length)return {text};
+      let area=null;
+      if(expand){
+        notify?.('Checking the line under your tap…');
+        area=expand();
+        const line=signCanvas(area);
+        if(line){
+          const cleaned=await read(line,'7');
+          const value=(cleaned.text||'').trim().slice(0,200);
+          if(findBrands(profiles,value).length)return {text:value,wide:true};
+        }
+      }
+      const second=await read(strip(c),'7');
+      const short=(second.text||'').trim().slice(0,400);
+      if(short&&(findBrands(profiles,short).length||suggestedItem(short)||!text))text=short;
+      if(area&&!findBrands(profiles,text).length){
+        const data=await read(area.canvas,'11',{text:true,blocks:true});
+        const word=wordAtTap(data.blocks,area.x,area.y,profiles);
+        if(word)return {text:word,wide:true};
+      }
+      return {text};
     }
-    if(expand&&!findBrands(profiles,text).length&&!stopped){
-      const area=expand();
-      await worker.setParameters({tessedit_pageseg_mode:'11'});
-      if(stopped)return;
-      const {data}=await worker.recognize(area.canvas,{},{text:true,blocks:true});
-      if(stopped)return;
-      const word=wordAtTap(data.blocks,area.x,area.y,profiles);
-      if(word)return {text:word,wide:true};
+    try{return await Promise.race([recognize(),interrupted])}
+    catch(e){if(active===job)dispose();throw e}
+    finally{
+      clearTimeout(limit);
+      if(active===job){active=null;idleTimer=setTimeout(dispose,25000)}
     }
-    return {text};
-  }
-  return Promise.race([run(),aborted]).finally(()=>{
-    clearTimeout(timer);
-    if(!stopped)worker?.terminate();
-    if(active===job)active=null;
   });
+  queue=result.catch(()=>{});
+  return result;
 }
 
 // Limit the classifier to concrete product descriptors. No brand from appearance alone.
@@ -162,4 +195,5 @@ export function sampleColor(canvas){
   const [name,n]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
   return n>=190?name:'';
 }
+
 
