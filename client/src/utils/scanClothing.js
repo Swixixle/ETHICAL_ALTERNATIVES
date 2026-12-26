@@ -1,0 +1,102 @@
+// Direct listings checked 2026-12-26. Product details are the seller's claims.
+// B Lab profiles and Fair Wear reviews apply to organizations, not individual items.
+const known = {
+  maker:'KNOWN SUPPLY',
+  proof:'https://knownsupply.com/pages/certifications',
+  source:['B Lab · company profile','https://www.bcorporation.net/en-us/find-a-b-corp/company/known-supply/'],
+};
+const patagonia = {
+  maker:'Patagonia',
+  source:['B Lab · company profile','https://www.bcorporation.net/en-us/find-a-b-corp/company/patagonia-inc/'],
+};
+
+export const clothing = [
+  {
+    ...known,
+    match:/\b(sweatshirts?|crewnecks?|crew neck sweatshirts?|pullovers?)\b/,
+    tags:['navy','blue','crew','crewneck','pullover','cotton','organic','unisex','fleece','sweatshirt'],
+    name:'Navy unisex crewneck sweatshirt',
+    detail:'KNOWN SUPPLY lists organic cotton fleece and Fair Trade certification for this crewneck. The fleece is not preshrunk.',
+    product:'https://knownsupply.com/products/unisex-crewneck-sweatshirt-2',
+    focus:['materials','workers'],
+  },
+  {
+    ...known,
+    match:/\b(hoodies?|hoody|hooded sweatshirts?|hooded pullovers?)\b/,
+    tags:['black','hoodie','hooded','cotton','fleece','organic','unisex','sweatshirt'],
+    name:'Black unisex fleece hoodie',
+    detail:'The maker lists 100% organic cotton fleece and identifies this hoodie as GOTS certified. Its disclosures explain the textile standard.',
+    product:'https://knownsupply.com/products/unisex-hoodie-black',
+    focus:['materials'],
+  },
+  {
+    ...known,
+    match:/\b(t[ -]?shirts?|tees?|shirts?)\b/,
+    tags:['unisex','organic','cotton','crew','crewneck','black','tee'],
+    name:'Black unisex crew tee',
+    detail:'The seller lists prewashed organic cotton and Fair Trade certification for this tee. Check your size with the seller.',
+    product:'https://knownsupply.com/products/unisex-t-shirt-black',
+    focus:['materials','workers'],
+  },
+  {
+    match:/\b(t[ -]?shirts?|tees?|shirts?)\b/,
+    tags:['unisex','cotton','short','sleeve','upcycled','ivory','tee'],
+    maker:'GOEX Apparel', name:'Unisex Eco-Cotton short-sleeve tee',
+    detail:'GOEX says the shirts are sewn in Haiti and describes annual pay and benefits reviews. The ivory style blends organic and upcycled cotton. Other colors vary.',
+    product:'https://goexapparel.com/products/unisex-eco-cotton-short-sleeve-tee',
+    proof:'https://goexapparel.com/pages/about',
+    source:['B Lab · company profile','https://www.bcorporation.net/en-us/find-a-b-corp/company/the-go-exchange/'],
+    focus:['workers','materials','production'],
+  },
+  {
+    match:/\b(jeans?|denim pants)\b/,
+    tags:['denim','raw','dry','japanese','straight','regular','mid','waist','selvedge','selvage','organic','cotton'],
+    maker:'Nudie Jeans', name:'Rad Rufus Dry Selvage straight jeans',
+    detail:'Nudie lists Italian production and rigid Japanese denim made from organic cotton. Fair Wear publishes its reviews of the brand’s labor practices.',
+    product:'https://www.nudiejeans.com/en-US/product/rad-rufus-dry-selvage',
+    proof:'https://www.nudiejeans.com/en-US/blog/organic-fairtrade-and-recycled-cotton',
+    source:['Fair Wear · brand performance reports','https://www.fairwear.org/brands/nudie-jeans/'],
+    focus:['materials','workers','production'],
+  },
+  {
+    match:/\b(sneakers?|trainers?|shoes?|footwear)\b/,
+    tags:['low','top','canvas','white','organic','cotton','rubber','sneakers'],
+    maker:'VEJA', name:'Wata II Low white canvas sneakers',
+    detail:'VEJA says these shoes are made in Brazil with organic cotton canvas uppers. The outsole combines Amazonian rubber, synthetic rubber and other materials.',
+    product:'https://www.veja-store.com/en_us/p/wata-ii-low-canvas-white-pierre-PL0101401.html',
+    proof:'https://project.veja-store.com/en/single/coton',
+    source:['B Lab · company profile','https://www.bcorporation.net/en-us/find-a-b-corp/company/veja/'],
+    focus:['materials','production'],
+  },
+  {
+    ...patagonia,
+    match:/\b(leggings?|tights|yoga pants)\b/,
+    tags:['women','womens','athletic','running','yoga','black','recycled','nylon','spandex','high','rise','pocket'],
+    name:'Women’s Maipo 7/8 high-rise tights',
+    detail:'Patagonia lists 81% recycled nylon and 19% spandex for these tights. It says the factory participates in a Fair Trade program that pays a worker premium.',
+    product:'https://www.patagonia.com/product/womens-maipo-7-8-tights/24845.html?dwvar_24845_color=BLK',
+    proof:'https://www.patagonia.com/our-footprint/fair-trade.html',
+    focus:['workers','materials'],
+  },
+  {
+    ...patagonia,
+    match:/\b(shorts|swim trunks)\b/,
+    tags:['men','mens','swim','mesh','lined','recycled','nylon','5','inch','shorts'],
+    name:'Men’s Baggies shorts · 5-inch inseam',
+    detail:'Patagonia says discarded fishing nets supply the recycled nylon shell. It lists a recycled polyester liner and a Fair Trade Certified factory.',
+    product:'https://www.patagonia.com/product/mens-baggies-shorts-5-inch/57022.html',
+    proof:'https://www.patagonia.com/our-footprint/netplus-recycled-fishing-nets.html',
+    focus:['materials','workers'],
+  },
+  {
+    match:/\b(joggers?|jogger pants|sweatpants|sweat pants|lounge pants)\b/,
+    tags:['black','men','mens','cotton','organic','jersey','jogger','pants'],
+    maker:'Harvest & Mill', name:'Men’s black organic cotton joggers',
+    detail:'Harvest & Mill says its cotton is grown and knit in the US and the joggers are sewn in the San Francisco Bay Area.',
+    product:'https://harvestandmill.com/products/pants-black',
+    proof:'https://harvestandmill.com/pages/usa-organic-cotton-supply-chain',
+    source:['Good On You · brand review','https://directory.goodonyou.eco/brand/harvest-and-mill'],
+    focus:['production','materials'],
+  },
+];
+
