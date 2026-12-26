@@ -1,0 +1,33 @@
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY client/package.json ./client/
+COPY server/package.json ./server/
+RUN npm ci --include=dev --no-audit --no-fund
+RUN npm install --prefix /opt/ocr --ignore-scripts --no-audit --no-fund \
+    tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0
+COPY client/index.html client/vite.config.js ./client/
+COPY client/src ./client/src
+RUN mkdir -p client/public/ocr && cp \
+    /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
+    /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \
+    /opt/ocr/node_modules/tesseract.js-core/tesseract-core*.wasm.js \
+    /opt/ocr/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz client/public/ocr/ \
+    && sed -i 's|/src/main.jsx|/src/railway.jsx|' client/index.html \
+    && npm run build && test -s client/dist/ocr/eng.traineddata.gz
+COPY server/railway.mjs ./server/
+COPY server/db/profileBatchManifest.mjs ./server/db/
+COPY server/db/ ./input/server/db/
+COPY db/ ./input/db/
+RUN mkdir -p db && cp -r input/db/profiles_v* db/ && cp -r input/server/db/profiles_* server/db/ \
+    && node server/railway.mjs --check && npm prune --omit=dev --no-audit --no-fund
+
+FROM node:22-bookworm-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/server ./server
+COPY --from=build /app/db ./db
+COPY --from=build /app/client/dist ./client/dist
+USER node
+CMD ["node","server/railway.mjs"]
