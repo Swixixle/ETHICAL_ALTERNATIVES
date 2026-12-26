@@ -1,0 +1,59 @@
+body{background:#0f0f0f}
+.bb-page{--gold:#f8bb50;--line:#343331;--muted:#bdbab2;font-family:'Source Serif 4',Georgia,serif}
+.mast,.mast nav,.buttons,.source{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.mast{justify-content:space-between;padding:13px 4vw;border-bottom:1px solid var(--line)}
+.mast nav{gap:20px}
+.bb-page a{color:var(--gold);text-underline-offset:4px}
+.mast a{text-decoration:none;color:var(--muted);font:600 15px system-ui,sans-serif}
+.mast a[aria-current]{color:#fff1ce;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:8px}
+.mast a.wordmark{color:#fff1ce;font:bold 27px Georgia,serif;letter-spacing:-1px}
+.mast b{color:var(--gold)}
+.archive,.compare,.scanner{width:92%;max-width:1460px;margin:0 auto}
+.archive{height:calc(100dvh - 65px);display:flex;flex-direction:column;min-height:480px}
+.controls{padding-top:20px}
+.controls label{font:600 22px 'Source Serif 4',Georgia,serif;color:#fff1ce}
+.controls label span{margin-left:12px;color:var(--muted);font:13px system-ui,sans-serif}
+.controls .buttons{margin-top:12px}
+.buttons button,.buttons select,.source select,.return,.bb-index p button{border:1px solid #4c4a42;background:#1e1d1b;color:#f9f1dd;font:500 15px system-ui,sans-serif;border-radius:7px;min-height:44px;padding:10px 16px;cursor:pointer}
+.buttons button:hover,.buttons select:hover{border-color:var(--gold)}
+.buttons .primary,.buttons button[aria-pressed=true]{background:var(--gold);color:#18140e;font-weight:650}
+.buttons #search[type=search]{flex:1 1 290px;min-width:0;width:100%;height:46px;padding:12px 16px;font:16px system-ui,sans-serif;border-radius:7px!important;background:#1a1918!important;border:1px solid #48463e!important}
+.buttons #search::placeholder{color:#aaa49b}
+.bb-page :focus-visible{outline:2px solid var(--gold)!important;outline-offset:2px}
+.notice,.source p{font:14px/1.45 system-ui,sans-serif;color:var(--muted)}
+.notice{margin:14px 0}
+.columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,28%) minmax(0,1fr);border-top:1px solid var(--line)}
+.columns .bb-index,.columns .bb-detail-col{max-height:none;min-width:0;overflow-wrap:anywhere}
+.bb-index p{padding:14px}
+.bb-index-item{font-size:16px;font-weight:500;justify-content:space-between;min-height:49px}
+.bb-index-item small{color:var(--gold);font:11px system-ui,sans-serif;white-space:nowrap}
+.source{justify-content:space-between;font:13px/1.5 system-ui,sans-serif;border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:22px}
+.source p{margin:0;order:3;width:100%}
+.source label,.source select{font:14px system-ui,sans-serif}
+.source select{padding:6px;min-height:38px}
+details{margin-bottom:22px;color:#dedbd0;font:14px/1.5 system-ui,sans-serif}
+details summary{cursor:pointer}
+details a{display:block;margin:8px 0}
+.bb-dossier__tab{color:#b7b5ae;padding:11px 10px;font-size:12px}
+.bb-dossier__badge:before{content:"Archived rating · "}
+.return{display:none}
+.intro{margin:clamp(10px,6vh,80px) auto;width:92%;max-width:740px}
+.intro small,.compare small{font:500 12px 'IBM Plex Mono',monospace;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+.intro h1,.compare h1{font:normal clamp(36px,5vw,61px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:18px 0;color:#fff5dc}
+.intro p,.compare p{font-size:19px;line-height:1.6;max-width:720px;color:#c6c3bc}
+.compare,.scanner{max-width:1040px;margin:36px auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px}
+.pair label{background:#1a1917;padding:20px;border:1px solid #383733;border-radius:12px}
+.pair textarea{display:block;resize:vertical;font:20px/1.4 Georgia,serif!important;width:100%;padding:14px;min-height:145px;margin:12px 0}
+.pair output{display:block;text-transform:capitalize;font:bold 19px system-ui,sans-serif;color:#abdcc1}
+.compare p.note{border-left:3px solid var(--gold);padding:10px 18px}
+@media(max-width:760px){
+  .mast{padding:13px 4%}.mast a.wordmark{font-size:23px}.mast nav{gap:12px}.mast nav a{font-size:13px}
+  .controls label span{display:block;margin:4px 0 0}
+  .archive{height:auto}.controls .buttons>*{flex:1 auto}.buttons button,.buttons select{padding:10px;font-size:14px}
+  .columns,.pair{display:block}.columns .bb-index,.columns .bb-detail-col{overflow:visible;max-height:none}
+  .showing .bb-index,.archive:not(.showing) .bb-detail-col,.showing .controls{display:none}
+  .columns .bb-detail-col{padding:16px 0 50px}.return{display:inline-block;margin-bottom:18px}
+  .pair label{display:block;margin:10px 0}.intro{margin-top:0}.bb-dossier__tab{letter-spacing:.05em}
+  .notice{font-size:13px}
+}
