@@ -110,9 +110,10 @@ app.get('/api/library/:slug',(req,res)=>{
   res.json({profile:rows[0], versions:rows,research:recovered.get(req.params.slug.toLowerCase())});
 });
 app.use('/api',(_,res)=>res.status(404).json({error:'This archive supports read-only profile lookups.'}));
+app.use('/vision',express.static(join(dist,'vision'),{maxAge:'7d'}));
 app.use('/ocr',express.static(join(dist,'ocr'),{maxAge:'7d'}));
 app.use(express.static(dist,{index:false,redirect:false}));
-app.get(['/','/library','/black-book','/black-book/:slug','/research','/research/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
+app.get(['/','/scan','/library','/black-book','/black-book/:slug','/research','/research/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
 app.use((_,res)=>res.status(404).type('text').send('Not found'));
 if (process.argv.includes('--check')) {
   if (!groups.has('amazon') || !groups.has('walmart') || !existsSync(join(dist,'index.html'))) throw new Error('Missing required archives or client build');
