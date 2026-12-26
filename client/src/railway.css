@@ -35,7 +35,7 @@ details{margin-bottom:22px;color:#dedbd0;font:14px/1.5 system-ui,sans-serif}
 details summary{cursor:pointer}
 details a{display:block;margin:8px 0}
 .bb-dossier__tab{color:#b7b5ae;padding:11px 10px;font-size:12px}
-.bb-dossier__badge:before{content:"Archived rating · "}
+.bb-dossier__badge{white-space:normal;max-width:100%}
 .return{display:none}
 .intro{margin:clamp(10px,6vh,80px) auto;width:92%;max-width:740px}
 .intro small,.compare small{font:500 12px 'IBM Plex Mono',monospace;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
