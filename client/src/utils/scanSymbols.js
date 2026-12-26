@@ -1,6 +1,7 @@
+import {markHints} from './scanMarks.js';
 // Small set of shape hints on the selected crop. Never a verified brand.
 // No color-only assignments. Multiple distinct matches cause abstention.
-export function scanSymbols(canvas) {
+export function scanSymbols(canvas,point=null) {
   try {
     if (!canvas || Math.min(canvas.width,canvas.height) < 24) return [];
     const scale = Math.min(1, 280/Math.max(canvas.width,canvas.height));
@@ -10,7 +11,9 @@ export function scanSymbols(canvas) {
     small.width=w; small.height=h;
     const ctx=small.getContext('2d',{willReadFrequently:true});
     ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0,w,h);
-    return scanPixels(ctx.getImageData(0,0,w,h).data,w,h);
+    const data=ctx.getImageData(0,0,w,h).data;
+    if(point)return markHints(data,w,h,point);
+    return scanPixels(data,w,h);
   } catch { return []; }
 }
 
@@ -22,7 +25,7 @@ export function scanPixels(pixels,w,h) {
   for(let i=0;i<n;i++){
     const r=pixels[4*i],g=pixels[4*i+1],b=pixels[4*i+2];
     const min=Math.min(r,g,b),max=Math.max(r,g,b);
-    if(r>138 && g<r*.52 && b<r*.48) colors[i]=1;
+    if(r>117 && g<r*.54 && b<r*.61) colors[i]=1;
     else if(g>118 && r>g*.29 && r<g*.91 && b<g*.47) colors[i]=2;
     else if(b>125 && r<b*.47 && g>b*.40 && g<b*.89) colors[i]=3;
     else if(r>150 && g>r*.57 && g<r*.92 && b<g*.45) colors[i]=4;
@@ -57,22 +60,43 @@ export function scanPixels(pixels,w,h) {
     return x<0||x>=w||y<0||y>=h?0:mask[y*w+x];
   }
   // Look for a circular red ring separated from the red center by a light band.
-  const squares=[[],[],[],[],[]];
+  const squares=[[],[],[],[],[]],gold=[];
   components(colors,p=>{
     const {width,height,x,y,color,fill}=p;
+    if(color===4&&width>4&&height>4&&fill>.26&&fill<.95&&Math.max(width,height)>10)gold.push(p);
     if(width>=9 && width>Math.min(w,h)*.08 && width/height>.88 && width/height<1.14 && fill>.91)
       squares[color].push(p);
     if(color!==1 || !nearCenter(x,y) || width/height<.84 || width/height>1.18 ||
        width<Math.max(28,Math.min(w,h)*.20)||fill<.34||fill>.56)return;
-    let hits=0;
+    let hits=0,ring=0;
     for(let j=0;j<36;j++){
       const a=2*Math.PI*j/36,dx=Math.cos(a)*width/2,dy=Math.sin(a)*height/2;
       const red=r=>at(colors,x+r*dx,y+r*dy)===1;
       const white=r=>at(contrast,x+r*dx,y+r*dy)===1;
+      // Raised lettering casts a shadow in the white gap. Require a closed
+      // ring, separate center and separate outer background even in shade.
+      if(red(.13)&&red(.22)&&!red(.48)&&!red(.56)&&red(.78)&&red(.9)&&!red(1.13))ring++;
       if(red(.15)&&red(.25)&&white(.43)&&white(.55)&&red(.75)&&red(.9)&&white(1.08))hits++;
     }
-    if(hits>=32)hints.set('target','Red bullseye pattern · check the mark');
+    if(hits>=32||ring>=27)hints.set('target','Red bullseye pattern · check the mark');
   });
+  // Six separate yellow rays, with a clear hub and equal spacing.
+  // Opposite vertical arms give a center and scale for the other four.
+  if(gold.length>=6&&gold.length<60)for(const top of gold)for(const bottom of gold){
+    const r=(bottom.y-top.y)/2,cx=(top.x+bottom.x)/2,cy=top.y+r;
+    if(r<Math.max(13,.09*Math.min(w,h))||!nearCenter(cx,cy)||Math.abs(top.x-bottom.x)>.3*r)continue;
+    let found=0;
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3,dx=Math.sin(angle)*r,dy=-Math.cos(angle)*r;
+      if(!gold.some(g=>Math.hypot(g.x-cx-dx,g.y-cy-dy)<r*.21&&
+        Math.abs(g.width-(.25*r+Math.abs(dx)*.57))<r*.28&&
+        Math.abs(g.height-(.25*r+Math.abs(dy)*.57))<r*.28))break;
+      if(at(colors,cx+.36*dx,cy+.36*dy)===4||at(colors,cx+dx,cy+dy)!==4||
+         at(colors,cx+1.25*dx,cy+1.25*dy)!==4)break;
+      found++;
+    }
+    if(found===6&&at(colors,cx,cy)!==4)hints.set('walmart','Six yellow rays · check the mark');
+  }
   // The four panes must have the correct color order, area, position and gaps.
   for(const r of squares[1]){
     const side=(r.width+r.height)/2;
@@ -113,6 +137,8 @@ export function scanPixels(pixels,w,h) {
     }
     hints.set('nike','Curved check shape · check the mark');
   });
+  for(const other of markHints(pixels,w,h))hints.set(other.slug,other.reason);
   if(hints.size!==1)return [];
   return Array.from(hints,([slug,reason])=>({slug,reason}));
 }
+
