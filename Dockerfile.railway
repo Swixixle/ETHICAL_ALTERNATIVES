@@ -6,8 +6,16 @@ COPY server/package.json ./server/
 RUN npm ci --include=dev --no-audit --no-fund
 RUN npm install --prefix /opt/ocr --ignore-scripts --no-audit --no-fund \
     tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0
+# Optional on-device item recognition. Self-host pinned runtime and model assets.
+RUN npm install --prefix /opt/vision --ignore-scripts --no-audit --no-fund @mediapipe/tasks-vision@0.10.22-rc.20250304
+RUN mkdir -p client/public/vision && cp -R /opt/vision/node_modules/@mediapipe/tasks-vision/wasm /opt/vision/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs client/public/vision/ \
+    && node --input-type=module -e "import {writeFileSync} from 'node:fs'; const r=await fetch('https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/latest/efficientnet_lite0.tflite',{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(String(r.status)); writeFileSync('client/public/vision/model.tflite',Buffer.from(await r.arrayBuffer()))" \
+    && echo "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16  client/public/vision/model.tflite" | sha256sum -c - \
+    && cp /usr/share/common-licenses/Apache-2.0 client/public/vision/LICENSE.txt
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
+COPY server/scan-tests.mjs ./server/
+RUN node server/scan-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
     /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
     /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \
