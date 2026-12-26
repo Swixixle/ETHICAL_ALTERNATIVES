@@ -144,3 +144,60 @@ test('taps stay in bounds on portraits, panoramas and edges',()=>{
     assert(a.w<b.w);
   }
 });
+
+import {letterLine} from '../client/src/utils/scanLettering.js';
+import {catalog,suggestions,themes} from '../client/src/utils/scanCatalog.js';
+
+test('straighten a high-contrast line without pulling in the row above',()=>{
+  const w=200,h=146,p=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const letter=(x>=20&&x<169&&(x-20)%27<18);
+    const light=letter&&Math.abs(y-(64+.21*x))<13;
+    const red=letter&&Math.abs(y-22)<10;
+    p.set(light?[248,248,248,255]:red?[228,25,24,255]:[80,99,155,255],(y*w+x)*4);
+  }
+  const row=letterLine(p,w,h,90,82);
+  assert.equal(row.count,6);
+  assert.equal(row.tone,1);
+  assert(Math.abs(row.tilt-.21)<.03);
+  assert.equal(letterLine(p,w,h,90,22).tone,2);
+  assert.equal(letterLine(p,w,h,80,137),null);
+});
+test('a missing spoke or an extra filled center cancels a six-ray mark',()=>{
+  const rays=(missing=false,center=false)=>(x,y)=>{
+    const u=x-W/2,v=y-W/2;
+    if(center&&Math.hypot(u,v)<29)return 0xf7bb10;
+    for(let k=missing?1:0;k<6;k++){
+      const a=k*Math.PI/3,s=Math.sin(a),c=Math.cos(a),r=u*s-v*c;
+      if(r>28&&r<66&&Math.abs(u*c+v*s)<4+r*.056)return 0xf7bb10;
+    }
+    return 0x1d5ba9;
+  };
+  expectMark(rays(),'walmart');
+  expectMark(rays(true));expectMark(rays(false,true));
+});
+test('catalog requires distinct product URLs and documented topic links',()=>{
+  assert(catalog.length>=27);
+  assert.equal(catalog.length,new Set(catalog.map(p=>p.product)).size);
+  for(const m of catalog){
+    assert(m.name&&m.maker&&m.focus.length&&m.detail);
+    assert(m.focus.every(k=>Object.hasOwn(themes,k)));
+    assert.notEqual(m.product,m.proof);
+    for(const href of [m.product,m.proof,...(m.source?[m.source[1]]:[])]){
+      const u=new URL(href);
+      assert.equal(u.protocol,'https:');
+      assert(!u.searchParams.has('ref')&&!u.searchParams.has('affiliate'));
+    }
+    if(m.source)assert.notEqual(new URL(m.product).hostname,new URL(m.source[1]).hostname);
+  }
+});
+test('style matching keeps ownership and product terms separate',()=>{
+  assert.equal(suggestions('navy sweatshirt')[0].maker,'KNOWN SUPPLY');
+  assert(suggestions('black hoodie').length>=2);
+  assert(suggestions('black hoodie','Known Supply Inc.').every(m=>m.maker!=='KNOWN SUPPLY'));
+  assert(suggestions('vegan sneakers').every(m=>!m.tags.includes('leather')));
+  assert(suggestions('coffee').some(m=>m.focus.includes('ownership')));
+  assert(suggestions('coffee mug').length&&suggestions('coffee mug').every(m=>m.tags.includes('mug')));
+  assert(suggestions('canvas tote bag').length>=2);
+  for(const name of ['coffee table','bottle cap','shoe laces','sticker','coffee maker','baby bottle','bagel']) assert.deepEqual(suggestions(name),[],name);
+});
