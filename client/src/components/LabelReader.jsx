@@ -91,20 +91,25 @@ export default function LabelReader({profiles,Report}){
     try{
       const c=getCrop(img.current,box);
       const key=++id.current;
-      const hints=scanSymbols(c).flatMap(h=>{
+      let marks=scanSymbols(c);
+      if(point&&!marks.length){
+        const scene=getCrop(img.current,full,300);
+        marks=scanSymbols(scene,point);
+      }
+      const hints=marks.flatMap(h=>{
         const row=profiles.find(p=>p.slug===h.slug);
         return row?[{...h,name:row.name,level:'possible'}]:[];
       });
       const pin={...empty,id:key,box,hints,color:sampleColor(c),busy:true,
-        thumb:getCrop(img.current,box,170).toDataURL('image/jpeg',.88)};
+        status:'Waiting for the previous selection…',thumb:getCrop(img.current,box,170).toDataURL('image/jpeg',.88)};
       setPins(list=>[...list.filter(p=>p.box&&p.id!==same?.id),pin]);choose(key);
       const source=img.current;
       const wide=point&&!hints.length?widerBox(point,source.naturalWidth/source.naturalHeight):null;
       const expand=wide?()=>{
-        const canvas=getCrop(source,wide,1650);
+        const canvas=getCrop(source,wide,1240);
         return {canvas,x:canvas.width*(point.x-wide.x)/wide.w,y:canvas.height*(point.y-wide.y)/wide.h};
       }:null;
-      readNames(c,profiles,expand).then(({text,wide:found})=>{
+      readNames(c,profiles,expand,status=>mark(key,{status}),hints.length>0).then(({text,wide:found})=>{
         const extended=found?{box:wide,initialBox:box,thumb:getCrop(source,wide,170).toDataURL('image/jpeg',.88),color:sampleColor(getCrop(source,wide,150))}:{};
         mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:text||''}),...(p.edited?{}:{item:suggestedItem(text)})}));
       })
@@ -112,7 +117,7 @@ export default function LabelReader({profiles,Report}){
     }catch{setError('Unable to read that area. Try a smaller image or type the name.')}
   }
   function remove(){
-    if(active.busy)cancelRead();
+    if(active.busy&&pins.length===1)cancelRead();
     const rest=pins.filter(p=>p.id!==active.id);
     setPins(rest.length?rest:[empty]);choose(rest.at(-1)?.id||0);setError('');
   }
@@ -179,8 +184,8 @@ export default function LabelReader({profiles,Report}){
           <input id="brand-read" className="lens-input" value={active.text.replace(/\s*\n\s*/g,' ')} maxLength={400} autoComplete="off" spellCheck="false"
             onChange={e=>corrected(e.target.value)} placeholder={active.busy?'Reading…':'e.g. Patagonia or Nike'}/>
           <div role="status" className="lens-note">
-            {active.busy?'Reading on this device…':active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
-            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?'No clear match. Draw a box around the full name or type it above.':(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
+            {active.busy&&!hits.length?active.status:active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
+            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name or type it above.':'No match in this archive. Try another spelling or search by style.'):(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
           </div>
           {hits.map(h=><button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
             <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>Confirm →</b>
@@ -206,15 +211,16 @@ export default function LabelReader({profiles,Report}){
             {active.suggestion&&<button className="lens-btn gold" onClick={()=>edit({item:active.suggestion,suggestion:'',styleNote:'',edited:true})}>Use {active.suggestion}</button>}
           </div><p className="lens-note" role="status">{active.styleNote||'Optional on-device suggestions work best with a box around the entire item.'}</p></div>
         </div>}
-        <ScanAlternatives item={active.item} onChange={item=>edit({item,edited:true})} brand={brand?.name}/>
+        <ScanAlternatives key={active.id} item={active.item} onChange={item=>edit({item,edited:true})} brand={brand?.name}/>
       </>:brand?<><p className="notice">Saved records may contain AI errors or outdated claims. Check dates and sources. <a href={'/black-book/'+encodeURIComponent(brand.slug)} target="_blank" rel="noreferrer">Open {brand.name} separately ↗</a></p>
         <Report key={brand.slug} slug={brand.slug} rows={[]} research={active.mode==='research'} embedded/></>:null}
     </section>}
     <details className="lens-help"><summary>What can the scanner recognize?</summary>
-      <p>Start with clear printed English names. The scanner also checks for three simple marks used by Target, Microsoft and Nike. These are visual clues. A store sign, logo or seller name may point to a different company from the manufacturer.</p>
+      <p>Start with clear printed English names. The scanner also checks for marks used by Target, Microsoft, Nike, Walmart and McDonald’s. These are visual clues. A store sign, logo or seller name may point to a different company from the manufacturer.</p>
       <p>Tap other objects to keep up to 12 selections in this photo. Drag a box for a tighter crop. On a keyboard, use “Read whole image” or type a name. The first scan downloads the reader. No photos are sent to the server.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>
     </details>
   </main>;
 }
+
 
