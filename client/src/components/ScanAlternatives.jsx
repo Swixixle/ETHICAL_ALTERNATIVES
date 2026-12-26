@@ -4,6 +4,11 @@ import React, {useId} from 'react';
 // Product and disclosure pages checked December 26, 2026. No stock or price feed.
 const goodwear = 'https://www.goodwear.com/pages/about-us';
 const king = 'https://lcking.com/pages/about-us';
+const outside={
+  'Goodwear':['Industry interview · US factories, 2025','https://www.americanmanufacturing.org/blog/the-timeless-style-of-a-classic-american-made-shirt/'],
+  'Equal Exchange':['Cooperative profile · ownership, 2020','https://us.coop/blog/at-equal-exchange-democratizing-the-food-system-is-a-job-for-worker-owners-farmers-and-consumers/'],
+  'L.C. King':['Industry directory · factory location','https://www.madeintn.org/index.php/lc-king-manufacturing'],
+};
 const catalog = [
   {
     match:/\b(jackets?|coats?|shackets?|outerwear)\b/, tags:['black','varsity','leather','wool','bomber'],
@@ -106,6 +111,10 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
   const uid=useId();
   const query=String(item||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
   const ready=query.length>=2 && /[\p{L}\p{N}]/u.test(query);
+  const ideas=/starbucks|dunkin|coffee/i.test(brand||'')?['Coffee','French roast coffee','Ceramic cup','Reusable mug']:
+    /nike|adidas|puma|under armour|lululemon/i.test(brand||'')?['Sneakers','Cotton tee','Black hoodie','Sweatshirt']:
+    /target|walmart/i.test(brand||'')?['Canvas tote bag','Denim jacket','Cotton tee','Coffee']:
+    ['Denim jacket','Cotton tee','Black hoodie','Coffee'];
   const makers=ready?suggestions(query,brand||profile?.brand_name):[];
   // URLSearchParams keeps user-entered text inside the intended query parameter.
   const find=(base,q,key='q')=>base+'?'+new URLSearchParams({[key]:q}).toString();
@@ -124,17 +133,19 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
     <label htmlFor={uid}>Describe the item, cut, color or material</label>
     <input type="search" id={uid} autoComplete="off" value={item||''} maxLength={120}
       placeholder="e.g. black varsity jacket" onChange={e=>onChange(e.target.value)} />
-    {!ready && <div className="eaex">{['Denim jacket','Cotton tee','Black hoodie','Coffee'].map(t=>
+    {!ready && <div className="eaex">{ideas.map(t=>
       <button type="button" key={t} onClick={()=>onChange(t)}>{t}</button>)}</div>}
     {ready && <>
       <h4 aria-live="polite">{makers.length?'Maker examples by category':'No direct maker match in this collection'}</h4>
-      {!!makers.length && <p className="eafine">Matched by words. Maker claims are self-reported. Check fit, availability and working conditions before buying.</p>}
+      {!!makers.length && <p className="eafine">Matched by words. Sellers describe their own practices. Interviews and directories add context. They do not verify pay or working conditions.</p>}
       {makers.map(m=><div key={m.product} className="eamaker">
         <strong>{m.maker} · {m.name}</strong>
         <p>{m.detail}</p>
+        {m.hits.length>0&&<small>Shared details · {m.hits.join(', ')}</small>}
         <div className="ealinks">
           <a href={m.product} {...linkAttrs}>View product ↗</a>
           <a href={m.proof} {...linkAttrs}>Maker disclosure ↗</a>
+          {outside[m.maker]&&<a href={outside[m.maker][1]} {...linkAttrs}>{outside[m.maker][0]} ↗</a>}
         </div>
       </div>)}
       <h4>Search other shops and ideas</h4>
@@ -143,3 +154,4 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
     </>}
   </section>;
 }
+
