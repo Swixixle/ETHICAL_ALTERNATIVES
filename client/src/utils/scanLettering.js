@@ -3,13 +3,34 @@
 export function letterLine(p,w,h,x,y) {
   if(!w||!h||w*h>1800000||p.length!==w*h*4)return null;
   const n=w*h, ink=new Uint8Array(n), marks=new Int32Array(n), q=new Int32Array(n);
+  let charcoal=0, brightRed=0;
   for(let i=0;i<n;i++){
     const r=p[4*i],g=p[4*i+1],b=p[4*i+2],a=Math.min(r,g,b),z=Math.max(r,g,b);
     if(a>=187&&z-a<59)ink[i]=1;
-    else if(r>122&&g<r*.53&&b<r*.62)ink[i]=2;
+    else if(r>122&&g<r*.53&&b<r*.62){
+      ink[i]=2;
+      if(r>175)brightRed++;
+    }
     else if(r>175&&g>r*.56&&b<g*.56)ink[i]=3;
     else if(z<68)ink[i]=4;
+    else if(z<116&&z-a<74)charcoal++;
   }
+  const first=extractRow(ink,marks,q,w,h,x,y);
+  if(first||Math.max(charcoal,brightRed)<n*.003)return first;
+  // Try a second palette only if the original pass could not isolate a row.
+  // Black lettering under glare can look charcoal. Shadows touching the
+  // edges of raised red letters can join a whole name into one component.
+  for(let i=0;i<n;i++){
+    const r=p[4*i],g=p[4*i+1],b=p[4*i+2],z=Math.max(r,g,b);
+    if(ink[i]===2&&(r<=175||g>=r*.51||b>=r*.60))ink[i]=0;
+    else if(!ink[i]&&z<116&&z-Math.min(r,g,b)<74)ink[i]=4;
+  }
+  marks.fill(0);
+  return extractRow(ink,marks,q,w,h,x,y);
+}
+
+function extractRow(ink,marks,q,w,h,x,y) {
+  const n=ink.length;
   const glyphs=[];
   let id=0;
   for(let i=0;i<n;i++){
