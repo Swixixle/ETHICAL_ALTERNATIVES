@@ -54,7 +54,24 @@ let active=null;
 export function cancelRead(){
   if(active){active.stop();active=null}
 }
-export function readNames(c,profiles){
+// When a tap splits a long word, try a wider band. Inspect only a word
+// that crosses the tap, never the closest brand hiding in a different aisle.
+export function widerBox(point,ratio){
+  const w=clamp(.98/Math.min(ratio,1.2),.75,.98);
+  const h=clamp(ratio*.36,.29,.85);
+  return {x:clamp(point.x-w/2,0,1-w),y:clamp(point.y-h/2,0,1-h),w,h};
+}
+export function wordAtTap(blocks,x,y,profiles){
+  for(const block of blocks||[])for(const p of block.paragraphs||[])
+    for(const line of p.lines||[])for(const word of line.words||[]){
+      const b=word.bbox;
+      if(!b||x<b.x0||x>b.x1||y<b.y0||y>b.y1||word.confidence<62)continue;
+      const text=word.text?.trim();
+      if(text&&findBrands(profiles,text).some(m=>m.level!=='possible'))return text;
+    }
+  return '';
+}
+export function readNames(c,profiles,expand){
   cancelRead();
   let worker,fail,timer,stopped=false;
   const aborted=new Promise((_,reject)=>{fail=()=>reject(new Error('Reader interrupted'))});
@@ -80,7 +97,16 @@ export function readNames(c,profiles){
       if(value && (mode==='11'||findBrands(profiles,value).length||suggestedItem(value)||!text))text=value;
       if(findBrands(profiles,text).length)break;
     }
-    return text;
+    if(expand&&!findBrands(profiles,text).length&&!stopped){
+      const area=expand();
+      await worker.setParameters({tessedit_pageseg_mode:'11'});
+      if(stopped)return;
+      const {data}=await worker.recognize(area.canvas,{},{text:true,blocks:true});
+      if(stopped)return;
+      const word=wordAtTap(data.blocks,area.x,area.y,profiles);
+      if(word)return {text:word,wide:true};
+    }
+    return {text};
   }
   return Promise.race([run(),aborted]).finally(()=>{
     clearTimeout(timer);
@@ -136,3 +162,4 @@ export function sampleColor(canvas){
   const [name,n]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
   return n>=190?name:'';
 }
+
