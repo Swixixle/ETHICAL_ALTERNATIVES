@@ -47,7 +47,7 @@ function useResource(path){
   },[path]);
   return data?.path===path?data.value:null;
 }
-function Record({slug,rows,pick,research}){
+function Record({slug,rows,pick,research,embedded=false}){
   const data=useResource('/api/library/'+encodeURIComponent(slug));
   const [version,setVersion]=useState(0);
   const idx=rows.findIndex(row=>row.slug===slug);
@@ -56,15 +56,15 @@ function Record({slug,rows,pick,research}){
   const p=data.versions[version];
   const r=data.research;
   return <>
-    <nav className="rs-nav" aria-label="Record views">
+    {!embedded&&<nav className="rs-nav" aria-label="Record views">
       <a href={'/black-book/'+encodeURIComponent(slug)} aria-current={!research?'page':undefined}>Profile</a>
       <a href={'/research/'+encodeURIComponent(slug)} aria-current={research?'page':undefined}>{r.urls?'Research · '+r.urls+' links':'Research history'}</a>
-    </nav>
+    </nav>}
     {research?<Research slug={slug} name={data.profile.brand_name} r={r}/>:<>
     <div className="source">
       {data.versions.length>1?<><label>Saved version <select value={version} onChange={e=>setVersion(Number(e.target.value))}>
         {data.versions.map((v,i)=><option key={v.archive_source} value={i}>{i+1} of {data.versions.length} · {(v.archive_source.startsWith('server/')?'Server ':'Root ')+v.archive_source.split('/').at(-2).replace('profiles_','')}</option>)}
-      </select></label><p>These versions differ. Their order follows the source folders and does not indicate which is more accurate.</p></>:null}
+      </select></label><p>{new Set(data.versions.map(v=>v.overall_concern_level)).size>1&&<strong>These versions disagree on the concern level. </strong>}The source folders determine the order. Check each version against its sources.</p></>:null}
       <a target="_blank" rel="noopener noreferrer" href={'https://github.com/Swixixle/ETHICAL_ALTERNATIVES/blob/4675ab291c5d1bc273cdbce18c0d3fe4804e78e2/'+p.archive_source.split('/').map(encodeURIComponent).join('/')}>View original record ↗</a>
     </div>
     {p.primary_sources?.length>0 && <details><summary>Sources listed in this record ({p.primary_sources.length})</summary>{p.primary_sources.map(u=><a key={u} href={u} rel="noopener noreferrer" target="_blank">{u}</a>)}</details>}
@@ -77,24 +77,22 @@ function Book({research}){
   const [slug,setSlug]=useState(recordPath);
   const [search,setSearch]=useState('');
   const [filter,setFilter]=useState(research?'sources':'');
-  const [scan,setScan]=useState(false);
   const index=useResource('/api/library');
   useEffect(()=>{
-    const back=()=>{setSlug(recordPath());setScan(false)};
+    const back=()=>{setSlug(recordPath())};
     window.addEventListener('popstate',back);return ()=>window.removeEventListener('popstate',back);
   },[]);
-  useEffect(()=>{document.querySelector('.bb-detail-col')?.scrollTo(0,0);window.scrollTo(0,0)},[slug,scan]);
+  useEffect(()=>{document.querySelector('.bb-detail-col')?.scrollTo(0,0);window.scrollTo(0,0)},[slug]);
   function pick(id){
     const path=research?'/research':'/black-book';
     if(id!==slug)history.pushState(null,'',id?path+'/'+encodeURIComponent(id):path);
-    setSlug(id);setScan(false);
+    setSlug(id);
   }
   if(!index)return <p role="status">Loading archive…</p>;
   if(index.error)return <p role="alert">Archive unavailable. <a href="/">Try again</a></p>;
   const q=normalize(search);
   const rows=index.profiles.filter(p=>(filter==='versions'?p.versions>1:filter==='sources'?p.sourceCount>0:filter==='listed'?p.listed:filter==='missing'?p.listed&&!p.sourceCount:filter==='checks'?p.checked:!filter||p.profile_type===filter)&&
     (!q||[p.name,p.slug,p.parent,...p.aliases].some(s=>normalize(s).includes(q))));
-  if(scan)return <div className="scanner"><LabelReader profiles={index.profiles} onPick={id=>{setSearch('');setFilter('');pick(id)}} onClose={()=>setScan(false)}/></div>;
   return <main className={'archive'+(slug?' showing':'')}>
     <div className="controls">
       <label htmlFor="search">{research?'Research':'Black Book'} <span>{research?index.researchStats.urls+' distinct URLs · '+index.researchStats.recovered+' organizations':index.total+' organizations · '+index.version_count+' saved versions'}</span></label>
@@ -104,7 +102,7 @@ function Book({research}){
           <option value="sources">Recovered sources</option><option value="listed">Deep research list</option>
           <option value="missing">Missing reports</option><option value="checks">Sonar comparisons</option><option value="versions">Multiple versions</option><option value="database">Companies</option><option value="nonprofit">Nonprofits</option><option value="religious_institution">Institutions</option>
         </select>
-        <button className="primary" onClick={()=>setScan(true)}>Read a label</button>
+        <a className="lens-btn gold" href="/scan" style={{textDecoration:"none",color:"#17130b",background:"#f8bb50"}}>Scan a photo</a>
       </div>
     </div>
     <p className="notice">Read-only archive · Some summaries were generated by AI. Check the linked sources before relying on a claim. Records may be incomplete or outdated.</p>
@@ -127,13 +125,21 @@ function Book({research}){
     </div>
   </main>;
 }
+function ScanPage(){
+  const data=useResource('/api/library');
+  if(!data)return <main className="lens" role="status">Loading scanner…</main>;
+  if(data.error)return <main className="lens" role="alert">Archive unavailable. <a href="/scan">Try again</a></main>;
+  return <LabelReader profiles={data.profiles} Report={Record}/>;
+}
 function Site(){
+  const scan=['','/scan'].includes(location.pathname.replace(/\/$/,''));
   const compare=location.pathname.replace(/\/$/,'')==='/compare';
   const research=/^\/research(?:\/|$)/.test(location.pathname);
   return <div className="bb-page">
     <header className="mast"><a href="/" className="wordmark">Ethical<b>Alt</b></a>
-    <nav><a href="/black-book" aria-current={!compare&&!research?'page':undefined}>Black Book</a><a href="/research" aria-current={research?'page':undefined}>Research</a><a href="/compare" aria-current={compare?'page':undefined}>Evidence lab</a></nav></header>
-    {compare?<Compare/>:<Book research={research}/>}
+    <nav><a href="/scan" aria-current={scan?'page':undefined}>Scan</a><a href="/black-book" aria-current={!scan&&!compare&&!research?'page':undefined}>Black Book</a><a href="/research" aria-current={research?'page':undefined}>Research</a><a href="/compare" aria-current={compare?'page':undefined}>Evidence lab</a></nav></header>
+    {scan?<ScanPage/>:compare?<Compare/>:<Book research={research}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<Site/>);
+
