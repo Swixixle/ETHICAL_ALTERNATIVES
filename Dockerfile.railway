@@ -14,8 +14,8 @@ RUN mkdir -p client/public/vision && cp -R /opt/vision/node_modules/@mediapipe/t
     && cp /usr/share/common-licenses/Apache-2.0 client/public/vision/LICENSE.txt
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
-COPY server/scan-tests.mjs ./server/
-RUN node server/scan-tests.mjs
+COPY server/scan-tests.mjs server/mark-tests.mjs ./server/
+RUN node --test server/scan-tests.mjs server/mark-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
     /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
     /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \
