@@ -54,3 +54,32 @@ test('no oversized or malformed image handling',()=>{
 test('combined italic strokes with a light curved taper can produce a hint',()=>{
   assert.deepEqual(detect((x,y)=>strokes(x,y)||hook(x,y),[225,225,225],240,146),['nike']);
 });
+
+import {ringHints} from '../client/src/utils/scanRings.js';
+import {angleHints} from '../client/src/utils/scanAngle.js';
+const fixture=(pixel,w=180,h=160)=>{
+  const data=new Uint8Array(4*w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([...pixel(x,y),255],4*(y*w+x));
+  return data;
+};
+test('a white center and ring on red survive perspective, but a white disc fails',()=>{
+  for(const rx of [32,44,59]){
+    const make=inner=>fixture((x,y)=>{
+      const r=Math.hypot((x-93)/rx,(y-80)/60);
+      return r<inner||(r>.66&&r<1)?[240,240,240]:[150,31,34];
+    });
+    const at=p=>ringHints(p,180,160,{x:.52,y:.52}).map(m=>m.slug);
+    assert.deepEqual(at(make(.32)),['target']);
+    assert.deepEqual(at(make(.99)),[]);
+    assert.deepEqual(at(make(0)),[]);
+    assert.deepEqual(ringHints(make(.3),180,160,{x:.03,y:.07}),[]);
+  }
+});
+test('plain green rings and two colored panes are insufficient',()=>{
+  const p=fixture((x,y)=>{const r=Math.hypot(x-90,y-80);
+    return r>48&&r<68?[23,88,32]:[212,214,213]});
+  assert.deepEqual(ringHints(p,180,160,{x:.5,y:.5}),[]);
+  const panes=fixture((x,y)=>y<73&&x>20&&x<160?(x<90?[236,48,44]:[90,166,40]):[15,12,35]);
+  assert.deepEqual(angleHints(panes,180,160,{x:.51,y:.39}),[]);
+  assert.deepEqual(angleHints(panes,180,160,{x:-.5,y:.7}),[]);
+});
