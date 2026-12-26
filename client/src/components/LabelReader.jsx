@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
 import {findBrands,suggestedItem} from '../utils/scanMatch.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
-import {readNames,cancelRead,tapBox,getCrop,sampleColor,classifyItem} from '../utils/scanVision.js';
+import {readNames,cancelRead,tapBox,widerBox,getCrop,sampleColor,classifyItem} from '../utils/scanVision.js';
 import ScanAlternatives from './ScanAlternatives.jsx';
 import './LabelReader.css';
 
@@ -37,7 +37,8 @@ function Picture({photo,img,pins,active,choose,select,fail}){
     if(start.current?.id!==e.pointerId)return;
     const a=start.current,b=between(a,point(e)),r=e.currentTarget.getBoundingClientRect();
     setDrag(null);start.current=null;
-    select(b.w*r.width>12&&b.h*r.height>12?b:tapBox(a,ratio));
+    if(b.w*r.width>12&&b.h*r.height>12)select(b);
+    else select(tapBox(a,ratio),a);
   }
   return <div className="lens-photo" style={{maxWidth:ratio?Math.round(ratio*54)+'svh':undefined}}>
     <img ref={img} draggable={false} src={photo.url} onLoad={e=>setRatio(e.target.naturalWidth/e.target.naturalHeight)}
@@ -53,11 +54,19 @@ export default function LabelReader({profiles,Report}){
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
   const [photo,setPhoto]=useState(sample);
   const [pins,setPins]=useState([empty]),[selected,choose]=useState(0),[error,setError]=useState('');
-  const id=useRef(0),img=useRef(null),camera=useRef(null),gallery=useRef(null),results=useRef(null);
+  const id=useRef(0),img=useRef(null),camera=useRef(null),gallery=useRef(null),results=useRef(null),panel=useRef(null);
   const active=pins.find(p=>p.id===selected)||pins[0]||empty;
   const mark=(key,patch)=>setPins(list=>list.map(p=>p.id===key?{...p,...(typeof patch==='function'?patch(p):patch)}:p));
   const edit=patch=>mark(active.id,patch);
   useEffect(()=>()=>{cancelRead();if(photo&&!photo.demo)URL.revokeObjectURL(photo.url)},[photo]);
+  useEffect(()=>{
+    if(!selected||!window.matchMedia('(max-width:830px)').matches)return;
+    const frame=requestAnimationFrame(()=>{
+      if(panel.current?.getBoundingClientRect().top>window.innerHeight*.39)
+        panel.current.scrollIntoView({block:'center',behavior:'instant'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[selected]);
   function change(next,msg=''){
     setPins([empty]);choose(0);setPhoto(next);setError(msg);cancelRead();
   }
@@ -73,9 +82,9 @@ export default function LabelReader({profiles,Report}){
   function lookAtResults(){
     requestAnimationFrame(()=>results.current?.scrollIntoView({block:'start',behavior:'instant'}));
   }
-  function select(box){
+  function select(box,point){
     if(!img.current?.naturalWidth)return;
-    const same=pins.find(p=>p.box&&Object.keys(full).every(k=>Math.abs(p.box[k]-box[k])<.008));
+    const same=pins.find(p=>p.box&&Object.keys(full).every(k=>Math.abs((p.initialBox||p.box)[k]-box[k])<.008));
     if(same&&!same.failed){choose(same.id);return}
     if(pins.length>=12&&!same){setError('Remove a selection to make room for another.');return}
     setError('');
@@ -89,8 +98,16 @@ export default function LabelReader({profiles,Report}){
       const pin={...empty,id:key,box,hints,color:sampleColor(c),busy:true,
         thumb:getCrop(img.current,box,170).toDataURL('image/jpeg',.88)};
       setPins(list=>[...list.filter(p=>p.box&&p.id!==same?.id),pin]);choose(key);
-      readNames(c,profiles).then(text=>mark(key,p=>({busy:false,
-        ...(p.custom?{}:{text:text||''}),...(p.edited?{}:{item:suggestedItem(text)})})))
+      const source=img.current;
+      const wide=point&&!hints.length?widerBox(point,source.naturalWidth/source.naturalHeight):null;
+      const expand=wide?()=>{
+        const canvas=getCrop(source,wide,1650);
+        return {canvas,x:canvas.width*(point.x-wide.x)/wide.w,y:canvas.height*(point.y-wide.y)/wide.h};
+      }:null;
+      readNames(c,profiles,expand).then(({text,wide:found})=>{
+        const extended=found?{box:wide,initialBox:box,thumb:getCrop(source,wide,170).toDataURL('image/jpeg',.88),color:sampleColor(getCrop(source,wide,150))}:{};
+        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:text||''}),...(p.edited?{}:{item:suggestedItem(text)})}));
+      })
         .catch(()=>mark(key,{busy:false,failed:true}));
     }catch{setError('Unable to read that area. Try a smaller image or type the name.')}
   }
@@ -148,7 +165,7 @@ export default function LabelReader({profiles,Report}){
         </>:<div className="lens-empty"><p>Take or choose a photo, or search by name.</p><button className="lens-btn" onClick={()=>change(sample)}>Try a sample photo</button></div>}
         <p className="lens-note">Your photo stays in this tab. Confirming a company requests its archived report. Clear the photo to start over.</p>
       </div>
-      <div className="lens-panel">
+      <div className="lens-panel" ref={panel}>
         <div className="lens-intro">
           {active.thumb&&<img src={active.thumb} alt="Selected area"/>}
           <div><div className="lens-kicker">{brand?'Selected company':active.box?'Selection '+(pins.indexOf(active)+1):'Black Book · '+profiles.length+' organizations'}</div>
@@ -163,7 +180,7 @@ export default function LabelReader({profiles,Report}){
             onChange={e=>corrected(e.target.value)} placeholder={active.busy?'Reading…':'e.g. Patagonia or Nike'}/>
           <div role="status" className="lens-note">
             {active.busy?'Reading on this device…':active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
-            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?'No clear match. Try a closer crop or type the name.':'Try the sample, or use your own photo.'}
+            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?'No clear match. Draw a box around the full name or type it above.':(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
           </div>
           {hits.map(h=><button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
             <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>Confirm →</b>
@@ -200,3 +217,4 @@ export default function LabelReader({profiles,Report}){
     </details>
   </main>;
 }
+
