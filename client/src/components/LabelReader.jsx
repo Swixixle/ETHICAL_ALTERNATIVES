@@ -93,7 +93,7 @@ export default function LabelReader({profiles,Report}){
       const key=++id.current;
       let marks=scanSymbols(c);
       if(point&&!marks.length){
-        const scene=getCrop(img.current,full,300);
+        const scene=getCrop(img.current,full,480);
         marks=scanSymbols(scene,point);
       }
       const hints=marks.flatMap(h=>{
@@ -111,7 +111,8 @@ export default function LabelReader({profiles,Report}){
       }:null;
       readNames(c,profiles,expand,status=>mark(key,{status}),hints.length>0).then(({text,wide:found})=>{
         const extended=found?{box:wide,initialBox:box,thumb:getCrop(source,wide,170).toDataURL('image/jpeg',.88),color:sampleColor(getCrop(source,wide,150))}:{};
-        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:text||''}),...(p.edited?{}:{item:suggestedItem(text)})}));
+        const readable=findBrands(profiles,text).length||suggestedItem(text)||/[a-z]{3,}/i.test(text);
+        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:readable?text:''}),...(p.edited?{}:{item:suggestedItem(text)})}));
       })
         .catch(()=>mark(key,{busy:false,failed:true}));
     }catch{setError('Unable to read that area. Try a smaller image or type the name.')}
@@ -180,12 +181,12 @@ export default function LabelReader({profiles,Report}){
           <button className="lens-link" onClick={()=>edit({brand:null,mode:''})}>Change company</button>
           <button className="lens-btn gold wide" onClick={()=>show('report')}>View company report ↓</button>
         </>:<>
-          <label className="lens-label" htmlFor="brand-read">{active.box?'Text from selection · edit to correct':'Type a brand or scan a label'}</label>
-          <input id="brand-read" className="lens-input" value={active.text.replace(/\s*\n\s*/g,' ')} maxLength={400} autoComplete="off" spellCheck="false"
+          <label className="lens-label" htmlFor="brand-read">{active.box?(active.hints.length&&!active.text?'Logo suggestion · type to correct':'Text from selection · edit to correct'):'Type a brand or scan a label'}</label>
+          <input id="brand-read" className="lens-input" onFocus={e=>{if(!active.custom&&active.text)e.currentTarget.select()}} value={active.text.replace(/\s*\n\s*/g,' ')} maxLength={400} autoComplete="off" spellCheck="false"
             onChange={e=>corrected(e.target.value)} placeholder={active.busy?'Reading…':'e.g. Patagonia or Nike'}/>
           <div role="status" className="lens-note">
             {active.busy&&!hits.length?active.status:active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
-            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name or type it above.':'No match in this archive. Try another spelling or search by style.'):(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
+            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
           </div>
           {hits.map(h=><button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
             <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>Confirm →</b>
@@ -216,11 +217,12 @@ export default function LabelReader({profiles,Report}){
         <Report key={brand.slug} slug={brand.slug} rows={[]} research={active.mode==='research'} embedded/></>:null}
     </section>}
     <details className="lens-help"><summary>What can the scanner recognize?</summary>
-      <p>Start with clear printed English names. The scanner also checks for marks used by Target, Microsoft, Nike, Walmart and McDonald’s. These are visual clues. A store sign, logo or seller name may point to a different company from the manufacturer.</p>
+      <p>Start with clear printed English names. The scanner also checks for marks used by Target, Microsoft, Nike, Walmart, Starbucks and McDonald’s. Perspective, lighting and stylized lettering can hide a match. These are visual clues. A store sign, logo or seller name may point to a different company from the manufacturer.</p>
       <p>Tap other objects to keep up to 12 selections in this photo. Drag a box for a tighter crop. On a keyboard, use “Read whole image” or type a name. The first scan downloads the reader. No photos are sent to the server.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>
     </details>
   </main>;
 }
+
 
 
