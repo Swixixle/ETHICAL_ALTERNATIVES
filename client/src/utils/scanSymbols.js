@@ -1,3 +1,5 @@
+import {ringHints} from './scanRings.js';
+import {angleHints} from './scanAngle.js';
 import {markHints} from './scanMarks.js';
 // Small set of shape hints on the selected crop. Never a verified brand.
 // No color-only assignments. Multiple distinct matches cause abstention.
@@ -12,8 +14,12 @@ export function scanSymbols(canvas,point=null) {
     const ctx=small.getContext('2d',{willReadFrequently:true});
     ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0,w,h);
     const data=ctx.getImageData(0,0,w,h).data;
-    if(point)return markHints(data,w,h,point);
-    return scanPixels(data,w,h);
+    if(!point)return scanPixels(data,w,h);
+    const W=canvas.width,H=canvas.height;
+    if(Math.max(W,H)>480)return [];
+    const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+    const all=[...markHints(data,w,h,point),...ringHints(px,W,H,point),...angleHints(px,W,H,point)];
+    return new Set(all.map(m=>m.slug)).size===1?[all[0]]:[];
   } catch { return []; }
 }
 
@@ -141,4 +147,5 @@ export function scanPixels(pixels,w,h) {
   if(hints.size!==1)return [];
   return Array.from(hints,([slug,reason])=>({slug,reason}));
 }
+
 
