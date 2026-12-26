@@ -1,5 +1,7 @@
 // Single-service, read-only deployment. No database, provider SDK or research jobs.
 import express from 'express';
+import {gunzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {readdirSync, readFileSync, existsSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -57,13 +59,38 @@ for (const folder of folders) {
 }
 seen.clear();
 if (!groups.size) throw new Error('Empty archive');
+// Only curated source metadata enters the public API. Raw provider output stays offline.
+function loadResearch() {
+  const encoded = [1,2,3,4].map(n=>process.env['EA_SOURCES_202604_'+n] || '').join('');
+  if (!encoded && process.argv.includes('--check')) return new Map();
+  const bytes = gunzipSync(Buffer.from(encoded,'base64'),{maxOutputLength:2_000_000});
+  if (createHash('sha256').update(bytes).digest('hex')!=='894ac8621791b9fa5069a99c810496f3b65373ffd472435f5c70b95163365f74')
+    throw new Error('Unexpected research snapshot');
+  const entries = new Map(Object.entries(JSON.parse(bytes.toString('utf8'))));
+  if (groups.size!==entries.size || [...groups.keys()].some(k=>!entries.has(k))) throw new Error('Unmatched research subjects');
+  for (const r of entries.values()) {
+    if(r.items.some(i=>!links([i.url]).length)) throw new Error('Invalid research link');
+    r.urls = new Set(r.items.map(i=>i.url)).size;
+  }
+  return entries;
+}
+const recovered = loadResearch();
+const material = [...recovered.values()];
+const researchStats = {
+  listed:material.filter(r=>r.listed).length,
+  recovered:material.filter(r=>r.urls).length,
+  checked:material.filter(r=>r.checks.length).length,
+  urls:new Set(material.flatMap(r=>r.items.map(i=>i.url))).size,
+  receipts:material.filter(r=>r.receipt).length,
+  rounds:material.reduce((n,r)=>n+r.rounds.length,0)
+};
 const profiles = Array.from(groups, ([slug, rows])=>({
-  slug,name:rows[0].brand_name,parent:rows[0].parent_company,profile_type:rows[0].profile_type,
+  slug,sourceCount:recovered.get(slug)?.urls||0,listed:!!recovered.get(slug)?.listed,checked:!!recovered.get(slug)?.checks.length,name:rows[0].brand_name,parent:rows[0].parent_company,profile_type:rows[0].profile_type,
   versions:rows.length,aliases:[...new Set(rows.flatMap(r=>[r.brand_name,...r.aliases]))],
   concern_level:rows[0].overall_concern_level
 })).sort((a,b)=>a.name.localeCompare(b.name,'en'));
-const index = {profiles,total:profiles.length,version_count:total,mode:'archive'};
-const status = {ok:true,mode:'archive',organizations:groups.size,versions:total,multiple:profiles.filter(p=>p.versions>1).length};
+const index = {researchStats,profiles,total:profiles.length,version_count:total,mode:'archive'};
+const status = {ok:true,researchStats,mode:'archive',organizations:groups.size,versions:total,multiple:profiles.filter(p=>p.versions>1).length};
 console.log('EthicalAlt',status);
 const app = express();
 app.disable('x-powered-by');
@@ -80,12 +107,12 @@ app.get(['/api/library','/api/profiles/index'],(_,res)=>res.json(index));
 app.get('/api/library/:slug',(req,res)=>{
   const rows=groups.get(req.params.slug.toLowerCase());
   if(!rows) return res.status(404).json({error:'No archived record for that name.'});
-  res.json({profile:rows[0], versions:rows});
+  res.json({profile:rows[0], versions:rows,research:recovered.get(req.params.slug.toLowerCase())});
 });
 app.use('/api',(_,res)=>res.status(404).json({error:'This archive supports read-only profile lookups.'}));
 app.use('/ocr',express.static(join(dist,'ocr'),{maxAge:'7d'}));
 app.use(express.static(dist,{index:false,redirect:false}));
-app.get(['/','/library','/black-book','/black-book/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
+app.get(['/','/library','/black-book','/black-book/:slug','/research','/research/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
 app.use((_,res)=>res.status(404).type('text').send('Not found'));
 if (process.argv.includes('--check')) {
   if (!groups.has('amazon') || !groups.has('walmart') || !existsSync(join(dist,'index.html'))) throw new Error('Missing required archives or client build');
