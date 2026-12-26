@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { scanPixels, scanSymbols } from '../client/src/utils/scanSymbols.js';
 import { findBrands, suggestedItem } from '../client/src/utils/scanMatch.js';
 
+import {tapBox,widerBox,wordAtTap} from '../client/src/utils/scanVision.js';
+
 const profiles = [
   {slug: 'target', name: 'Target'},
   {slug: 'apple', name: 'Apple Inc.'},
@@ -120,4 +122,25 @@ test('a curved taper can suggest a mark, a straight check cannot', () => {
   expectMark(polygon([[46,80],[43,95],[45,105],[53,111],[66,113],[200,80],
     [68,140],[54,144],[42,144],[32,140],[24,132],[20,121],[23,109],[31,95]]), 'nike');
   expectMark(polygon([[20,132],[48,102],[61,117],[200,77],[60,145]]));
+});
+
+test('second pass must hit the tapped word, never a nearby label',()=>{
+  const make=(text,x0,x1,confidence=90)=>({text,bbox:{x0,x1,y0:20,y1:65},confidence});
+  const blocks=[{paragraphs:[{lines:[{words:[make('Microsoft',10,205),make('Nike',260,360),make('Northwind',380,520,40)]}]}]}];
+  assert.equal(wordAtTap(blocks,104,36,profiles),'Microsoft');
+  assert.equal(wordAtTap(blocks,293,60,profiles),'Nike');
+  assert.equal(wordAtTap(blocks,210,31,profiles),'');
+  assert.equal(wordAtTap(blocks,420,28,profiles),'');
+  assert.equal(wordAtTap(blocks,302,70,profiles),'');
+  assert.equal(wordAtTap([],302,70,profiles),'');
+});
+test('taps stay in bounds on portraits, panoramas and edges',()=>{
+  for(const r of [.21,.5,1,1.5,3.3,5])for(const x of [0,.5,1])for(const y of [0,.5,1]){
+    const p={x,y},a=tapBox(p,r),b=widerBox(p,r);
+    for(const rect of [a,b]){
+      assert(rect.x>=0&&rect.y>=0&&rect.x+rect.w<=1.00001&&rect.y+rect.h<=1.00001);
+      assert(rect.x<=x&&rect.y<=y&&rect.x+rect.w>=x&&rect.y+rect.h>=y);
+    }
+    assert(a.w<b.w);
+  }
 });
