@@ -93,7 +93,12 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
     '';
 
   const verdictTags = Array.isArray(p.verdict_tags) ? p.verdict_tags.map(String) : [];
-  const concern = p.overall_concern_level || 'unknown';
+  const concern = String(p.overall_concern_level || 'unknown').trim().toLowerCase();
+  const archivedLabel = concern === 'clean'
+    ? 'No concerns flagged in this version'
+    : !concern || concern === 'unknown'
+      ? 'Coverage unknown'
+      : 'Archived concern level · ' + concern;
 
   const timeline = useMemo(() => {
     const raw = Array.isArray(p.timeline)
@@ -209,9 +214,10 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
   return (
     <article className={`bb-dossier${compact ? ' bb-dossier--compact' : ''}`}>
       <header className="bb-dossier__header">
-        <div className={concernChipClass(concern)}>{String(concern).toUpperCase()}</div>
+        <div className={concernChipClass(concern)}>{archivedLabel}</div>
         <h1 className="bb-dossier__brand">{brandName}</h1>
         {parent ? <p className="bb-dossier__parent">Parent: {parent}</p> : null}
+        <p className="bb-dossier__muted">This archived assessment may be incomplete. Current practices and product safety remain unverified.</p>
         {headline ? <p className="bb-dossier__headline">{headline}</p> : null}
         {execSummary ? <div className="bb-dossier__exec">{execSummary}</div> : null}
         {verdictTags.length ? (
@@ -354,10 +360,11 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
 
       {cheaper.length || healthier.length || diy.length ? (
         <section className="bb-dossier__section">
-          <h2 className="bb-dossier__section-title">Alternatives</h2>
+          <h2 className="bb-dossier__section-title">Archived alternatives</h2>
+          <p className="bb-dossier__muted">These historical suggestions are unverified. Check current prices, health claims and seller practices before relying on them.</p>
           <div className="bb-dossier__alt-grid">
             <div>
-              <h3 className="bb-dossier__mini-label">Cheaper</h3>
+              <h3 className="bb-dossier__mini-label">Cost ideas</h3>
               <ul>
                 {cheaper.map((x, i) => (
                   <li key={i}>{x}</li>
@@ -365,7 +372,7 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
               </ul>
             </div>
             <div>
-              <h3 className="bb-dossier__mini-label">Healthier</h3>
+              <h3 className="bb-dossier__mini-label">Health claims</h3>
               <ul>
                 {healthier.map((x, i) => (
                   <li key={i}>{x}</li>
@@ -415,3 +422,4 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
     </article>
   );
 }
+
