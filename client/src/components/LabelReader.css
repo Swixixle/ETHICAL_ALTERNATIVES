@@ -43,7 +43,7 @@
 .lens-match strong,.lens-match small{display:block;overflow-wrap:anywhere;font-size:17px}
 .lens-match small{font-size:13px;color:#c7c2b8;font-weight:400;margin-top:4px}
 .lens-match b{font-size:14px;color:#ffd180;white-space:nowrap}
-.lens-results{width:100%;max-width:930px;margin:24px auto;padding:16px 0 32px;border-top:1px solid #3c3a35;overflow-wrap:anywhere;scroll-margin-top:8px}
+.lens-results{min-height:94svh;width:100%;max-width:930px;margin:24px auto;padding:16px 0 32px;border-top:1px solid #3c3a35;overflow-wrap:anywhere;scroll-margin-top:8px}
 .lens-tools{margin-top:16px;gap:15px;flex-wrap:nowrap}
 .lens-tools .lens-btn{font-size:14px;padding:9px 12px}
 .lens-results .bb-dossier{font-family:'Source Serif 4',Georgia,serif}
@@ -67,3 +67,4 @@
  .lens-topline{font-size:11px}.lens-head .lens-btn{font-size:14px}
  .lens-tools{align-items:start}.lens-tools .lens-actions{gap:6px}
 }
+
