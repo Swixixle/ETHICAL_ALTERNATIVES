@@ -99,3 +99,16 @@
 .product-notice a{color:var(--accent,#ffca70);text-underline-offset:3px}
 .portable .product-notice{color:inherit;background:#faf3df}
 @media print{.product-notice{color:inherit;background:none;break-inside:avoid}}
+.ea-listing,.swap-lead>div.ea-listing{display:block;margin:10px 0 8px;font:14px/1.45 system-ui,sans-serif;color:var(--dim,#cbcabe)}
+.ea-listing>span{display:block;font-size:13px}
+.ea-listing .ea-online{color:var(--mint,#a8dbbd)}
+.ea-listing details,.pro .ea-listing details{margin:2px 0 0}
+.ea-listing summary,.pro .ea-listing summary{font-weight:550;cursor:pointer;padding:7px 0;color:var(--accent,#ffca70)}
+.ea-listing p,.pro .ea-listing p,.garment .ea-listing p{font:14px/1.45 system-ui,sans-serif;color:inherit;margin:6px 0 10px}
+.ea-listing b{display:block}
+.ea-listing a,.swap-lead .ea-listing a{color:var(--accent,#ffca70);padding:0}
+.ea-listing .ea-badges{display:flex;flex-wrap:wrap;gap:5px 7px;margin:8px 0;font:550 12px/1.45 system-ui,sans-serif}
+.ea-badges span{background:#243430;color:#cbe4dc;border-radius:5px;padding:4px 7px}
+.ea-badges span+span{background:#312c20;color:#f7d69e}
+.portable .ea-badges span{color:inherit;background:#eee}
+@media print{.ea-badges span{color:inherit;background:none}}

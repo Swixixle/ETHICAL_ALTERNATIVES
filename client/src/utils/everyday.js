@@ -75,15 +75,15 @@ export const everyday=[
 ];
 
 export function suitableProduct(text,p){
-  if(!everyday.includes(p))return true;
+  if(!everyday.some(e=>e.product===p.product))return true;
   if(p.tags.includes('chocolate')){
     if(/\b(cookies?|chips?|syrup|ice cream|powder|cakes?|hot|milkshake|spreads?|white|protein)\b/.test(text))return false;
     if(p.tags.includes('milk')&&/\b(dark|vegan|dairy free|without milk|no milk)\b/.test(text))return false;
     if(p.tags.includes('dark')&&/\bmilk chocolate\b/.test(text))return false;
   }
-  if(p.tags.includes('tea')&&/\b(green|iced|herbal|decaf|bottled|oil|matcha)\b/.test(text))return false;
-  if(p.tags.includes('soap')&&!p.tags.includes('dish')&&/\b(dish|dishwashing|laundry|car)\b/.test(text))return false;
-  if(p.tags.includes('laundry')&&/\b(dish|dishwashing|dishwasher|soap|basket)\b/.test(text))return false;
+  if(p.tags.includes('tea')&&/\b(chai|green|iced|herbal|decaf|bottled|oil|matcha)\b/.test(text))return false;
+  if(p.tags.includes('soap')&&!p.tags.includes('dish')&&/\b(dish|dishwashing|laundry|car|foaming|refill|stain)\b/.test(text))return false;
+  if(p.tags.includes('laundry')&&/\b(dish|dishwashing|dishwasher|soap|basket|booster|brightener)\b/.test(text))return false;
   if(p.tags.includes('shampoo')&&/\b(dog|pet|dry)\b/.test(text))return false;
   return !/\b(dishwasher|dispenser|refill pump|soap dish|holder|scented candle|costume|t shirt|merch|gummies)\b/.test(text);
 }

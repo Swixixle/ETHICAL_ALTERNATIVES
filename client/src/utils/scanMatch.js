@@ -123,6 +123,10 @@ const itemTypes = [
   ['backpack',/\bbackpacks?\b/],['bag',/\bbags?\b/],['mug',/\bmugs?\b/],
   ['cup',/\bcups?\b/],['water bottle',/\bwater bottles?\b/],
   ['coffee',/\bcoffee\b(?! (?:mug|cup|maker|table|bag))/],['tea',/\btea\b(?! (?:mug|cup|bag))/],
+  ['almonds',/\balmonds\b/],['cashews',/\bcashews\b/],['dried mango',/\bdried mango(?:es)?\b/],
+  ['chai tea',/\bchai\b(?! tea\b)/],['all purpose cleaner',/\b(?:all purpose|multi ?purpose) cleaner\b/],
+  ['laundry booster',/\b(?:oxygen brightener|laundry booster)\b/],
+  ['stain remover',/\b(?:stain remover|stain stick)\b/],['cleaning scrub',/\b(?:cleaning scrub|scrub powder)\b/],
   ['cola',/\bcola\b/],['tortilla chips',/\b(?:tortilla|corn) chips?\b/],
   ['chocolate',/\bchocolate\b/],['soap',/\bsoap\b/],['shampoo',/\bshampoo\b/],
   ['detergent',/\bdetergent\b/], ['candle',/\bcandles?\b/]
@@ -144,6 +148,12 @@ export function suggestedItem(text){
   }
   if(types[0]==='tea'&&/\b(green|iced|herbal|decaf|bottled|oil|matcha)\b/.test(q))return '';
   if(types[0]==='shampoo'&&/\b(dog|pet|dry)\b/.test(q))return '';
+  if(types[0]==='tea'&&/\bchai\b/.test(q))types[0]='chai tea';
+  if(types[0]==='coffee'&&/\bethiopian\b/.test(q))types[0]='Ethiopian coffee';
+  if(types[0]==='soap'&&/\b(?:foaming hand soap|hand soap refill)\b/.test(q))types[0]='foaming hand soap refill';
+  if(types[0]==='tortilla chips'&&/\b(?:vegan|dairy free|no dairy|no milk|without milk|plain|unflavored)\b/.test(q))return '';
+  if(['almonds','cashews'].includes(types[0])&&/\b(milk|butter|flour|oil|roasted|salted|sliced|extract|bars?)\b/.test(q))return '';
+  if(/\b(?:disinfectant|sanitizer|antibacterial)\b/.test(q))return '';
   const mods=[];
   if(/\b(vegan|no leather|leather free)\b/.test(q)&&['sneakers','shoes','boots','coat','jacket'].includes(types[0]))mods.push('vegan');
   if(types[0]==='coffee'){

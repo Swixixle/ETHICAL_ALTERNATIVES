@@ -11,6 +11,9 @@
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w ethicalalt-server\" \"npm run dev -w ethicalalt-client\"",
     "build": "npm run build -w ethicalalt-client",
     "start": "npm run start -w ethicalalt-server",
+    "catalog:import": "node server/catalog/import.mjs",
+    "catalog:snapshot": "node server/catalog/snapshot.mjs",
+    "test:catalog": "node --test server/catalog/*.test.mjs server/scan-tests.mjs server/check-tests.mjs server/garment-tests.mjs",
     "attribution:dry": "node server/attribution/dry-run.mjs",
     "test:attribution": "node --test server/attribution/*.test.mjs server/check-tests.mjs"
   },

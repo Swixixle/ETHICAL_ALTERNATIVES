@@ -1,3 +1,4 @@
+import {useCatalog,CatalogMessage,ListingEvidence} from './Catalog.jsx';
 import {checkLink} from './Ownership.jsx';
 import React, {useId,useState} from 'react';
 import {catalog,suggestions,themes} from '../utils/scanCatalog.js';
@@ -31,6 +32,7 @@ const styles=`
 `;
 
 export default function ScanAlternatives({item='',onChange,brand,profile}){
+  const policy=useCatalog();
   const uid=useId();
   const [topic,setTopic]=useState(''),[outsideOnly,setOutsideOnly]=useState(false);
   const query=String(item||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
@@ -39,7 +41,8 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
     /nike|adidas|puma|under armour|lululemon/i.test(brand||'')?['Sneakers','Cotton tee','Black hoodie','Sweatshirt']:
     /target|walmart/i.test(brand||'')?['Canvas tote bag','Denim jacket','Cotton tee','Coffee']:
     ['Denim jacket','Cotton tee','Black hoodie','Coffee'];
-  const all=ready?suggestions(query,brand||profile?.brand_name):[];
+  const active=catalog.filter(p=>policy?.items?.[p.sku_id]);
+  const all=ready?suggestions(query,brand||profile?.brand_name,policy):[];
   const makers=all.filter(m=>(!topic||m.focus.includes(topic))&&(!outsideOnly||m.source));
   // URLSearchParams keeps user-entered text inside the intended query parameter.
   const find=(base,q,key='q')=>base+'?'+new URLSearchParams({[key]:q}).toString();
@@ -55,11 +58,11 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
   return <section className="easwap" aria-labelledby={uid+'heading'}>
     <style>{styles}</style>
     <h3 id={uid+'heading'}>Find alternatives</h3>
-    <p className="eafine">{catalog.length} examples from {new Set(catalog.map(m=>m.maker)).size} makers · Reviewed Dec 26–27, 2026 · Prices and availability can change.</p>
+    {active.length>0&&<p className="eafine">{active.length} listings from {new Set(active.map(m=>m.maker)).size} makers · Check each product for current stock.</p>}
     <label htmlFor={uid}>Describe the item, cut, color or material</label>
     <input type="search" id={uid} autoComplete="off" value={item||''} maxLength={120}
       placeholder="e.g. black varsity jacket" onChange={e=>onChange(e.target.value)} />
-    {!ready && <div className="eaex">{[...new Set([...ideas,'Backpack','Canvas tote bag','Jeans','Sneakers','Water bottle','Coffee mug','Chocolate','Dish soap','Laundry detergent'])].map(t=>
+    {!ready && <div className="eaex">{[...new Set([...ideas,'Backpack','Canvas tote bag','Jeans','Sneakers','Water bottle','Coffee mug','Chocolate','Dish soap','Laundry detergent','Sweater','Almonds','Dried mango','Chai tea','Stain remover','All purpose cleaner'])].map(t=>
       <button type="button" key={t} onClick={()=>onChange(t)}>{t}</button>)}</div>}
     {ready && <>
       {all.length>0&&<>
@@ -70,14 +73,16 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
         </div>
         <label className="eaflag"><input type="checkbox" checked={outsideOnly} onChange={e=>setOutsideOnly(e.target.checked)}/> Only show makers with an outside source</label>
       </>}
-      <h4 aria-live="polite">{makers.length?makers.length+(makers.length===1?' product to compare':' products to compare'):all.length?'No examples match these filters':'No direct maker match in this collection'}</h4>
+      <CatalogMessage/>
+      {policy?.items&&<h4 aria-live="polite">{makers.length?makers.length+(makers.length===1?' product to compare':' products to compare'):all.length?'No examples match these filters':'No direct maker match in this collection'}</h4>}
       {!makers.length&&all.length>0&&<div className="eaex"><button onClick={()=>{setTopic('');setOutsideOnly(false)}}>Clear filters</button></div>}
-      {!!makers.length&&<p className="eafine">Sorted by matching words. Topics show what the sources discuss. An organization’s certification may not cover this product, its factory or its workers.</p>}
+      {!!makers.length&&<p className="eafine">Sorted by matching details, then reported stock. Topics show what the sources discuss. An organization’s certification may not cover this product, its factory or its workers.</p>}
       {makers.map(m=><div key={m.product} className="eamaker">
         <strong>{m.maker} · {m.name}</strong>
         {m.hits.length>0&&<small className="eashared">Shared details · {m.hits.join(', ')}</small>}
         <div className="eameta">{m.focus.map(k=><small key={k}>{themes[k]}</small>)}</div>
         <p>{m.detail}</p>
+        <ListingEvidence product={m}/>
         <div className="ealinks">
           <a href={m.product} {...linkAttrs}>View product ↗</a>
           <a href={m.proof} {...linkAttrs}>Maker disclosure ↗</a>

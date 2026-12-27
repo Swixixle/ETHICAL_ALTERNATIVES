@@ -1,3 +1,4 @@
+import {publishedIndex,candidate} from './productLedger.js';
 import index from './garmentIndex.js';
 import {clothing} from './scanClothing.js';
 const known=clothing.find(c=>c.maker==='KNOWN SUPPLY');
@@ -19,7 +20,7 @@ function listing(maker,kind,name,colors,fabric,price,handle){
  return {maker:maker.maker,evidence:evidence[maker.maker],source:maker.source,proof:maker.proof,kind,name,colors:colors.split(' '),fabric,price,product,blend:readBlend(fabric).blend};
 }
 // USD product snapshot, Dec 27 2026. Color families refer to selected variants.
-export const garments=[
+export const garments=publishedIndex([
  listing(faherty,'T-shirt','Women’s recycled cotton vintage crew tee','black','70% organic cotton, 30% recycled cotton',49,'recycled-cotton-vintage-tee-washed-black'),
  listing(faherty,'Hoodie','Men’s Legend sweater hoodie','black','59% organic cotton, 39% viscose, 2% elastane',148,'legend-sweater-hoodie-heathered-black-twill-3'),
  listing(faherty,'Sweatshirt','Women’s Legend Lounge half-zip sweatshirt','white','59% organic cotton, 39% viscose, 2% elastane',168,'legend-lounge-half-zip-sweatshirt-off-white-1'),
@@ -39,7 +40,7 @@ export const garments=[
  listing(known,'Hoodie','Pullover fleece · Forest','green',organic,64,'unisex-hoodie-1'),
  listing(known,'Hoodie','Zip hoodie · Taupe','brown',organic,68,'unisex-zip-hoodie-1'),
  listing(goex,'Hoodie','Heathered full zip','gray green','50% cotton, 50% polyester',50,'unisex-heathered-full-zip-hoodie')
-];
+]);
 export function readBlend(raw){
  const blend={},notes=new Set();
  let body=true;
@@ -78,7 +79,7 @@ export function similarity(vector,other){
 export function visualMatches(vector){
  return variants.map(v=>({...v,similarity:similarity(vector,v.vector)})).sort((a,b)=>b.similarity-a.similarity);
 }
-export function matches({kind,color,tag,brand='',budget,preference,style='',visual=[],priority=''}){
+export function matches({kind,color,tag,brand='',budget,preference,style='',visual=[],priority=''},policy){
  const {blend}=readBlend(tag);
  const norm=s=>s.toLowerCase().replace(/[^a-z]+/g,' ').trim().replace(/( (inc|apparel|llc|brand|co|company|corp|corporation))+$/,'').replaceAll(' ','');
  const terms=[...new Set(style.toLowerCase().split(/\W+/).filter(t=>t.length>2))];
@@ -87,10 +88,13 @@ export function matches({kind,color,tag,brand='',budget,preference,style='',visu
  (preference!=='organic'||p.fabric.includes('organic'))&&
  (preference!=='plastic'||!p.blend.polyester)&&
  (preference!=='recovered'||/upcycled|recycled/.test(p.fabric)))
+ .map(p=>candidate(p,brand,policy)).filter(Boolean)
  .map(p=>{
   const overlap=blend?Object.keys(blend).reduce((n,k)=>n+Math.min(blend[k],p.blend[k]||0),0):null;
   const scored=visual.filter(v=>v.product===p.product);
-  const options=scored.length?scored:variants.filter(v=>v.product===p.product);
+  const ids=p.check.status?.available_variants;
+  const options=(scored.length?scored:variants.filter(v=>v.product===p.product))
+   .filter(v=>!Array.isArray(ids)||ids.includes(String(v.id)));
   const chosen=options.find(v=>v.family===color)||options[0];
   if(!chosen)return null;
   const exact=chosen.family===color;

@@ -1,3 +1,4 @@
+import {useCatalog,CatalogMessage,CompanyScreen} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
 import {screenInput} from '../utils/screenInput.js';
@@ -25,7 +26,7 @@ function initialQuery(){
 function citations(sources){
  return sources.map(s=><a className="pr-link" key={s.url} href={s.url} {...outside}>{s.title} ↗</a>);
 }
-function Case({row,select,shared,single,index}){
+function Case({row,select,shared,single,index,policy}){
  const {input,display,profile,family,group,issuer,findings,peers,suggestions,state}=row;
  const unclear=state==='ambiguous';
  return <article id={'pr-case-'+index} className="pr-case">
@@ -69,7 +70,8 @@ function Case({row,select,shared,single,index}){
    <small>Ask before you sign</small>
    {questionsFor(row,shared).map(q=><p key={q}>{q}</p>)}
   </div>
-  {single&&<ProductLead lead={productFor(row)} brand={display}/>}
+  {single&&<ProductLead lead={productFor(row,policy)} brand={display}/>}
+  <CompanyScreen row={row} policy={policy}/>
   {issuer&&<details className="pr-filings">
    <summary>SEC filings · {issuer.ticker} · {day(issuer.docs[0].date)}</summary>
    <small>{issuer.name} · CIK {issuer.cik} · retrieved {day(issuer.checked)}</small>
@@ -110,6 +112,8 @@ function CheckSummary({report}){
  </section>;
 }
 export default function CompanyCheck({profiles,evidence}){
+ const snapshot=useCatalog();
+ const policy=useMemo(()=>snapshot&&({...snapshot,relationships:evidence.relationships,findings:evidence.findings}),[snapshot,evidence]);
  const [raw,write]=useState(initialQuery);
  const [query,setQuery]=useState(()=>({ ...screenInput(raw),time:new Date().toISOString()}));
  const [watch,setWatch]=useState(readWatch);
@@ -163,7 +167,7 @@ export default function CompanyCheck({profiles,evidence}){
   const map=new Map(watch.map((x,i)=>[watched[i].identity,x]));
   for(const row of eligible){
    // Save only public names, never the uploaded file, pasted fields or unmatched names.
-   const name=row.family?.brand||row.profile?.slug||row.issuer.name;
+   const name=row.family?.brand||row.profile?.slug||row.issuer?.name||row.maker.name;
    if(!map.has(row.identity))map.set(row.identity,{name,signature:watchSignature(row),savedAt:new Date().toISOString()});
   }
   if(map.size>50){notify('This device already follows other names. Clear the list before saving more than 50.');return}
@@ -232,14 +236,15 @@ export default function CompanyCheck({profiles,evidence}){
    <div className="pr-report" ref={output} aria-label="Company check report" role="region">
     <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
     <CheckSummary report={report}/>
+    <div data-local><CatalogMessage/></div>
    <div className="pr-tools pr-exports" data-local>
     <button className="pr-primary" onClick={()=>downloadCheck(output.current)}>Download report</button>
     <button onClick={async()=>{
-      try{await copyBrief(report,query);notify('Brief and source links copied.')}
+      try{await copyBrief(report,query,policy);notify('Brief and source links copied.')}
       catch{notify('Clipboard access is off. Use Download report instead.')}
     }}>Copy brief</button>
     <button onClick={()=>printCheck(output.current)}>Print / PDF</button>
-    <button onClick={()=>downloadCsv(report,query)}>Download CSV</button>
+    <button onClick={()=>downloadCsv(report,query,policy)}>Download CSV</button>
     <button onClick={async()=>{
      try{await navigator.clipboard.writeText(questionList(report));notify('Questions copied.')}
      catch{notify('Clipboard access is off. Download the CSV for a list of questions.')}
@@ -249,7 +254,7 @@ export default function CompanyCheck({profiles,evidence}){
    <p role="status" data-local>{notice}</p>
     {query.warnings.length>0&&<small>{query.warnings.join(' ')}</small>}
     <p className="pr-scope">Selected public records only. Missing evidence doesn’t mean a company is clear. Check later developments and the actual contract.</p>
-    {report.rows.map((r,i)=><Case key={r.input} row={r} index={i} shared={report.shared} single={report.rows.length===1} select={s=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}/>)}
+    {report.rows.map((r,i)=><Case key={r.input} row={r} policy={policy} index={i} shared={report.shared} single={report.rows.length===1} select={s=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}/>)}
    </div>
    <button className="pr-quiet" data-local onClick={clear}>Check another company ↑</button>
   </>}
@@ -258,6 +263,7 @@ export default function CompanyCheck({profiles,evidence}){
    <summary>Coverage and tools</summary>
    <p>{profiles.length} archived profiles · {evidence.relationships.length} sourced group entries · {Object.keys(evidence.filings).length} SEC filers · {evidence.findings.length} selected agency and court records.</p>
    <p>We try to refresh filings twice daily while the service runs. Each issuer shows its last successful retrieval. Ownership and agency records are reviewed separately. Follow changes compares saved records when you return to this page on this browser. No email alerts.</p>
+   <a href="/api/v1/catalog" {...outside}>Reviewed product listings and checks · JSON ↗</a>
    <a href="/api/v1/evidence" {...outside}>Downloadable evidence feed · JSON ↗</a>
    <a href="/ethicalalt-check.zip" download>Chrome extension · download ZIP</a>
    <small>Unzip, open chrome://extensions, enable Developer mode and load the unpacked folder. Select a company name on a page and right-click to check it.</small>

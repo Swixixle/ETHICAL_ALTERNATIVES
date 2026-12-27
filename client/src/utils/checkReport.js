@@ -1,3 +1,4 @@
+import {companyScreen} from './productLedger.js';
 import {productNotice} from './productNotice.js';
 import {worklistCsv,questionsFor,productFor} from './worklist.js';
 import css from '../components/CompanyCheck.css?inline';
@@ -14,8 +15,8 @@ export function downloadCheck(element){
   '<title>EthicalAlt · Company check</title><style>'+css+'</style></head><body class="portable"><main class="pro">'+copy.outerHTML+'</main></body></html>';
  download(doc,'html','text/html');
 }
-export function downloadCsv(report,query){
- download('\uFEFF'+worklistCsv(report,query.time),'csv','text/csv');
+export function downloadCsv(report,query,policy){
+ download('\uFEFF'+worklistCsv(report,query.time,policy),'csv','text/csv');
 }
 function download(content,extension,type){
  const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
@@ -31,7 +32,7 @@ export function printCheck(element){
  window.print();
 }
 
-export async function copyBrief({rows,shared},query){
+export async function copyBrief({rows,shared},query,policy){
  const lines=['EthicalAlt · Company check · '+query.time.slice(0,10),'Selected records only. Check later developments and verify the contracting entity.',...query.warnings];
  for(const g of shared)lines.push('Shared group · '+g.group+' — '+g.members.join(', '));
  for(const r of rows){
@@ -42,11 +43,17 @@ export async function copyBrief({rows,shared},query){
   else lines.push('Identity or ownership unconfirmed. Ask for the registered name.');
   for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.actor_role.replaceAll('_',' ')+' · '+f.status,f.summary,f.url);
   if(r.maker)lines.push('Maker sources · ownership and performance need separate verification',...r.maker.sources.map(s=>s.url));
+  const checks=companyScreen(r,policy);
+  if(checks.length)lines.push('US SDN exact names only · '+policy.treasury.checked_at,
+    ...checks.map(c=>c.name+' · '+c.result.replace('_',' ')),'https://ofac.treasury.gov/faqs/topic/1591');
   const notice=r.group&&productNotice(r.display);
   if(notice)lines.push(notice.detail,notice.url);
   lines.push(...questionsFor(r,shared));
-  const p=productFor(r)?.product;
-  if(p)lines.push('Product example · '+p.maker+' · '+p.name,p.detail,p.product,p.proof,...(p.source?[p.source[1]]:[]));
+  const p=productFor(r,policy)?.product;
+  if(p)lines.push('Product example · '+p.maker+' · '+p.name,p.detail,p.product,
+   'Item claim · '+p.material_claims.join(' · ')+' · checked '+p.last_verified,
+   p.check.stock?'Online stock reported · '+p.check.status.checked_at:'Stock unconfirmed',
+   'Maker or supplier context only · '+p.labor_source,p.proof,...(p.source?[p.source[1]]:[]));
   if(r.issuer){
    const filing=r.issuer.docs[0];
    lines.push(r.issuer.name+' · '+filing.date+' · '+filing.form,filing.url);

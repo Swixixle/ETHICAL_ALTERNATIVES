@@ -31,7 +31,7 @@ export function labelBrand(text){
  if(common.test(name)&&!(name==='tide'&&/\b(detergent|laundry|pods)\b/.test(value)))return;
  return entry;
 }
-export function shoppingLead(text,brand,chosenItem){
+export function shoppingLead(text,brand,chosenItem,policy){
  const entry=labelBrand(text);
  const raw=brand||entry?.brand||'';
  const name=/^starbucks(?: corporation)?$/i.test(raw)||/^starbucks(?: corporation)?$/i.test(text)?'Starbucks':raw;
@@ -43,6 +43,6 @@ export function shoppingLead(text,brand,chosenItem){
  if(!item)return;
  // Strip unrelated OCR words from the item. Use the full label only to
  // exclude the same maker, never as a search term or an outbound URL.
- const product=suggestions(item,name+' '+text)[0];
+ const product=suggestions(item,name+' '+text,policy,name)[0];
  if(product)return {item,product,example:!!example};
 }

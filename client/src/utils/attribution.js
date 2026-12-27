@@ -54,6 +54,7 @@ export function publicFindings(events) {
       const f = {
         event_id:event.event_id, date:event.date, topic:event.topic,
         ...(text(question) && {question}),
+        ...(p.disposition==='recall'&&Array.isArray(p.item_ids)&&p.item_ids.every(text)&&{item_ids:p.item_ids}),
         entity_id:p.entity_id, slug:p.entity_id, entity:p.entity,
         actor_scope:p.actor_scope, actor_role:p.actor_role, attribution_key:key,
         effective_from:p.effective_from, effective_to:p.effective_to,

@@ -1,0 +1,1504 @@
+{
+  "known-supply:unisex-crewneck-sweatshirt-2": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8897663533269",
+    "available_variants": [
+      "53007713206485",
+      "53007713239253",
+      "53007713272021",
+      "53007713304789",
+      "53007713337557",
+      "53007713370325",
+      "53007713403093",
+      "53007713435861"
+    ],
+    "available_colors": [
+      "Navy"
+    ]
+  },
+  "known-supply:unisex-hoodie-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8664243208405",
+    "available_variants": [
+      "48570591346901",
+      "48570591379669",
+      "48570591412437",
+      "48570591445205",
+      "48570591477973",
+      "48570591510741",
+      "48570591543509",
+      "48570591576277"
+    ],
+    "available_colors": [
+      "Black"
+    ]
+  },
+  "known-supply:unisex-t-shirt-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8664125964501",
+    "available_variants": [
+      "48567904403669",
+      "48567904436437",
+      "48567904469205",
+      "48567904501973",
+      "48567904534741",
+      "48567904567509",
+      "48567904600277",
+      "48567904633045"
+    ],
+    "available_colors": [
+      "Black"
+    ]
+  },
+  "goex-apparel:unisex-eco-cotton-short-sleeve-tee": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7508058374379",
+    "available_variants": [
+      "42252743278827",
+      "42252743344363",
+      "42252743475435",
+      "42252743540971",
+      "42252743606507",
+      "42252743672043",
+      "43630242300139",
+      "43630242332907",
+      "43630242365675",
+      "43630242398443",
+      "43630242431211",
+      "43630242463979",
+      "43630242496747",
+      "44086462939371",
+      "44086462972139",
+      "44086463004907",
+      "44086463037675",
+      "44086463070443",
+      "44086463103211",
+      "44086463135979",
+      "44627607453931",
+      "44627607486699",
+      "44627607519467",
+      "44627607552235",
+      "44627607617771",
+      "44627607650539"
+    ],
+    "available_colors": [
+      "Ivory",
+      "Funfetti",
+      "Black",
+      "Coffee"
+    ]
+  },
+  "nudie-jeans:rad-rufus-dry-selvage": {
+    "availability": "unknown",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z"
+  },
+  "veja:wata-ii-low-canvas-white-pierre-PL0101401.html": {
+    "availability": "unknown",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z"
+  },
+  "patagonia:24845.html": {
+    "availability": "unknown",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z"
+  },
+  "patagonia:57022.html": {
+    "availability": "unknown",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z"
+  },
+  "harvest-and-mill:pants-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "6734728396874",
+    "available_variants": [
+      "39547856126026",
+      "39547856158794",
+      "39547856191562",
+      "39547856224330"
+    ]
+  },
+  "terra-thread:organic-cotton-canvas-tote-bag": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4757627863124",
+    "available_variants": [
+      "42514582863956",
+      "42514582896724",
+      "42514582929492",
+      "42514582962260",
+      "39652630167636",
+      "47959028596820"
+    ],
+    "available_colors": [
+      "Daisy",
+      "Stripe",
+      "Leopard",
+      "Camo",
+      "Limited Pride Design",
+      "Navy Blue"
+    ]
+  },
+  "ecobags:recycled-cotton-tote-with-pocket": {
+    "availability": "sold_out",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7862063071473",
+    "available_variants": []
+  },
+  "terra-thread:sustainable-backpacks": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4587061772372",
+    "available_variants": [
+      "39297941766228",
+      "32166216466516",
+      "39298327150676",
+      "39297943961684",
+      "39297940586580",
+      "32166216433748",
+      "39652608147540",
+      "32166216368212",
+      "32166216400980",
+      "47435897765972"
+    ],
+    "available_colors": [
+      "Charcoal Grey",
+      "Mustard Yellow",
+      "Coral Pink",
+      "Olive Green",
+      "Burnt Orange",
+      "Deep Sea Teal",
+      "Cloud Grey",
+      "Moss Green",
+      "Ruby Red",
+      "Camo"
+    ]
+  },
+  "klean-kanteen:water-bottle-classic-27-oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "561603715",
+    "available_variants": [
+      "54102882353524",
+      "54102882419060",
+      "54102882386292",
+      "54102882451828",
+      "1207988944921",
+      "1208020238361",
+      "1208018108441",
+      "42298435043523"
+    ],
+    "available_colors": [
+      "Baltic",
+      "Rose Violet",
+      "Garnet",
+      "White Cap Gray",
+      "Black",
+      "Brushed",
+      "Corsair",
+      "Sea Spray"
+    ]
+  },
+  "klean-kanteen:12oz-rise-insulated-coffee-mug": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "14913335230836",
+    "available_variants": [
+      "53824376799604",
+      "53824376832372",
+      "53824376963444",
+      "53824376897908",
+      "53824376930676",
+      "53824376865140"
+    ],
+    "available_colors": [
+      "Black",
+      "Barely Blue",
+      "Dusty Orchid",
+      "Brittany Blue",
+      "Wax Yellow",
+      "Iceberg"
+    ]
+  },
+  "klean-kanteen:16-oz-rise-insulated-tumbler-cup": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7496502870211",
+    "available_variants": [
+      "53832745419124",
+      "53832745451892"
+    ],
+    "available_colors": [
+      "Brittany Blue",
+      "Wax Yellow"
+    ]
+  },
+  "heath-ceramics:stack-mug-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7723504402519",
+    "available_variants": [
+      "44109898580055"
+    ],
+    "available_colors": [
+      "Moonstone"
+    ]
+  },
+  "deans-beans:peruvian": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4614547767386",
+    "available_variants": [
+      "32042082205786",
+      "32123507605594",
+      "32123507474522",
+      "32123507540058",
+      "32042082402394",
+      "32123507638362",
+      "32123507507290",
+      "32123507572826"
+    ]
+  },
+  "patagonia:38289.html": {
+    "availability": "unknown",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z"
+  },
+  "equal-exchange:organic-very-dark-chocolate-71-cacao": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571610184",
+    "available_variants": [
+      "44455631944"
+    ]
+  },
+  "equal-exchange:organic-milk-chocolate-43-cacao": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571619656",
+    "available_variants": [
+      "44455686024"
+    ]
+  },
+  "equal-exchange:organic-english-breakfast-tea": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571572872",
+    "available_variants": [
+      "44455399240"
+    ]
+  },
+  "dr-bronners:baby-unscented-pure-castile-bar-soap": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "5636613537956",
+    "available_variants": [
+      "36027936899236"
+    ]
+  },
+  "meliora-cleaning-products:laundry-powder-detergent": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7233517766",
+    "available_variants": [
+      "22964725382",
+      "22964725510",
+      "22964725638",
+      "22964725766",
+      "41059601907827",
+      "45288658403443"
+    ]
+  },
+  "meliora-cleaning-products:dish-soap-bar-boxed": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4534304047219",
+    "available_variants": [
+      "31844768219251",
+      "31844768186483"
+    ]
+  },
+  "mi-rancho:7th-street-original-corn-tortilla-chips": {
+    "availability": "sold_out",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4841586327615",
+    "available_variants": []
+  },
+  "olipop:vintage-cola-6g-fiber-prebiotic-soda": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10911708217503",
+    "available_variants": [
+      "62790847103135",
+      "62790847135903",
+      "62790847168671",
+      "62790847201439"
+    ]
+  },
+  "ethique:clarifying-shampoo-bar": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7765538242675",
+    "available_variants": [
+      "42276635705459"
+    ]
+  },
+  "dehen-1920:varsity-jacket-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "3745444462669",
+    "available_variants": [
+      "29167551021133",
+      "29167551053901",
+      "29167551086669",
+      "29167551119437",
+      "29167551152205"
+    ]
+  },
+  "lc-king:lc-king-rigid-denim-core-chore-coat": {
+    "availability": "sold_out",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "1303251615852",
+    "available_variants": []
+  },
+  "lc-king:new-washed-denim-5-pocket-jean": {
+    "availability": "sold_out",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8023839113469",
+    "available_variants": []
+  },
+  "sos-from-texas:adult-short-sleeve-organic-cotton-crew-neck": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "152532875",
+    "available_variants": [
+      "6157751320604",
+      "18313906749536",
+      "44607148785830",
+      "3939387908",
+      "44246189199",
+      "44607148818598",
+      "352442055",
+      "18313911861344",
+      "44607148851366",
+      "352442241",
+      "18313921036384",
+      "44607148884134",
+      "352442879",
+      "352450499",
+      "44607148916902",
+      "352443143"
+    ],
+    "available_colors": [
+      "Natural",
+      "White",
+      "NO LABEL"
+    ]
+  },
+  "goodwear:classic-fit-heavyweight-short-sleeve-tee-made-in-usa": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7356240321",
+    "available_variants": [
+      "23178447489",
+      "19594664542321",
+      "23178447617",
+      "23178447681",
+      "23178447745",
+      "23178447809",
+      "23178447873",
+      "23178453761",
+      "23178453825",
+      "23178453889",
+      "23178453953",
+      "23178454017",
+      "23178454081",
+      "23178454145",
+      "54236204826992",
+      "54236206039408",
+      "54236207022448",
+      "54236208333168",
+      "54236209381744",
+      "23178452033",
+      "23178452161",
+      "23178452289",
+      "23178452929",
+      "23178447553",
+      "19594305142897",
+      "19594322083953",
+      "19594334371953",
+      "19594350297201",
+      "48677801754903",
+      "54000518431088",
+      "54000522330480",
+      "54000527999344",
+      "54000528195952",
+      "54000528359792",
+      "54044243165552",
+      "23178450945",
+      "23178451073",
+      "23178451265",
+      "23178451393",
+      "23178451521",
+      "23178451649",
+      "23178451777",
+      "23178449089",
+      "23178449153",
+      "23178449217",
+      "23178449409",
+      "23178449537",
+      "23178449601",
+      "48218568392983",
+      "31806144544881",
+      "31806162174065",
+      "23178448769",
+      "23178448833",
+      "23178448897",
+      "23178449025",
+      "39816420262001",
+      "39816421572721",
+      "23178448129",
+      "23178448257",
+      "40003812720753",
+      "54000539828592",
+      "54000540189040",
+      "54000540418416",
+      "54000540778864",
+      "54000541139312",
+      "54044245229936",
+      "54000542286192",
+      "54000542581104",
+      "54000543007088",
+      "54000543302000",
+      "54000544350576",
+      "54044247032176"
+    ],
+    "available_colors": [
+      "BLACK",
+      "WHITE",
+      "PINE GREEN",
+      "OXFORD",
+      "DARK OLIVE",
+      "SIERRA",
+      "NAVY",
+      "HUNTER",
+      "SAND",
+      "RED COBBLESTONE",
+      "GREY COBBLESTONE",
+      "BLUE ACID WASH OVER DYE",
+      "BURGUNDY",
+      "STORM"
+    ]
+  },
+  "goodwear:cotton-fleece-pullover-hoodie-made-in-usa": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9649000415511",
+    "available_variants": [
+      "49581390004503",
+      "49581390037271",
+      "49581390135575",
+      "52364320932208",
+      "52364321030512",
+      "52589377421680",
+      "52589377519984",
+      "52589377585520",
+      "52589377913200"
+    ],
+    "available_colors": [
+      "WASHED BLACK",
+      "WASHED NAVY",
+      "BLACK",
+      "OXFORD"
+    ]
+  },
+  "opie-way:copy-of-mens-james-court-sneaker-hi-ivory-and-black-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7510359441624",
+    "available_variants": [
+      "42123221106904",
+      "42123221139672",
+      "42123221205208",
+      "42123221237976",
+      "42123221270744",
+      "42123221303512",
+      "43265910931672"
+    ]
+  },
+  "magiclinen:breezy-linen-dress-nida-in-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8336088203523",
+    "available_variants": [
+      "44830390681859",
+      "44830390714627",
+      "44830390747395"
+    ]
+  },
+  "equal-exchange:organic-french-roast-coffee-8oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571902344",
+    "available_variants": [
+      "44589685735614"
+    ]
+  },
+  "zacks-mighty:nacho-tortilla-chips-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9539374088359",
+    "available_variants": [
+      "49231886581927"
+    ]
+  },
+  "known-supply:unisex-standard-tee-storm": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9532164669653",
+    "available_variants": [
+      "54487922442453",
+      "54487922475221",
+      "54487922507989",
+      "54487922540757",
+      "54487922573525",
+      "54487922606293",
+      "54487922639061",
+      "54487922671829"
+    ],
+    "available_colors": [
+      "Storm"
+    ]
+  },
+  "known-supply:womens-easy-crop-tee-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8664218599637",
+    "available_variants": [
+      "48569656934613",
+      "48569656967381",
+      "48569657000149",
+      "48569657032917",
+      "48569657065685",
+      "48569657098453",
+      "48569657131221",
+      "48569657163989"
+    ],
+    "available_colors": [
+      "Black"
+    ]
+  },
+  "known-supply:womens-relaxed-hoodie": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8897672610005",
+    "available_variants": [
+      "52995663462613",
+      "52995663495381",
+      "52995663528149",
+      "52995663560917",
+      "52995663593685",
+      "52995663626453",
+      "52995663659221",
+      "52995663691989"
+    ],
+    "available_colors": [
+      "Taupe"
+    ]
+  },
+  "known-supply:cabot-sweater-washed-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "15514360611029",
+    "available_variants": [
+      "68163481108693",
+      "68163481141461",
+      "68163481174229",
+      "68163481206997",
+      "68163481239765"
+    ],
+    "available_colors": [
+      "Washed Black"
+    ]
+  },
+  "known-supply:belmont-sweater": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "15518870765781",
+    "available_variants": [
+      "68192069058773",
+      "68192069091541",
+      "68192069124309",
+      "68192069157077",
+      "68192069189845"
+    ],
+    "available_colors": [
+      "Bluejay"
+    ]
+  },
+  "known-supply:elderberry-quilted-jacket": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9239779934421",
+    "available_variants": [
+      "52989091971285",
+      "52989092069589",
+      "52989092135125"
+    ],
+    "available_colors": [
+      "Chocolate"
+    ]
+  },
+  "known-supply:ziggy-shirt-jacket-khaki-green": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8664246124757",
+    "available_variants": [
+      "48570667663573",
+      "48570667761877",
+      "48570667827413"
+    ],
+    "available_colors": [
+      "Khaki Green"
+    ]
+  },
+  "equal-exchange:organic-dried-mango-5oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571661896",
+    "available_variants": [
+      "44455925960"
+    ]
+  },
+  "equal-exchange:organic-natural-almonds-8oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571661000",
+    "available_variants": [
+      "44455923848"
+    ]
+  },
+  "equal-exchange:organic-natural-cashews-8oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571661640",
+    "available_variants": [
+      "44455925448"
+    ]
+  },
+  "equal-exchange:organic-ethiopian-coffee-12oz": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571597192",
+    "available_variants": [
+      "44455554120",
+      "44455554056"
+    ]
+  },
+  "equal-exchange:organic-total-eclipse-dark-chocolate-92-cacao": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "2050752020547",
+    "available_variants": [
+      "18827811881027"
+    ]
+  },
+  "equal-exchange:organic-chai-tea": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "openfda",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "10571573640",
+    "available_variants": [
+      "44455401288"
+    ]
+  },
+  "meliora-cleaning-products:foaming-hand-soap-refill-tablets": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "6729826107507",
+    "available_variants": [
+      "40539792769139",
+      "40539792801907",
+      "40549627035763",
+      "40549627068531",
+      "40549627101299"
+    ]
+  },
+  "meliora-cleaning-products:all-purpose-home-cleaner-spray-bottle-kit": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7738164281459",
+    "available_variants": [
+      "42172609429619"
+    ]
+  },
+  "meliora-cleaning-products:oxygen-brightener-bleach-alternative-booster": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "4334521909363",
+    "available_variants": [
+      "41059620356211"
+    ]
+  },
+  "meliora-cleaning-products:soap-stick-stain-remover": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7444728902",
+    "available_variants": [
+      "41059636314227"
+    ]
+  },
+  "meliora-cleaning-products:gentle-home-cleaning-scrub-powder": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "1593026838643",
+    "available_variants": [
+      "15888487612531",
+      "15887959425139"
+    ]
+  },
+  "faherty:recycled-cotton-vintage-tee-washed-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7876158849093",
+    "available_variants": [
+      "44157444915269",
+      "44157444948037",
+      "44157444980805",
+      "44157445013573",
+      "44157445046341",
+      "44157445079109",
+      "44157445111877"
+    ],
+    "available_colors": [
+      "Washed Black"
+    ]
+  },
+  "faherty:legend-sweater-hoodie-heathered-black-twill-3": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8046001520709",
+    "available_variants": [
+      "44869950505029",
+      "44869950537797",
+      "44869950570565",
+      "44869950603333",
+      "44869950636101",
+      "44869950668869"
+    ],
+    "available_colors": [
+      "Heathered Black Twill"
+    ]
+  },
+  "faherty:legend-lounge-half-zip-sweatshirt-off-white-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8196786618437",
+    "available_variants": [
+      "45409984053317",
+      "45409984086085",
+      "45409984118853",
+      "45409984151621",
+      "45409984184389",
+      "45409984217157",
+      "45409984249925"
+    ],
+    "available_colors": [
+      "Off White"
+    ]
+  },
+  "known-supply:unisex-t-shirt-5": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9091948249301",
+    "available_variants": [
+      "52974553071829",
+      "52974553104597",
+      "52974553137365",
+      "52974553170133",
+      "52974553202901",
+      "52974553235669",
+      "52974553268437",
+      "52974553301205"
+    ],
+    "available_colors": [
+      "Athletic Heather"
+    ]
+  },
+  "known-supply:unisex-standard-tee-washed-black": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9533081354453",
+    "available_variants": [
+      "54497167573205",
+      "54497167605973",
+      "54497167638741",
+      "54497167671509",
+      "54497167704277",
+      "54497167737045",
+      "54497167769813",
+      "54497167802581"
+    ],
+    "available_colors": [
+      "Washed Black"
+    ]
+  },
+  "known-supply:unisex-standard-tee-butter": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9532162179285",
+    "available_variants": [
+      "54487901372629",
+      "54487901405397",
+      "54487901438165",
+      "54487901470933",
+      "54487901503701",
+      "54487901536469",
+      "54487901569237",
+      "54487901602005"
+    ],
+    "available_colors": [
+      "Butter"
+    ]
+  },
+  "known-supply:unisex-standard-tee-salmon": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9532162343125",
+    "available_variants": [
+      "54487903928533",
+      "54487903961301",
+      "54487903994069",
+      "54487904026837",
+      "54487904059605",
+      "54487904092373",
+      "54487904125141",
+      "54487904157909"
+    ],
+    "available_colors": [
+      "Salmon"
+    ]
+  },
+  "goex-apparel:unisex-eco-triblend-tee-core-colors": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "6748873392328",
+    "available_variants": [
+      "39902160158920",
+      "39902160191688",
+      "39902160224456",
+      "39902160257224",
+      "39902160289992",
+      "39902160355528",
+      "39902160388296",
+      "69252919886059",
+      "69252919918827",
+      "69252919951595",
+      "39902159896776",
+      "39902159929544",
+      "39902159962312",
+      "39902159995080",
+      "39902160027848",
+      "39902160060616",
+      "39902160093384",
+      "39902160421064",
+      "39902160453832",
+      "39902160486600",
+      "39902160519368",
+      "39902160552136",
+      "39902160584904",
+      "39902160617672",
+      "39902160683208",
+      "39902160715976",
+      "39902160748744",
+      "39902160781512",
+      "39902160814280",
+      "39902160847048",
+      "39902160879816",
+      "39902160912584",
+      "39902160945352",
+      "39902160978120",
+      "39902161010888",
+      "39902161043656",
+      "39902161076424",
+      "39902161109192",
+      "39902161141960",
+      "39902161174728",
+      "39902161207496",
+      "39902161240264",
+      "39902161273032",
+      "39902161305800",
+      "39902161404104",
+      "69252920377579",
+      "69252920410347",
+      "69252920443115",
+      "46497120452843",
+      "46497120485611",
+      "46497120518379",
+      "46497120551147",
+      "46497120583915",
+      "46497120616683",
+      "46497120649451",
+      "39902161666248",
+      "39902161699016",
+      "39902161731784",
+      "39902161764552",
+      "39902161797320",
+      "39902161830088",
+      "39902161862856",
+      "46497120682219",
+      "46497120714987",
+      "46497120747755",
+      "46497120780523",
+      "46497120813291",
+      "46497120846059",
+      "46497120878827",
+      "46497120911595",
+      "46497120944363",
+      "46497120977131",
+      "46497121009899",
+      "46497121042667",
+      "46497121075435",
+      "46497121108203"
+    ],
+    "available_colors": [
+      "Charcoal",
+      "Vintage White",
+      "Royal",
+      "Red",
+      "Heather Navy",
+      "Heather Grey",
+      "Wine",
+      "Olive",
+      "Teal",
+      "Light Blue"
+    ]
+  },
+  "goex-apparel:unisex-heavy-weight-cotton-tee": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "9473179681003",
+    "available_variants": [
+      "48263908950251",
+      "48263908983019",
+      "48263909015787",
+      "48263909048555",
+      "48263909081323",
+      "48263909114091",
+      "48263909146859",
+      "48263909212395",
+      "48263909245163",
+      "48263909277931",
+      "48263909310699",
+      "48263909343467",
+      "48263909376235",
+      "48263909409003",
+      "48263909998827",
+      "48263910031595",
+      "48263910064363",
+      "48263910097131",
+      "48263910129899",
+      "48263910162667",
+      "48263910195435"
+    ],
+    "available_colors": [
+      "White",
+      "Black",
+      "Sand"
+    ]
+  },
+  "goex-apparel:unisex-polyester-short-sleeve-tee": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "7711553093867",
+    "available_variants": [
+      "42898535383275",
+      "42898535448811",
+      "42898535514347",
+      "42898535547115",
+      "42898535579883",
+      "42898535612651",
+      "42898535776491",
+      "42898535809259",
+      "42898535842027",
+      "42898535874795",
+      "42898535907563",
+      "42898535940331",
+      "42898535973099",
+      "42898536005867",
+      "42898536038635",
+      "45739260805355",
+      "45739260838123",
+      "45739260870891",
+      "45739260903659",
+      "45739260936427",
+      "45739260969195"
+    ],
+    "available_colors": [
+      "Black",
+      "Grey",
+      "Navy",
+      "Neon Yellow"
+    ]
+  },
+  "goex-apparel:unisex-polyester-long-sleeve-tee": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "6590102470856",
+    "available_variants": [
+      "39432476262600",
+      "39432476295368",
+      "39432476328136",
+      "39432476360904",
+      "39432476393672",
+      "39432476426440",
+      "39432476459208",
+      "39432476491976",
+      "39432476524744",
+      "39432476557512",
+      "39432476590280",
+      "39432476623048",
+      "39432476655816",
+      "43926768124139",
+      "39432476754120",
+      "39432476819656"
+    ],
+    "available_colors": [
+      "Black",
+      "Neon Orange",
+      "Safety Yellow"
+    ]
+  },
+  "known-supply:unisex-pocket-crewneck-sweatshirt-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8725034565845",
+    "available_variants": [
+      "51650806251733",
+      "51650806284501",
+      "51650806317269",
+      "51650806350037",
+      "51650806382805",
+      "51650806415573",
+      "51650806448341",
+      "51650806481109"
+    ],
+    "available_colors": [
+      "Red"
+    ]
+  },
+  "known-supply:unisex-hoodie-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8897661599957",
+    "available_variants": [
+      "53066753900757",
+      "53066753933525",
+      "53066753966293",
+      "53066753999061",
+      "53066754031829",
+      "53066754064597",
+      "53066754097365",
+      "53066754130133"
+    ],
+    "available_colors": [
+      "Forest"
+    ]
+  },
+  "known-supply:unisex-zip-hoodie-1": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "8897662746837",
+    "available_variants": [
+      "53066796925141",
+      "53066796957909",
+      "53066796990677",
+      "53066797023445",
+      "53066797056213",
+      "53066797088981",
+      "53066797121749",
+      "53066797154517"
+    ],
+    "available_colors": [
+      "Taupe"
+    ]
+  },
+  "goex-apparel:unisex-heathered-full-zip-hoodie": {
+    "availability": "available",
+    "link": "reachable",
+    "checked_at": "2026-12-27T07:29:02.650Z",
+    "recall": "no_match",
+    "recall_source": "cpsc",
+    "recall_since": "2025-12-27",
+    "recall_checked_at": "2026-12-27T07:29:02.650Z",
+    "product_id": "6590104502472",
+    "available_variants": [
+      "43416503910635",
+      "43416503943403",
+      "43416503976171",
+      "43416504041707",
+      "43416504074475",
+      "43416504107243",
+      "43416504140011",
+      "43416504172779",
+      "43416504205547",
+      "43416504336619",
+      "39432501035208",
+      "39432501067976",
+      "39432501100744",
+      "39432501166280",
+      "39432501199048",
+      "39432501231816",
+      "39432501264584"
+    ],
+    "available_colors": [
+      "Charcoal",
+      "Heather Grey",
+      "Olive"
+    ]
+  }
+}

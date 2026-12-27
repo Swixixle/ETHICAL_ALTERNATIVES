@@ -1,3 +1,4 @@
+import {useCatalog,CatalogMessage} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import ProductLead from './ProductLead.jsx';
 import {labelBrand,shoppingLead} from '../utils/shopping.js';
@@ -63,6 +64,7 @@ function Picture({photo,img,pins,active,choose,select,fail}){
   </div>;
 }
 export default function LabelReader({profiles,Report}){
+  const policy=useCatalog();
   const [liveRequest,requestLive]=useState(0);
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
@@ -164,7 +166,7 @@ export default function LabelReader({profiles,Report}){
   const entry=brand?labelBrand(brand.name):textBrand||labelBrand(logo?.name);
   const maker=makerFor(brand?.name||active.text);
   const matched=entry?.brand||maker?.name||brand?.name||logo?.name;
-  const lead=shoppingLead(logo&&!active.item?logo.name:active.text,matched,active.edited?active.item:undefined);
+  const lead=shoppingLead(logo&&!active.item?logo.name:active.text,matched,active.edited?active.item:undefined,policy);
   const item=active.edited?active.item:active.item||lead?.item||'';
   function show(mode,picked=brand){
     edit({mode,brand:picked});lookAtResults();
@@ -242,6 +244,7 @@ export default function LabelReader({profiles,Report}){
           </button>)}
         </>}
         {brand&&<><ProductNotice brand={matched} text={active.text}/><ProductLead lead={lead} brand={matched}/></>}
+        {(active.text||brand)&&<CatalogMessage/>}
         <button className="lens-btn wide" onClick={()=>show('alternatives')}>Find similar items ↓</button>
 
       </div>

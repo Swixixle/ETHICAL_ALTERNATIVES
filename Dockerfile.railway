@@ -19,8 +19,10 @@ COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/
 COPY server/evidence.mjs server/filings.mjs server/filings-seed.json ./server/
 COPY server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs ./server/
+COPY server/catalog/*.mjs server/catalog/seed.json server/catalog/treasury-seed.json ./qa/catalog/
+COPY server/filings-seed.json ./qa/
 COPY server/attribution/*.mjs server/attribution/cohort.json server/attribution/alias-checks.json ./qa/attribution/
-RUN node --test qa/attribution/*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs
+RUN node --test qa/catalog/*.test.mjs qa/attribution/*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
     /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
     /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \
@@ -29,6 +31,7 @@ RUN mkdir -p client/public/ocr && cp \
     && sed -i 's|/src/main.jsx|/src/railway.jsx|' client/index.html \
     && npm run build && test -s client/dist/ocr/eng.traineddata.gz
 COPY server/railway.mjs ./server/
+COPY server/catalog/monitor.mjs server/catalog/service.mjs server/catalog/seed.json server/catalog/inventory.mjs server/catalog/directory.mjs server/catalog/treasury.mjs server/catalog/treasury-seed.json ./server/catalog/
 COPY server/db/profileBatchManifest.mjs ./server/db/
 COPY server/db/ ./input/server/db/
 COPY db/ ./input/db/
@@ -43,6 +46,8 @@ COPY --from=build /app/server ./server
 COPY --from=build /app/db ./db
 COPY --from=build /app/client/package.json ./client/
 COPY --from=build /app/client/src/utils/ownershipEvidence.js /app/client/src/utils/verifiedFindings.js /app/client/src/utils/attribution.js /app/client/src/utils/additionalGroups.js /app/client/src/utils/additionalEvents.js ./client/src/utils/
+COPY --from=build /app/client/src/utils/scanCatalog.js /app/client/src/utils/scanClothing.js /app/client/src/utils/scanGoods.js /app/client/src/utils/everyday.js /app/client/src/utils/garments.js /app/client/src/utils/garmentIndex.js ./client/src/utils/
+COPY --from=build /app/client/src/utils/entityEvidence.js /app/client/src/utils/makerLedger.js /app/client/src/utils/productLedger.js /app/client/src/utils/productReceipts.js /app/client/src/utils/reviewedProducts.js ./client/src/utils/
 COPY --from=build /app/client/dist ./client/dist
 USER node
 CMD ["node","server/railway.mjs"]

@@ -1,3 +1,4 @@
+import {ListingEvidence} from './Catalog.jsx';
 import React from 'react';
 import {checkLink} from './Ownership.jsx';
 
@@ -13,6 +14,6 @@ export default function ProductLead({lead,brand}){
     {p.source&&<a href={p.source[1]} {...outside}>{p.source[0]} ↗</a>}
     <a data-local href={checkLink(brand?[brand,p.maker].join('\n'):p.maker)} {...outside}>{brand?'Compare companies':'Check this maker'} ↗</a>
   </div>
-  <small>Check availability and fit. Evidence covers only the claims shown.</small>
+  <ListingEvidence product={p}/>
  </section>;
 }

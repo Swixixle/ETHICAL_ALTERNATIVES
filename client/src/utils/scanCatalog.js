@@ -1,3 +1,5 @@
+import {reviewedProducts} from './reviewedProducts.js';
+import {publishedIndex,candidate} from './productLedger.js';
 import {everyday,suitableProduct} from './everyday.js';
 import {clothing} from './scanClothing.js';
 import {goods} from './scanGoods.js';
@@ -77,11 +79,11 @@ function words(s) {
 }
 
 
-export const catalog=[...clothing,...goods,...everyday,...earlier.map(m=>({...m,source:outside[m.maker]}))];
+export const catalog=publishedIndex([...clothing,...goods,...everyday,...earlier.map(m=>({...m,source:outside[m.maker]}))]).concat(publishedIndex(reviewedProducts,{additional:true}));
 export const themes={materials:'Materials',workers:'Workers',ownership:'Ownership',production:'Production'};
 const differentItem=/\b(makers?|machines?|grinders?|tables?|socks?|laces?|rack|patterns?|posters?|stickers?|pins?|charms?|cases?|shoe polish|dolls?|patches?|accessories|dress shirts?|dress pants|bottle sleeves?|lids?|holders?|replacement|filters?|bottle caps?|jackets? for bottles?|coffee pots?|coffee pods?|coffee capsules?|coffee syrup|coffee ice cream)\b/;
 const container=/\b(mugs?|cups?|tumblers?|bags?|bottles?|backpacks?|totes?|rucksacks?)\b/;
-export function suggestions(terms,brand){
+export function suggestions(terms,brand,policy,source=brand){
   const text=words(terms);
   if(!text||differentItem.test(text))return [];
   const block=words(brand).replaceAll(' ','');
@@ -92,11 +94,13 @@ export function suggestions(terms,brand){
   };
   const parts=new Set(text.split(' '));
   return catalog.filter(p=>p.match.test(text) && suitableProduct(text,p) && !sameMaker(p.maker))
-    .filter(p=>!container.test(text)||goods.includes(p))
+    .filter(p=>!container.test(text)||goods.some(g=>g.product===p.product))
     .filter(p=>!(/\b(vegan|leather free|no leather)\b/.test(text)&&p.tags.some(t=>t==='leather'||t==='wool')))
+    .filter(p=>!(/\bethiopian\b/.test(text)&&!p.tags.includes('ethiopian')))
     .filter(p=>!(/\b(decaf|instant|light roast)\b/.test(text)&&p.tags.includes('french')))
     .filter(p=>!(/\bhooded\b/.test(text)&&p.tags.includes('crewneck')))
+    .map(p=>candidate(p,source,policy)).filter(Boolean)
     .map(p=>({...p,hits:p.tags.filter(t=>parts.has(t))}))
-    .sort((a,b)=>b.hits.length-a.hits.length);
+    .sort((a,b)=>b.hits.length-a.hits.length||Number(b.check.stock)-Number(a.check.stock));
 }
 

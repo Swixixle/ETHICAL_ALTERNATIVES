@@ -1,3 +1,4 @@
+import {CatalogProvider} from './components/Catalog.jsx';
 import Ownership from './components/Ownership.jsx';
 import CompanyCheck from './components/CompanyCheck.jsx';
 import React, {useEffect, useState} from 'react';
@@ -132,14 +133,14 @@ function ScanPage(){
   const data=useResource('/api/library');
   if(!data)return <main className="lens" role="status">Loading scanner…</main>;
   if(data.error)return <main className="lens" role="alert">Archive unavailable. <a href="/scan">Try again</a></main>;
-  return <LabelReader profiles={data.profiles} Report={Record}/>;
+  return <CatalogProvider><LabelReader profiles={data.profiles} Report={Record}/></CatalogProvider>;
 }
 function Professional(){
   const index=useResource('/api/library');
   const evidence=useResource('/api/v1/evidence');
   if(!index||!evidence)return <main className="pro" role="status">Loading public records…</main>;
   if(index.error||evidence.error)return <main className="pro" role="alert">Couldn’t load the evidence. <a href="/pro">Try again</a></main>;
-  return <CompanyCheck profiles={index.profiles} evidence={evidence}/>;
+  return <CatalogProvider><CompanyCheck profiles={index.profiles} evidence={evidence}/></CatalogProvider>;
 }
 function Site(){
   const pro=location.pathname.replace(/\/$/,'')==='/pro';

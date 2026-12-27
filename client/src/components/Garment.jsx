@@ -1,3 +1,4 @@
+import {useCatalog,CatalogMessage,ListingEvidence} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import {labelBrand} from '../utils/shopping.js';
 import Ownership,{checkLink} from './Ownership.jsx';
@@ -18,6 +19,7 @@ const external={target:'_blank',rel:'noopener noreferrer'};
 const whole={x:0,y:0,w:1,h:1};
 
 export default function Garment({profiles,Report,visible,liveRequest}){
+ const policy=useCatalog();
  const [live,run]=useState(false);
  useEffect(()=>{if(!visible)run(false)},[visible]);
  const [pictures,showPictures]=useState(false),resultsBox=useRef(null);
@@ -80,9 +82,9 @@ export default function Garment({profiles,Report,visible,liveRequest}){
  }
  const {blend,warning}=readBlend(form.tag);
  const ready=!!(form.kind||form.visual.length||blend||form.color||form.style);
- const candidates=matches(form);
+ const candidates=matches(form,policy);
  const results=ready?candidates:[];
- const nearby=useNearby(visible,ready?candidates.filter(p=>!p.weak):candidates);
+ const nearby=useNearby(visible,candidates.filter(p=>p.check.nearby&&(!ready||!p.weak)));
  const closeCount=results.filter(p=>!p.weak).length;
  const review=rating(form.brand);
  const hits=form.brand.trim()?findBrands(profiles,form.brand,true):[];
@@ -105,6 +107,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
   </div>}
   {form.brand&&<Ownership name={form.brand}/>}
   <ProductNotice brand={labelBrand(form.brand)?.brand} text={form.tag}/>
+  <CatalogMessage/>
   <NearbyShops location={nearby}/>
   {ready&&!form.kind&&<p>Comparing all tops until the garment type is clear.</p>}
   {!live&&<details className="ward-options"><summary>Upload photos or adjust details</summary>
@@ -142,7 +145,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
     <p>With equal matches, we favor listed organic, recycled or upcycled content, then lower prices. A chosen company priority can shift closely matched items. A B Lab score alone can’t establish better conduct than your original brand. Shops are sorted separately by distance. Prices and retail leads were checked Dec 27, 2026.</p>
    </details>
    {form.priority&&<p>Favoring {form.priority} among similar matches.</p>}
-   {!results.length&&<p>No other maker matches these filters. Try a different price or material.</p>}
+   {policy?.items&&!results.length&&<p>No other maker matches these filters. Try a different price or material.</p>}
    {results.slice(0,more?undefined:Math.min(3,closeCount||3)).map(p=><article key={p.product}>
     <div className="lens-topline"><small>{p.maker}</small><strong>${p.price}</strong></div>
     {p.weak&&<small className="tradeoff">Broader option · limited similarity</small>}
@@ -151,7 +154,8 @@ export default function Garment({profiles,Report,visible,liveRequest}){
     <small>Suggested color · {p.shade} · Choose your size</small>
     <div className="ward-signals">{p.similarPhoto&&<span>Similar photo</span>}{p.overlap!=null&&<span className={p.overlap<50?"mismatch":undefined}>{+p.overlap.toFixed(1)}% fiber overlap</span>}{form.color&&<span className={p.exact?undefined:"mismatch"}>{p.exact?'Similar color':'Different color'}</span>}{p.details.map((d,i)=><span key={i}>{d}</span>)}</div>
     {p.tradeoffs.length>0&&<small className="tradeoff">{p.tradeoffs.join(' ')}</small>}
-    {nearby.point&&<ProductLocation retail={nearby.retail} product={p}/>}
+    <ListingEvidence product={p}/>
+    {nearby.point&&p.check.nearby&&<ProductLocation retail={nearby.retail} product={p}/>}
     <p>{p.maker==='Faherty'?'Faherty lists organic cotton in this blend and publishes its sourcing practices.':p.maker==='GOEX Apparel'?'GOEX reports above-minimum wages at its Haiti sewing facility.':'KNOWN SUPPLY describes its organic cotton sourcing and Fair Trade program.'}</p>
     {rating(p.maker)&&<small><a {...external} href={rating(p.maker).url}>Good On You · {rating(p.maker).label} ↗</a> · {rating(p.maker).date} · Outdated assessment</small>}
     <small>B Lab · Workers {p.evidence.workers} · Environment {p.evidence.environment} · Governance {p.evidence.governance}</small>

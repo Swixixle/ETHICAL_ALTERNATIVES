@@ -1,27 +1,11 @@
 // Name resolution is conservative. Never assign a parent’s agency action to an
 // alias or build a corporate group out of unrelated, unverified archive fields.
 import {isPublished} from './attribution.js';
-import {ownershipEvidence} from './ownershipEvidence.js';
 import {catalog} from './scanCatalog.js';
 import {garments} from './garments.js';
-import {additionalIssuerIds} from './additionalGroups.js';
-const key=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'')
- .replace(/&/g,'and').replace(/[^\p{L}\p{N}]/gu,'');
-const groupIds={
- ...additionalIssuerIds,
- 'The Magnum Ice Cream Company N.V.':'magnum-ice-cream','Unilever PLC':'unilever',
- 'NIKE, Inc.':'nike','PepsiCo, Inc.':'pepsico','Alphabet Inc.':'google',
- 'Restaurant Brands International Inc.':'restaurant-brands-international'
-};
-const namesFor=record=>[record.brand,...record.aliases].map(key);
-export function sourcedBrand(name,records=ownershipEvidence){
- const token=key(name);
- if(!token)return;
- return records.find(r=>namesFor(r).includes(token));
-}
-export function isAmbiguous(name){
- return ['dove','magnum','jordan','axe','walls','chrome'].includes(key(name));
-}
+import {key,groupIds,sourcedBrand,isAmbiguous,directFindings} from './entityEvidence.js';
+import {makerIdentity} from './makerLedger.js';
+export {sourcedBrand,isAmbiguous};
 function optionsFor(name,profiles){
  const token=key(name);
  if(!token)return [];
@@ -33,15 +17,15 @@ function optionsFor(name,profiles){
 // establish a corporate group or satisfy the agency action checks.
 const makers=[...catalog,...garments];
 export function makerFor(name){
- const token=key(name);
- const matches=makers.filter(p=>key(p.maker)===token);
- if(!matches.length)return;
- const sources=new Map();
+ const identity=makerIdentity(name);
+ if(!identity)return;
+ const matches=makers.filter(p=>p.maker_id===identity.entity_id);
+ const sources=new Map([[identity.labor_url,identity.labor_scope]]);
  for(const m of matches){
   sources.set(m.proof,'Maker disclosure');
   if(m.source)sources.set(m.source[1],m.source[0]);
  }
- return {name:matches[0].maker,sources:[...sources].map(([url,title])=>({url,title}))};
+ return {name:identity.name,entity_id:identity.entity_id,sources:[...sources].map(([url,title])=>({url,title}))};
 }
 export function needsReview(row){
  return ['missing','ambiguous','possible','archive','maker'].includes(row.state);
@@ -72,13 +56,13 @@ function screenOne(input,profiles,data){
    }
   }
  }
- const issuer=data.filings[filingId];
- const findings=data.findings.filter(f=>directId&&isPublished(f)&&f.entity_id===directId&&
-  (directId!=='google'||family?.brand==='Google'));
  const maker=makerFor(input);
+ if(maker&&!ambiguous&&!directId)directId=maker.entity_id;
+ const issuer=data.filings[filingId];
+ const findings=directId==='google'&&family?.brand!=='Google'?[]:directFindings(directId,data.findings);
  const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':profile?'archive':maker?'maker':suggestions.length?'possible':'missing';
  const display=family?.brand||profile?.name||issuer?.name||maker?.name||input;
- const identity=family?.brand||profile?.slug||filingId||input;
+ const identity=family?.brand||profile?.slug||filingId||maker?.entity_id||input;
  const group=family&&!ambiguous?family.group:'';
  const peers=group?records.filter(r=>r.group===group&&r.brand!==family.brand).map(r=>r.brand):[];
  // A documented link to the parent opens a separate report. Google LLC
@@ -87,7 +71,7 @@ function screenOne(input,profiles,data){
   && records.find(r=>r.group===group && r.slug===filingId);
  const topics=parent && data.findings.filter(f=>isPublished(f)&&f.entity_id===filingId&&f.actor_scope==='parent').map(f=>f.topic);
  const groupReview=topics?.length?{brand:parent.brand,topics}:null;
- return {input,display,identity,profile,group,family,issuer,findings,peers,suggestions,state,groupReview,maker};
+ return {input,display,identity,profile,group,family,filingId,issuer,findings,peers,suggestions,state,groupReview,maker};
 }
 export function checkCompanies(names,profiles,data){
  const rows=names.map(name=>screenOne(name,profiles,data));
