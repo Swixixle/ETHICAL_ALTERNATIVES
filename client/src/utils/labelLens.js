@@ -1,3 +1,4 @@
+import {foodSignal} from './foodIdentity.js';
 import {checkLabel,liveLabels,sampleLabels} from './veganScan.js';
 import {ingredientNotes} from './labelIngredients.js';
 import {materialNotes,originNotes,printedCodes} from './labelMaterials.js';
@@ -9,12 +10,19 @@ import {labelWords,openQualifier} from './labelWords.js';
 
 export const modes={
  company:{label:'Company',title:'Who’s behind it?',guide:'Show a brand name, logo or manufacturer label.'},
+ food:{label:'Food',title:'Your grocery check',guide:'Show the front of the food package. Add the shelf tag for a price check.'},
  vegan:{label:'Vegan',title:'Is it vegan?',guide:'Show the ingredients, fabric tag or vegan statement.'},
  ingredients:{label:'Ingredients',title:'What’s in it?',guide:'Show the ingredient list, warnings, supplement facts or a menu item.'},
  materials:{label:'Materials',title:'What’s it made of?',guide:'Show the fabric percentages, lining, origin and care instructions.'}
 };
 export const samples={
  ...sampleLabels,
+ 'Co-op coffee':"DEAN'S BEANS\nOrganic coffee",
+ 'Coffee record':'STARBUCKS\nGround coffee',
+ 'Oats':'QUAKER OATS\nOld fashioned oats',
+ 'Store brand':'GREAT VALUE\nWhole milk',
+ 'Organic eggs':'Organic eggs',
+ 'Ice cream':'BLUE BELL ICE CREAM',
  Cookies:'OAT COOKIES\nIngredients: oats, wheat flour, palm oil, sodium caseinate, soy lecithin. May contain peanuts and sesame.',
  Bilingual:'OAT COOKIES\nIngredientes: trigo, leche en polvo, aceite de palma. Puede contener trazas de cacahuates.',
  'Care tag':'BLACK SWEATSHIRT\nBody: 65% recycled polyester 35% cotton\nMade in Portugal\nMachine wash cold. Do not bleach. Tumble dry low.',
@@ -30,6 +38,7 @@ export const samples={
  'UPC example':'HAMPTON BAY HALWIN 52-INCH CEILING FAN\nUPC 840059614922'
 };
 export const examplesByMode={
+ food:['Co-op coffee','Coffee record','Oats','Store brand','Organic eggs','Ice cream','Doritos','Food notice'],
  company:['Converse','Doritos','UPC example','Food notice','Shampoo notice'],vegan:['Chocolate','Hoodie','Shampoo','Oat drink','Menu','Wine'],
  ingredients:['Cookies','Bilingual','Food notice','Face wash','Soap','Oat drink','Supplement','Menu','Wine'],materials:['Care tag','Hoodie','Converse']
 };
@@ -151,14 +160,14 @@ export function liveLens(profiles,adding=false){
   const decoded=labelWords(text);
   const current=read(decoded.text,view);
   if(!text.trim()&&!code&&!mark)return {done:false,retry:true};
-  const base=mode==='company'?checkLabel(decoded.text):current.result&&text.trim()?current.result:checkLabel('');
+  const base=mode==='company'||mode==='food'?checkLabel(decoded.text):current.result&&text.trim()?current.result:checkLabel('');
   const r=interpret(base,profiles,code,mark);
   if(!r.conflict){
    r.text=text;
    r.glosses=decoded.glosses;
   }
   const panel=mode==='materials'?r.materials:mode==='ingredients'?[...r.ingredients,...r.additional,...r.supplement,...r.menu]:[];
-  let key=mode==='company'?(r.brand||r.mark):panel.map(n=>[n.key,n.term,n.trace].join(' ')).join('|');
+  let key=mode==='food'?foodSignal(r,adding):mode==='company'?(r.brand||r.mark):panel.map(n=>[n.key,n.term,n.trace].join(' ')).join('|');
   if(!key){
    const {plants,lots}=packageIds(text);
    key=[...plants,...lots].join('|');

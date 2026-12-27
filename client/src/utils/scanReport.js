@@ -1,6 +1,6 @@
 // Shared wire format. No absolute scan times, free text, device data or product identifiers.
 export const rowLimit=150;
-export const modes=['company','vegan','ingredients','materials','clothing'];
+export const modes=['company','food','vegan','ingredients','materials','clothing'];
 export const outcomes={
  saved:'Saved',partial:'Partial read',stopped:'Stopped',denied:'Camera blocked',
  error:'Read error',paused:'Paused',timeout:'Timed out',cancelled:'Cancelled',

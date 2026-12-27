@@ -17,7 +17,13 @@ Take a photo of anything. Tap what you want to know about. EthicalAlt identifies
 
 ## Live label scanner
 
-Choose Company, Vegan, Ingredients or Materials on [the scanner](https://ethicalalt-production.up.railway.app/scan). Switch views on the same result or take a full-frame still when a label is curved or reflective. Camera images and OCR text stay local. My scan profile stores only selected rule keys in the browser. Copying a maker question writes a short prompt to the clipboard and never sends it.
+Choose Company, Food, Vegan, Ingredients or Materials on [the scanner](https://ethicalalt-production.up.railway.app/scan). Switch views on the same result or take a full-frame still when a label is curved or reflective. Camera images and OCR text stay local. My scan profile stores only selected rule keys in the browser. Copying a maker question writes a short prompt to the clipboard and never sends it.
+
+[Try the grocery guide](https://ethicalalt-production.up.railway.app/scan?mode=food&sample=oats). Food mode checks a label against published ownership links, specific news and agency records, and the existing US notice index. Company and Ingredients also surface the guide when they recognize groceries. Every browser requests the same reviewed archive index. No shopping query, label or price is sent. **Why this grade?** links to source material. This is a selected archive, not an exhaustive search of the live web.
+
+The letter rates evidence about company practices, not nutrition, food safety, a certification or an assurance of treatment at an individual farm. A requires documented worker or grower ownership and a current maker screen. B identifies a company or group with open sourcing questions. C highlights a reviewed direct settlement, judgment or plea within seven years. A settlement may include no admission. Missing or conflicting evidence gets a question mark. A potential notice match replaces the grade. Parent records, past recalls, articles, prices and package claims are separate from the grade.
+
+Use **+ Add side** on a simple US shelf tag with a dollar price and size. **Scan next item** remembers only the last comparable type and unit cost in this view. Check the displayed numbers. Offers must meet the active product and personal preference checks. A listed alternative carries no local price or savings guarantee.
 
 [Start a private scan test](https://ethicalalt-production.up.railway.app/scan?test=1) to time live readings, retakes and Snap still automatically. **Finish & review** shows the report and offers an optional CSV download. By default the most recent 150 attempts stay in the browser. On a paired test device, **Finish & send** submits only the current test to a private inbox. **Keep private** skips the upload. See [phone checks](docs/phone-checks.md) for timing definitions.
 

@@ -6,6 +6,7 @@ import {contextSources} from '../utils/labelContext.js';
 import {sourcedBrand} from '../utils/companyCheck.js';
 import {useCatalog} from './Catalog.jsx';
 import Ownership from './Ownership.jsx';
+import GroceryCard from './GroceryCard.jsx';
 import ProductNotice from './ProductNotice.jsx';
 
 const outside={target:'_blank',rel:'noopener noreferrer'};
@@ -163,19 +164,20 @@ function Materials({result}){
  </>;
 }
 
-export function LabelCard({result,mode,prefs,live,children}){
+export function LabelCard({result,mode,prefs,live,children,grocery}){
  const {analysis,origin,supplement,menu}=result;
  const vegan=mode==='vegan';
  const canAsk=!result.mixed&&!result.boundary&&!live&&!supplement.length&&!menu.length&&(vegan||mode==='ingredients')&&
   (analysis.ambiguous.length>0||prefs.includes('strict')||(vegan&&analysis.status==='unknown'&&result.panel));
  return <div className={'vg-verdict vg-'+(vegan&&!result.conflict&&!result.boundary&&!result.mixed?analysis.status:'reading')} aria-live="polite">
-  <div className="lens-kicker">{live?'Reading':'Label check'} · {modes[mode].label}{result.item&&(result.visual?' · possible ':' · ')+result.item}</div>
+  <div className="lens-kicker">{live?'Reading':grocery&&grocery.tier!=='!'?'Company grade':'Label check'} · {modes[mode].label}{!grocery&&result.item&&(result.visual?' · possible ':' · ')+result.item}</div>
   {result.mixed&&<p className="vg-watch" role="alert">These sides may be from different items. Check the sides below and remove any unrelated panel.</p>}
   {result.boundary&&!vegan&&<p className="vg-watch">A warning may cross the seam. Scan the complete sentence in one view.</p>}
   <ProductNotice brand={result.brand} text={(result.sides||[result]).map(side=>side.text).join(' | ')}/>
   <Codes result={result}/>
   <Watch result={result} prefs={prefs}/>
-  {vegan?children:mode==='ingredients'?<Ingredients result={result}/>:mode==='materials'?<Materials result={result}/>:<Company result={result}/>}
+  {grocery&&<GroceryCard guide={grocery} compact={mode==='ingredients'}/>}
+  {mode==='food'||mode==='company'&&grocery?null:vegan?children:mode==='ingredients'?<Ingredients result={result}/>:mode==='materials'?<Materials result={result}/>:<Company result={result}/>}
   {(vegan||mode==='ingredients')&&!!menu.length&&<Rows rows={menu}/>}
   {vegan&&!!supplement.length&&<Facts result={result}/>}
   {canAsk&&<Ask key={makerQuestion(result)} result={result}/>}
@@ -189,7 +191,7 @@ export function LabelCard({result,mode,prefs,live,children}){
    <small>Selected words only. Check the original for context and warning language.</small>
    {result.glosses.map(n=><div key={n.meaning}>{n.word} · {n.meaning}</div>)}
   </details>}
-  {mode!=='company'&&!live&&result.brand&&<Ownership name={result.brand}/>}
+  {mode!=='company'&&!grocery&&!live&&result.brand&&<Ownership name={result.brand}/>}
   {!live&&!result.codes.length&&<details className="vg-recalls"><summary>Check US recalls</summary>
    <small>Add a side with a barcode or a USDA lot and establishment number. Coverage is partial. Check the original notices for other products and drugs.</small>
    <AgencyLinks/>

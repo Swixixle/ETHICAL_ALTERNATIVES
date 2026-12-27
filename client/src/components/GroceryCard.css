@@ -1,0 +1,24 @@
+.vg-verdict:has(.gro){--accent:#f6d28b;background:#191e1b;border-color:#414e45}
+.gro{--grade:#f3d79e;color:#eeeae1;font-size:15px}
+.gro[data-grade="A"]{--grade:#afeac1}
+.gro[data-grade="C"]{--grade:#ffb798}
+.gro[data-grade="?"]{--grade:#c8d1d7}
+.gro-top{display:flex;gap:14px;align-items:center;margin:13px 0 12px}
+.gro-grade{display:grid;place-items:center;flex:none;width:60px;height:64px;border-radius:13px;background:var(--grade);color:#17231e;font:600 39px/1 Georgia,serif}
+.gro-top div>span{color:var(--grade);font:650 13px/1.35 system-ui}
+.vg .gro h2{font-size:clamp(25px,5vw,32px);margin:4px 0 0;color:#fffaef}
+.vg .gro p{font-size:15px;line-height:1.42;margin:8px 0}
+.gro-owner,.gro a,.gro-swap,.gro-price,.gro-evidence{font-size:14px}
+.vg .gro small{margin:6px 0}
+.gro-price,.gro-swap{border-radius:11px;background:#101713;padding:11px 13px;margin:12px 0 0}
+.gro-price>span,.gro-price>b,.gro-swap>a,.gro-company,.gro-related{display:block}
+.gro-price>b{color:#c6f3d4;font-size:17px}
+.gro-swap>a{font-weight:650;margin:4px 0 0}
+.gro-swap details>a{display:inline-block;margin:6px 12px 6px 0}
+.gro-swap summary{padding:10px 0 2px;font-size:13px}
+.gro-evidence{border-top:1px solid #434b43;margin:14px 0 0}
+.gro-evidence summary{padding:13px 0 3px;font-weight:600;min-height:42px}
+.gro-evidence article,.gro-related{border-top:1px solid #434b43;margin-top:14px;padding-top:12px}
+.gro-key{display:grid;gap:6px}
+.gro-key b{display:inline-block;color:#ffda98;width:18px}
+.gro-company{margin-top:9px}

@@ -1,6 +1,6 @@
 // Summarize a single timing report. Only fixed names and measured counts or
 // durations can appear here, even when a restored row has extra fields.
-const modes={company:'Company',vegan:'Vegan',materials:'Materials',ingredients:'Ingredients',clothing:'Clothing'};
+const modes={company:'Company',food:'Food',vegan:'Vegan',materials:'Materials',ingredients:'Ingredients',clothing:'Clothing'};
 const issues={
  denied:['blocked camera request','blocked camera requests'],
  timeout:['timeout','timeouts'],error:['read error','read errors'],

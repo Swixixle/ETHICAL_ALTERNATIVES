@@ -87,7 +87,7 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo,scanTest,re
    try{
     if(video.readyState<2){timer=setTimeout(scan,220);return}
     const frame=getCrop(video,whole,1440);
-    const {text,code,mark}=await readFrame(frame,profiles,line=>{if(!closed)say(line)},current.current==='company');
+    const {text,code,mark}=await readFrame(frame,profiles,line=>{if(!closed)say(line)},['company','food'].includes(current.current));
     if(closed)return;
     const {result,done,retry}=next(text,current.current,view,code,mark);
     view='';

@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {cancelRead,getCrop} from '../utils/scanVision.js';
 import {ReplyNotebook} from './MakerReplies.jsx';
 import {combinePanels,incompatible,maxPanels,sameSide} from '../utils/scanPanels.js';
+import {foodGuide} from '../utils/foodGuide.js';
 import {recallResults} from '../utils/recallLens.js';
 import {wordSources} from '../utils/labelWords.js';
 import {Camera,readFrame} from './LiveLabelCamera.jsx';
@@ -123,6 +124,11 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  });
  const [source,setSource]=useState(initialText?'Selection':!start&&sample?'Sample · '+sample:'');
  const [status,say]=useState(''),[busy,setBusy]=useState(false);
+ const catalog=useCatalog();
+ const [previous,remember]=useState(null);
+ const food=!live&&result&&['company','food','ingredients'].includes(mode)?
+  foodGuide(result,catalog,{prefs,previous,includeSwap:mode!=='ingredients'}):null;
+ const grocery=food&&(mode==='food'||food.likely)?food:null;
  const panels=result?.sides||(result?[result]:[]);
  const addingTo=retaking.current&&kept?combinePanels((kept.sides||[kept]).slice(0,-1)):kept;
  const upload=useRef(null),ticket=useRef(0),top=useRef(null);
@@ -148,7 +154,10 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  }
  function begin(add=false,retry=false){
   scanStart.current=performance.now();retaking.current=retry;
-  if(!add&&!retry&&result)scanTest.newItem();
+  if(!add&&!retry&&result){
+   scanTest.newItem();
+   remember(grocery?.price&&!source.startsWith('Sample')?{kind:grocery.info.kind,price:grocery.price}:null);
+  }
   const before=add||retry?result:null;
   clear({keepIdle:!!before});keep(before);setLive(true);
  }
@@ -188,7 +197,7 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
   pending.current=add?result:null;upload.current.click();
  }
  function show(text,from){
-  if(!result)scanTest.newItem();
+  if(!result){scanTest.newItem();remember(null)}
   const detected=from==='Edited label'&&result?.detectedCode;
   setResult(text.trim()||detected?labelResult(text,profiles,detected||''):null);
   setSource(from);say('');
@@ -216,7 +225,7 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
    if(!current())return;
    attempt?.frame(false);
    if(text||mark||code){
-    if(file&&!original)scanTest.newItem();
+    if(file&&!original){scanTest.newItem();remember(null)}
     complete(labelResult(text,profiles,code,mark),file?'Photo':'Still',before,attempt,original);
    }else{
     attempt?.finish('unreadable');
@@ -230,10 +239,11 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  // After a failed addition the saved side is still good. Another Add side
  // retries the missing panel without removing a successful reading.
  const canRetry=testing&&result&&(source==='Camera'||source==='Still'||source==='Saved sides'&&retaking.current);
- const sideButtons=(canAdd||canRetry)&&<div className="vg-side-actions">
+ const nextGrocery=!!grocery&&mode!=='ingredients';
+ const sideButtons=(canAdd||canRetry||nextGrocery)&&<div className="vg-side-actions">
   {canAdd&&<button type="button" disabled={busy} onClick={()=>begin(true)} className="lens-btn">+ Add side</button>}
   {canRetry&&<button type="button" disabled={busy} onClick={()=>begin(false,true)} className="lens-link" title="Rescan the last side">Retry</button>}
-  {canAdd&&<button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>}
+  {canAdd&&!nextGrocery&&<button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>}
  </div>;
  return <section className="vg" aria-label={label+' mode'}>
   <div className="vg-nav" ref={top}>
@@ -247,20 +257,21 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
     {!live&&<><h1>{title}</h1>
      <p>{guide} Hold steady for automatic results.</p>
      <div className="lens-actions">
-      <button type="button" className="lens-btn vg-start" disabled={busy} onClick={()=>begin()}>
+      {!nextGrocery&&<button type="button" className="lens-btn vg-start" disabled={busy} onClick={()=>begin()}>
        {mode==='vegan'&&<Leaf/>}{result?'Scan next item':'Start live scan'}
-      </button>
+      </button>}
+      {nextGrocery&&canAdd&&<button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>}
       <button type="button" className="lens-btn" disabled={busy} onClick={()=>choose()}>Choose photo</button>
       <input hidden ref={upload} type="file" aria-label="Choose a label photo" accept="image/*"
        onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)still(null,file)}}/>
       {(result||busy)&&<button type="button" className="lens-link" onClick={()=>{
         if(busy&&result){stillAttempt.current?.finish('cancelled');stillAttempt.current=null;ticket.current++;cancelRead();setBusy(false);say('');return}
-        scanTest.newItem();clear();
+        scanTest.newItem();remember(null);clear();
        }}>{busy?'Cancel':'Clear'}</button>}
      </div>
      {status&&!result&&<p role="status" className="vg-status">{status}</p>}
     </>}
-    {live&&<><p>{retaking.current?'Rescan the last side. Stop to keep the previous reading.':kept?'Another side of the same item. Overlap the last line if it wraps.':guide}</p>
+    {live&&<><p>{retaking.current?'Rescan the last side. Stop to keep the previous reading.':kept?mode==='food'?'Show the shelf price and size, the barcode or another side of this item.':'Another side of the same item. Overlap the last line if it wraps.':guide}</p>
      <Camera addingTo={addingTo} mode={mode} profiles={profiles} update={setResult} finish={finish} onStill={still}
       scanTest={scanTest} requestedAt={scanStart.current} retake={retaking.current}/></>}
     {!live&&!busy&&!result&&<div className="vg-examples">
@@ -282,13 +293,16 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
    </section>
    <div className="vg-output">
     {result?<><div className="vg-result">
-      {!live&&<div className="vg-sides"><span>{panels.length>1?panels.length+' sides':'One item'}</span>{sideButtons}</div>}
-      <LabelCard result={result} mode={mode} prefs={prefs} live={live}><Verdict result={result}/></LabelCard></div>
-      {!live&&<Alternatives result={result} mode={mode} prefs={prefs}/>}</>:
+      {!live&&<div className="vg-sides">
+       {nextGrocery?<button type="button" className="lens-btn vg-start" disabled={busy} onClick={()=>begin()}>Scan next item</button>:
+        <span>{panels.length>1?panels.length+' sides':'One item'}</span>}
+       {sideButtons}</div>}
+      <LabelCard grocery={grocery} result={result} mode={mode} prefs={prefs} live={live}><Verdict result={result}/></LabelCard></div>
+      {!live&&!grocery&&<Alternatives result={result} mode={mode} prefs={prefs}/>}</>:
      <div className="vg-placeholder">
       <div className="lens-kicker">Scan tips</div>
-      <h2>One label, four views</h2>
-      <p>Switch views to check the same label without another photo.</p>
+      <h2>One label, five views</h2>
+      <p>{mode==='food'?'Check the company, its past records and possible recalls. Scan two similar groceries with prices and sizes to compare unit costs.':'Switch views to check the same label without another photo.'}</p>
       <p>For shiny wrappers or curved bottles, tilt away from glare. Hold a single section flat and tap <b>Snap still</b>.</p>
       <p>For a barcode, include the printed numbers.</p>
      </div>}

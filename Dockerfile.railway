@@ -17,7 +17,7 @@ RUN node --input-type=module -e "import {writeFileSync} from 'node:fs'; const r=
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/
-COPY server/scan-reports.mjs server/scan-inbox.mjs ./server/
+COPY server/food-library.mjs server/scan-reports.mjs server/scan-inbox.mjs ./server/
 COPY server/catalog/fda-checkpoint.mjs server/catalog/fda-notices.mjs ./server/catalog/
 COPY server/evidence.mjs server/filings.mjs server/filings-seed.json ./server/
 COPY server/vegan-*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs ./server/
