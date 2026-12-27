@@ -277,3 +277,13 @@ test('only complete current CPSC responses contribute structured UPCs to the sca
  }
  assert.equal(snapshots.length,1);
 });
+
+test('public scanner snapshots omit private crawler metadata and retain the observation date',async()=>{
+ const {publicSnapshot}=await import('./service.mjs');
+ const report={agency:'FDA',checked_at:'2026-12-25T00:00:00Z',notices:[],pending:6,eligible:8,checked_pages:{example:'revision'},failed:1};
+ const data=publicSnapshot({fda:report});
+ assert.equal(data.fda.checked_at,report.checked_at);
+ assert.equal(data.fda.pending,6);
+ assert.ok(!('checked_pages' in data.fda));
+ assert.ok(!('failed' in data.fda));
+});

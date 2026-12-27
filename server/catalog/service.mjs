@@ -3,6 +3,8 @@ import {gzipSync} from 'node:zlib';
 import {makers,supplierFor} from '../../client/src/utils/makerLedger.js';
 import {candidate,screeningIds,checkStatus,fresh,makerCheck,nameScreen} from '../../client/src/utils/productLedger.js';
 import {checkStock,checkRecalls} from './monitor.mjs';
+import {refreshFda} from './fda-notices.mjs';
+import {refreshUsda} from './usda-notices.mjs';
 import {screenTreasury} from './treasury.mjs';
 import {directory} from './directory.mjs';
 import {inventory,targets} from './inventory.mjs';
@@ -10,7 +12,12 @@ import {inventory,targets} from './inventory.mjs';
 const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url),'utf8'));
 const treasurySeed=JSON.parse(readFileSync(new URL('./treasury-seed.json',import.meta.url),'utf8'));
 const codeSeed=JSON.parse(readFileSync(new URL('./consumer-codes.json',import.meta.url),'utf8'));
+const publicSeeds=Object.fromEntries(['fda','usda'].map(k=>[k,JSON.parse(readFileSync(new URL('./'+k+'-notices.json',import.meta.url),'utf8'))]));
 const hour=3600000;
+export function publicSnapshot(data){
+ return Object.fromEntries(Object.entries(data).map(([k,{agency,checked_at,since,until,notices,pending,eligible}])=>
+  [k,{agency,checked_at,since,until,notices,pending,eligible}]));
+}
 const phases={
  availability:['availability','link','checked_at','available_variants','available_colors','product_id','specification'],
  recall:['recall','recall_source','recall_since','recall_until','recall_checked_at','recall_url','recall_date'],
@@ -109,6 +116,7 @@ export function dueStock(list,state,attempts,now=Date.now(),limit=10){
 }
 
 export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkRecalls,screen=screenTreasury}={}){
+ const publicNotices={...publicSeeds};
  const state={...seed},attempts=new Map(),last=new Map(),running=new Set(),decisions=new Map();
  let treasury=treasurySeed,consumerCodes=codeSeed,cache;
  function current(){
@@ -120,6 +128,7 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
     decisions.set(sku,reason);
    })};
    cache.data.consumerCodes=consumerCodes;
+   cache.data.publicNotices=publicSnapshot(publicNotices);
   }
   return cache.data;
  }
@@ -133,6 +142,15 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
  function tick(){
   if(!refresh)return;
   const now=Date.now();
+  // Each source keeps its own last good snapshot. No on-demand barcode requests.
+  for(const [key,fetchIndex] of [['fda',refreshFda],['usda',refreshUsda]]){
+   const previous=publicNotices[key];
+   const due=key==='fda'&&previous.pending>0?2:24;
+   if(elapsed(previous.checked_at,now)>=due*hour)schedule('notices-'+key,hour,async()=>{
+    const next=await fetchIndex(previous);
+    if(next!==previous){publicNotices[key]=next;cache=null}
+   });
+  }
   if(elapsed(treasury.checked_at,now)>=12*hour)
    schedule('treasury',hour,async()=>{treasury=mergeTreasury(treasury,await screen(directory));cache=null});
   for(const [key,period] of [['recall',12],['history',72]]){

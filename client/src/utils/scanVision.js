@@ -51,6 +51,41 @@ function contrastCopy(c,height=c.height){
   }
   g.putImageData(pixels,0,0);return t;
 }
+// Subtract a soft estimate of illumination before boosting the print. A
+// curved bottle can have a bright stripe and deep shadows in the same frame.
+// Used on the fallback only. Never paint on the original camera snapshot.
+export function enhancePrint(pixels,background){
+ let dark=0,light=0;
+ const luma=(p,i)=>(p[i]*77+p[i+1]*150+p[i+2]*29)/256;
+ for(let i=0;i<pixels.length;i+=16){
+  const delta=luma(pixels,i)-luma(background,i);
+  if(delta< -8)dark+=delta*delta;
+  if(delta>8)light+=delta*delta;
+ }
+ const gain=light>dark*1.2?-5:5;
+ for(let i=0;i<pixels.length;i+=4){
+  const v=222+gain*(luma(pixels,i)-luma(background,i));
+  pixels[i]=pixels[i+1]=pixels[i+2]=v;
+ }
+}
+function evenLighting(frame){
+ const small=document.createElement('canvas'),copy=document.createElement('canvas');
+ const {width:w,height:h}=frame;
+ const scale=Math.max(12,Math.max(w,h)/40);
+ small.width=Math.max(1,Math.round(w/scale));small.height=Math.max(1,Math.round(h/scale));
+ const avg=small.getContext('2d');
+ avg.imageSmoothingQuality='high';
+ avg.drawImage(frame,0,0,small.width,small.height);
+ copy.width=w;copy.height=h;
+ const g=copy.getContext('2d',{willReadFrequently:true});
+ g.drawImage(small,0,0,w,h);
+ const shade=g.getImageData(0,0,w,h);
+ g.drawImage(frame,0,0);
+ const print=g.getImageData(0,0,w,h);
+ enhancePrint(print.data,shade.data);
+ g.putImageData(print,0,0);
+ return copy;
+}
 // All readers share one local English worker. Clearing a photo drops its queue.
 let generation=0, queue=Promise.resolve(),worker=null, active=null, idleTimer;
 let pendingFrames=new WeakMap();
@@ -173,13 +208,15 @@ export async function readVeganText(source,onStatus){
     onStatus?.('Reading the label on this device…');
     const block=await read(frame,'6');
     const text=(block.text||'').trim();
-    if(text && (block.confidence==null||block.confidence>=55))return text;
+    const broken=/\b[a-z]{2,4} [b-hj-z][.,](?:\s|$)/i.test(text);
+    if(text&&!broken&&(block.confidence==null||block.confidence>=88))return text;
     // Retry unclear frames as scattered text. Never join two OCR passes:
     // that could move an ingredient across a “may contain” boundary.
     onStatus?.('Checking faint or scattered text…');
-    const sparse=await read(contrastCopy(frame),'11');
+    const sparse=await read(evenLighting(frame),'11');
     const retry=(sparse.text||'').trim();
-    return retry&&(!text||sparse.confidence>block.confidence)?retry:text;
+    const fuller=broken&&sparse.confidence>=80&&retry.length>text.length;
+    return retry&&(!text||fuller||sparse.confidence>block.confidence&&retry.length>=text.length*.75)?retry:text;
   });
   if(!live)return result;
   pendingFrames.set(source,result);

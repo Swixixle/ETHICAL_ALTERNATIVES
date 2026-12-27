@@ -1,0 +1,36 @@
+{
+  "agency": "USDA",
+  "checked_at": "2026-12-27T09:54:53.762Z",
+  "since": "2026-11-22",
+  "until": "2026-12-27",
+  "notices": [
+    {
+      "title": "Woodridge 31 Copacking Company LLC, Home Run Inn Pizza Recalls Frozen Sausage and Pepperoni Pizza Product Due To Possible Foreign Matter Contamination",
+      "url": "https://content.govdelivery.com/accounts/USFSIS/bulletins/4379bcf",
+      "date": "2026-12-24",
+      "number": "FSIS-RC-030-2026",
+      "upcs": [
+        "031205051009"
+      ],
+      "lots": [
+        "1ABB"
+      ],
+      "establishments": [
+        "18498A"
+      ]
+    },
+    {
+      "title": "Brett Anthony Foods Recalls Frozen Fully Cooked Chinese-Style BBQ Pork Products Due to Misbranding and Undeclared Allergens",
+      "url": "https://content.govdelivery.com/accounts/USFSIS/bulletins/433bc85",
+      "date": "2026-11-22",
+      "number": "FSIS-RC-028-2026",
+      "upcs": [],
+      "lots": [
+        "26243"
+      ],
+      "establishments": [
+        "40001"
+      ]
+    }
+  ]
+}

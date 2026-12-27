@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {cancelRead,classifyItem,getCrop,readVeganText,sampleColor} from '../utils/scanVision.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
+import {sameSide} from '../utils/scanPanels.js';
 import {liveLens,modes} from '../utils/labelLens.js';
 
 const whole={x:0,y:0,w:1,h:1};
@@ -34,13 +35,13 @@ export async function readFrame(frame,profiles,notify,lookForMark){
  }finally{clearTimeout(limit)}
 }
 
-export function Camera({update,finish,mode,profiles,onStill}){
+export function Camera({update,finish,mode,profiles,onStill,addingTo}){
  const player=useRef(null),current=useRef(mode),capture=useRef(null);
  const [ready,enable]=useState(false);
  current.current=mode;
  const [status,say]=useState('Opening camera…');
  useEffect(()=>{
-  const video=player.current,next=liveLens(profiles);
+  const video=player.current,next=liveLens(profiles,!!addingTo);
   let closed=false,stream,timer,limit,view='',looking=false,reads=0;
   async function identify(){
    if(looking||!video.videoWidth||!video.videoHeight)return;
@@ -53,13 +54,13 @@ export function Camera({update,finish,mode,profiles,onStill}){
    finally{looking=false}
   }
   function release(){stream?.getTracks().forEach(track=>track.stop())}
-  function stop(message){
+  function stop(message,reading){
    if(closed)return;
    closed=true;
    clearTimeout(timer);clearTimeout(limit);
    release();video.srcObject=null;
    cancelRead();
-   if(message!==undefined)finish(message);
+   if(message!==undefined)finish(message,reading);
   }
   capture.current=()=>{
    if(closed||video.readyState<2)return;
@@ -82,9 +83,13 @@ export function Camera({update,finish,mode,profiles,onStill}){
     if(closed)return;
     const {result,done}=next(text,current.current,view,code,mark);
     view='';
+    if(sameSide(addingTo,result)){
+     say('Already read this side. Turn the item and hold the next panel steady.');
+     timer=setTimeout(scan,720);return;
+    }
     if(result)update(result);
     if(done){
-     stop('');
+     stop('',result);
      return;
     }
     if(!result?.item&&!result?.panel&&['vegan','materials'].includes(current.current))void identify();

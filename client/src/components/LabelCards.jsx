@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {codeNotices,makerQuestion,modes,priorities,rules,writeRules} from '../utils/labelLens.js';
+import {recallResults} from '../utils/recallLens.js';
+import {makerQuestion,modes,priorities,rules,writeRules} from '../utils/labelLens.js';
+import {LogReply} from './MakerReplies.jsx';
 import {contextSources} from '../utils/labelContext.js';
 import {sourcedBrand} from '../utils/companyCheck.js';
 import {useCatalog} from './Catalog.jsx';
@@ -41,7 +43,7 @@ export function ScanProfile({prefs,onChange}){
     {Object.entries(rules).map(([id,label])=><button type="button" key={id} aria-pressed={prefs.includes(id)}
      onClick={()=>save(prefs.includes(id)?prefs.filter(p=>p!==id):[...prefs,id])}>{label}</button>)}
    </div>
-   <small role="status">{saved?'Only these preferences are saved in this browser.':'Storage unavailable. These choices apply to this session.'}</small>
+   <small role="status">{saved?'Preferences are saved only in this browser.':'Storage unavailable. These choices apply to this session.'}</small>
    {prefs.length>0&&<button type="button" className="lens-link" onClick={()=>save([])}>Clear preferences</button>}
   </div>
  </details>;
@@ -71,6 +73,7 @@ function Ask({result}){
    <summary>Preview question</summary>
    <textarea readOnly aria-label="Question for the maker" rows={5} ref={field} value={text}/>
   </details>
+  <LogReply result={result}/>
  </div>;
 }
 
@@ -82,23 +85,29 @@ function Rows({rows}){
 
 function AgencyLinks(){
  return <div className="vg-links">
-  <a href={fda} {...outside}>FDA food &amp; drug notices ↗</a>
+  <a href={fda} {...outside}>FDA notices ↗</a>
+  <a href="https://www.foodsafety.gov/recalls-and-outbreaks" {...outside}>USDA &amp; FDA food recalls ↗</a>
   <a href={cpsc} {...outside}>CPSC consumer products ↗</a>
  </div>;
 }
 function Codes({result}){
- const catalog=useCatalog(),snapshot=catalog?.consumerCodes;
- const matches=codeNotices(result.codes,snapshot);
- const older=snapshot&&Date.now()-Date.parse(snapshot.checked_at)>86400000;
- if(!result.codes.length)return null;
+ const catalog=useCatalog();
+ const {matches,feeds,pair}=recallResults(result,catalog);
+ if(!result.codes.length&&!pair)return null;
+ const any=result.codes.length?Object.values(feeds).some(s=>s?.notices?.length):feeds.USDA?.notices?.length;
  return <aside className={'vg-code'+(matches.length?' vg-watch':'')}>
-  <div className="lens-kicker">Barcode · {result.codes.join(' / ')}</div>
+  {result.codes.length>0&&<div className="lens-kicker">Barcode · {result.codes.join(' / ')}</div>}
+  {pair&&<div>{pair}</div>}
   {matches.length?<><strong>Possible US recall match</strong>
-   {matches.map(n=><p key={n.number}><a {...outside} href={n.url}>{n.title} ↗</a><br/>CPSC {n.number} · {n.date}</p>)}
-   <p>Compare the model, photos and lot with the notice. A barcode alone cannot confirm an affected item.</p>
-  </>:<p>{snapshot?'No exact code in this limited US consumer-product list.':'Barcode lookup unavailable.'}</p>}
-  <small>{snapshot&&(older?'Older list · ':'')}{snapshot&&'CPSC checked '+snapshot.checked_at.slice(0,10)+' · notices since '+snapshot.since+'. '}Only notices with explicit barcodes are compared. Food and drug recalls require a separate check. No safety clearance.</small>
-  <AgencyLinks/>
+   {matches.map(n=><p key={n.url}><a {...outside} href={n.url}>{n.title} ↗</a><br/>{n.agency} {n.number} · {n.date}<br/>{n.method} in notice</p>)}
+   <p>Compare the item, date, model and lot with the original notice. Follow its instructions if they match.</p>
+  </>:<p>{!catalog?'Checking available notices…':any?'No match in the notices checked. Coverage is partial. This cannot confirm safety.':'Notice lookup unavailable. Check the agency lists directly.'}</p>}
+  <details open={!!matches.length||undefined}><summary>Sources &amp; manual checks</summary>
+   {Object.entries(feeds).map(([name,s])=><small key={name}>{name} · {s?.checked_at?
+    s.notices.length+' notices · checked '+s.checked_at.slice(0,10)+(Date.now()-Date.parse(s.checked_at)>2*86400000?' · update overdue':''):'unavailable'}</small>)}
+   <small>Selected US notices only, including past events. We compare published barcodes and some USDA lot and establishment pairs. Check other notices, drugs and missing codes manually.</small>
+   <AgencyLinks/>
+  </details>
  </aside>;
 }
 
@@ -130,7 +139,7 @@ function Ingredients({result}){
  const found=direct.length||traces.length||additional.length;
  return <>
   <h2>{supplement.length?'Check the facts panel':menu.length?'What to ask':found?'What the label says':'No listed terms recognized'}</h2>
-  <small>Selected terms only. Check the original label for allergens, even if nothing is flagged.</small>
+  <small>A scan cannot certify allergy safety or medical suitability. Check the original label, even if nothing is flagged.</small>
   {supplement.length>0&&<Facts result={result}/>}
   <Rows rows={[...traces,...direct,...additional]}/>
   {!found&&!supplement.length&&!menu.length&&<p>Show the full ingredient list and any “contains” or “may contain” lines.</p>}
@@ -157,25 +166,32 @@ function Materials({result}){
 export function LabelCard({result,mode,prefs,live,children}){
  const {analysis,origin,supplement,menu}=result;
  const vegan=mode==='vegan';
- const canAsk=!live&&!supplement.length&&!menu.length&&(vegan||mode==='ingredients')&&
+ const canAsk=!result.mixed&&!result.boundary&&!live&&!supplement.length&&!menu.length&&(vegan||mode==='ingredients')&&
   (analysis.ambiguous.length>0||prefs.includes('strict')||(vegan&&analysis.status==='unknown'&&result.panel));
- return <div className={'vg-verdict vg-'+(vegan&&!result.conflict?analysis.status:'reading')} aria-live="polite">
+ return <div className={'vg-verdict vg-'+(vegan&&!result.conflict&&!result.boundary&&!result.mixed?analysis.status:'reading')} aria-live="polite">
   <div className="lens-kicker">{live?'Reading':'Label check'} · {modes[mode].label}{result.item&&(result.visual?' · possible ':' · ')+result.item}</div>
-  <ProductNotice brand={result.brand} text={result.text}/>
+  {result.mixed&&<p className="vg-watch" role="alert">These sides may be from different items. Check the sides below and remove any unrelated panel.</p>}
+  {result.boundary&&!vegan&&<p className="vg-watch">A warning may cross the seam. Scan the complete sentence in one view.</p>}
+  <ProductNotice brand={result.brand} text={(result.sides||[result]).map(side=>side.text).join(' | ')}/>
   <Codes result={result}/>
   <Watch result={result} prefs={prefs}/>
   {vegan?children:mode==='ingredients'?<Ingredients result={result}/>:mode==='materials'?<Materials result={result}/>:<Company result={result}/>}
   {(vegan||mode==='ingredients')&&!!menu.length&&<Rows rows={menu}/>}
   {vegan&&!!supplement.length&&<Facts result={result}/>}
+  {canAsk&&<Ask key={makerQuestion(result)} result={result}/>}
   {vegan&&<div className="vg-checks">
-   <div><b>{result.materials.length?'Materials':'Ingredients'}</b>{result.conflict?'Check readings':analysis.hits.length?'Animal source flagged':analysis.ambiguous.length?'Source unclear':analysis.claim?'Vegan claim only':'Unconfirmed'}</div>
+   <div><b>{result.materials.length?'Materials':'Ingredients'}</b>{result.mixed||result.boundary||result.conflict?'Check readings':analysis.hits.length?'Animal source flagged':analysis.ambiguous.length?'Source unclear':analysis.claim?'Vegan claim only':'Unconfirmed'}</div>
    <div><b>Animal testing</b>{result.testing}</div>
   </div>}
-  {canAsk&&<Ask key={makerQuestion(result)} result={result}/>}
   {origin.length>0&&<Rows rows={origin}/>}
+  {!!result.glosses?.length&&<details className="vg-recalls">
+   <summary>Translated terms · {result.glosses.length}</summary>
+   <small>Selected words only. Check the original for context and warning language.</small>
+   {result.glosses.map(n=><div key={n.meaning}>{n.word} · {n.meaning}</div>)}
+  </details>}
   {mode!=='company'&&!live&&result.brand&&<Ownership name={result.brand}/>}
   {!live&&!result.codes.length&&<details className="vg-recalls"><summary>Check US recalls</summary>
-   <small>Scan the UPC for selected CPSC notices. Compare the product, model and lot with the agency listing. Food and drug notices need a manual lookup.</small>
+   <small>Add a side with a barcode or a USDA lot and establishment number. Coverage is partial. Check the original notices for other products and drugs.</small>
    <AgencyLinks/>
   </details>}
  </div>;

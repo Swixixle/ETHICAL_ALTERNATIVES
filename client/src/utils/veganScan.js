@@ -71,7 +71,7 @@ export function productContext(text){
  return {brand,item:[fit,color,type].filter(Boolean).join(' ')};
 }
 
-const kind=item=>item.replace(/^(?:mens|womens|kids|unisex) /,'').replace(colors,'').trim();
+export const kind=item=>item.replace(/^(?:mens|womens|kids|unisex) /,'').replace(colors,'').trim();
 export function veganMatches(context,policy,now=Date.now()){
  const {item,brand}=context;
  if(!item||!policy?.items)return [];

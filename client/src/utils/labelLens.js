@@ -3,6 +3,9 @@ import {ingredientNotes} from './labelIngredients.js';
 import {materialNotes,originNotes,printedCodes} from './labelMaterials.js';
 import {supplementNotes,menuNotes} from './labelContext.js';
 import {findBrands} from './scanMatch.js';
+export {codeNotices} from './recallLens.js';
+import {packageIds} from './recallLens.js';
+import {labelWords,openQualifier} from './labelWords.js';
 
 export const modes={
  company:{label:'Company',title:'Who’s behind it?',guide:'Show a brand name, logo or manufacturer label.'},
@@ -13,6 +16,7 @@ export const modes={
 export const samples={
  ...sampleLabels,
  Cookies:'OAT COOKIES\nIngredients: oats, wheat flour, palm oil, sodium caseinate, soy lecithin. May contain peanuts and sesame.',
+ Bilingual:'OAT COOKIES\nIngredientes: trigo, leche en polvo, aceite de palma. Puede contener trazas de cacahuates.',
  'Care tag':'BLACK SWEATSHIRT\nBody: 65% recycled polyester 35% cotton\nMade in Portugal\nMachine wash cold. Do not bleach. Tumble dry low.',
  'Face wash':'FOAMING FACE WASH\nIngredients: water, sodium laureth sulfate, glycerin, parfum, methylparaben.',
  Soap:'BAR SOAP\nIngredients: sodium tallowate, water, parfum.',
@@ -21,11 +25,13 @@ export const samples={
  Menu:'Dinner menu\nPasta with pesto sauce, roasted tomatoes and seasonal vegetables.',
  Doritos:'DORITOS\nNacho cheese tortilla chips',
  Converse:'CONVERSE\nBlack sneakers\nUpper: leather. Made in Vietnam.',
+ 'Food notice':'HOME RUN INN PIZZA\nUPC 031205051009\nLot 1ABB · EST. 18498-A',
+ 'Shampoo notice':'ORIBE SERENE SCALP DENSIFYING SHAMPOO\nUPC 840035231242',
  'UPC example':'HAMPTON BAY HALWIN 52-INCH CEILING FAN\nUPC 840059614922'
 };
 export const examplesByMode={
- company:['Converse','Doritos','UPC example'],vegan:['Chocolate','Hoodie','Shampoo','Oat drink','Menu','Wine'],
- ingredients:['Cookies','Face wash','Soap','Oat drink','Supplement','Menu','Wine'],materials:['Care tag','Hoodie','Converse']
+ company:['Converse','Doritos','UPC example','Food notice','Shampoo notice'],vegan:['Chocolate','Hoodie','Shampoo','Oat drink','Menu','Wine'],
+ ingredients:['Cookies','Bilingual','Food notice','Face wash','Soap','Oat drink','Supplement','Menu','Wine'],materials:['Care tag','Hoodie','Converse']
 };
 export const rules={
  strict:'Strict vegan',palm:'Palm oil',fragrance:'Fragrance',milk:'Milk',gluten:'Gluten grains',
@@ -54,24 +60,38 @@ function testingNote(text){
  return 'Unverified';
 }
 
+// The apparel scanner also recognizes these names as logos. Keep an
+// unambiguous printed heading available even without an ownership record.
+const apparelBrands=['Adidas','Nike','Puma','Under Armour','Reebok','New Balance','Fila','The North Face'];
+function apparelHeading(text,item){
+ const title=text.split(/[\r\n]/,1)[0].trim().toLowerCase().replace(/[®™]/g,'');
+ return apparelBrands.find(name=>title===name.toLowerCase()||item&&title.startsWith(name.toLowerCase()+' ')&&
+   /\b(hoodie|sweatshirt|shirt|shoes|sneakers|jacket|shorts|pants|socks|leggings|boots|backpack)\b/.test(item));
+}
 export function interpret(result,profiles=[],detected='',mark=''){
  const {text}=result;
  const heading=text.split(/\b(?:ingredients?|contains?|materials?|nutrition facts|supplement facts|drug facts)\b/i)[0].slice(0,250);
  const matches=findBrands(profiles,heading).filter(p=>p.level!=='possible');
- const brand=result.brand||(matches.length===1?matches[0].name:'');
+ const brand=result.brand||(matches.length===1?matches[0].name:apparelHeading(heading,result.item)||'');
  // Neither a logo nor a barcode is evidence of what the item contains.
- const codes=[...new Set([...printedCodes(text),...printedCodes(detected)])];
+ const detectedCode=printedCodes(detected)[0]||'';
+ const codes=[...new Set([...printedCodes(text),...(detectedCode?[detectedCode]:[])])];
  const ingredients=ingredientNotes(text);
  const additional=[...result.analysis.hits,...result.analysis.ambiguous].filter(n=>
   n.term!=='not vegan'&&!ingredients.some(i=>!i.trace&&i.term.includes(n.term)));
  const materials=materialNotes(text);
  const origin=originNotes(text).filter(n=>n.key!=='upc'||!codes.length);
  const supplement=supplementNotes(text);
- return {...result,brand,mark:brand?'':mark,codes,ingredients,additional,materials,origin,supplement,
+ return {...result,brand,detectedCode,boundary:openQualifier(text),mark:brand?'':mark,codes,ingredients,additional,materials,origin,supplement,
   menu:supplement.length?[]:menuNotes(text),testing:testingNote(text)};
 }
 export function labelResult(text,profiles,detected,mark){
- return interpret(checkLabel(text),profiles,detected,mark);
+ const raw=String(text||'').slice(0,10000);
+ const translated=labelWords(raw);
+ return {...interpret(checkLabel(translated.text),profiles,detected,mark),text:raw,glosses:translated.glosses};
+}
+export function correctLabel(previous,text,profiles){
+ return labelResult(text,profiles,previous?.detectedCode);
 }
 export function priorities(result,prefs){
  const rows=result.ingredients.filter(x=>prefs.includes(x.key)).map(x=>({
@@ -118,16 +138,9 @@ export function profileOption({product,proof},prefs){
  if(['food','household'].includes(product.category)&&personal.some(k=>!extra?.without.includes(k)))return;
  return {product,proof,note:extra?.note};
 }
-export function codeNotices(codes,snapshot){
- if(!Array.isArray(snapshot?.notices)||!codes.length)return [];
- const keys=new Set(codes.map(c=>c.padStart(14,'0')));
- return snapshot.notices.filter(r=>Array.isArray(r?.upcs)&&/^https:\/\/(?:www\.)?cpsc\.gov\//i.test(r.url)&&
-  r.upcs.some(c=>typeof c==='string'&&/^\d{12,14}$/.test(c)&&keys.has(c.padStart(14,'0'))));
-}
-
 // Different lenses need different stopping signals. Switching lenses keeps the
 // camera alive but starts a fresh evidence count for the selected lens.
-export function liveLens(profiles){
+export function liveLens(profiles,adding=false){
  let read;
  let last='',times=0,lastMode='';
  return (text,mode,view='',code='',mark='')=>{
@@ -135,16 +148,31 @@ export function liveLens(profiles){
    read=liveLabels({protectClaim:mode==='vegan'});
    lastMode=mode;last='';times=0;
   }
-  const current=read(text,view);
+  const decoded=labelWords(text);
+  const current=read(decoded.text,view);
   if(!text.trim()&&!code&&!mark)return {done:false};
-  const base=mode==='company'?checkLabel(text):current.result&&text.trim()?current.result:checkLabel('');
+  const base=mode==='company'?checkLabel(decoded.text):current.result&&text.trim()?current.result:checkLabel('');
   const r=interpret(base,profiles,code,mark);
+  if(!r.conflict){
+   r.text=text;
+   r.glosses=decoded.glosses;
+  }
   const panel=mode==='materials'?r.materials:mode==='ingredients'?[...r.ingredients,...r.additional,...r.supplement,...r.menu]:[];
   let key=mode==='company'?(r.brand||r.mark):panel.map(n=>[n.key,n.term,n.trace].join(' ')).join('|');
+  if(!key){
+   const {plants,lots}=packageIds(text);
+   key=[...plants,...lots].join('|');
+  }
   if(!key&&mode!=='vegan')key=r.origin.map(n=>n.key+n.term).join('|');
   if(!key&&r.codes.length)key=r.codes.join(',');
   if(!key&&mode==='ingredients'&&r.panel)key='unrecognized panel '+text.replace(/\s+/g,' ').trim().toLowerCase();
   if(!key&&mode==='vegan'&&r.menu.length)key=r.menu.map(n=>n.key).join('|');
+  // On another side the most useful evidence can belong to a different
+  // view. Keep the shopper's current view and accept repeated panel text.
+  if(!key&&adding&&(r.panel||r.ingredients.length||r.materials.length||r.supplement.length||
+    r.origin.length||r.analysis.status!=='unknown'||r.brand||r.mark)){
+   key='added '+(text.trim().replace(/\s+/g,' ').toLowerCase()||mark);
+  }
   times=key&&lastMode===mode&&last===key?times+1:1;
   last=key;
   return {result:r,done:(mode==='vegan'&&current.done)||!!key&&times>=2};

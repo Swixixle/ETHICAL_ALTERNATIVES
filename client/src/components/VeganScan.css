@@ -46,7 +46,7 @@
  .vg-links .lens-btn{font-size:14px}
  .vg-grid:has(video) .vg-input>small{display:none}
  .vg-finished .vg-output{display:contents}
- .vg-finished .vg-verdict{grid-row:1}
+ .vg-finished .vg-result{grid-row:1}
  .vg-finished .vg-input{grid-row:2}
  .vg-finished .vg-options{grid-row:3;margin-top:0}
  .vg-finished .vg-input h1,.vg-finished .vg-input>p:not(.vg-status){display:none}
@@ -115,3 +115,24 @@
 .vg-profile-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .vg-settings .vg-profile-title p{margin:0}
 .vg .vg-nav>.lens-link{margin:0}
+
+.vg-result{min-width:0;overflow-wrap:anywhere}
+.vg-sides,.vg-edit-side>div,.vg-side-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.vg-sides,.vg-edit-side>div{font:550 14px system-ui;color:var(--soft);margin-bottom:10px}
+.vg-edit-side>div{margin:10px 0 0}
+.vg .vg-side-actions button,.vg .vg-edit-side button{margin:0;min-height:44px;font-size:14px}
+.vg .vg-side-actions .lens-btn{padding:8px 14px;color:var(--leaf);background:#14231b;border-color:#4e6a58}
+.vg-code summary{padding:8px 0 3px;cursor:pointer}
+.vg-code a{color:var(--leaf)}
+@media(max-width:650px){
+ html:has(.vg>.vg-modes){scroll-padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+ .vg{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+ .vg>.vg-modes{position:fixed;bottom:0;left:0;right:0;z-index:12;justify-content:center;padding:14px 8px calc(8px + env(safe-area-inset-bottom));margin:0;background:linear-gradient(transparent,#101410 35%);pointer-events:none}
+ .vg>.vg-modes>div{pointer-events:auto;box-shadow:0 2px 14px #0006;border-color:#506354}
+ .vg>.vg-modes button{min-height:46px}
+ .vg:has(textarea:focus,input:focus)>.vg-modes{visibility:hidden}
+ .vg-ask .lens-btn{width:100%;min-height:48px;justify-content:center}
+ .vg-ask summary,.vg-recalls summary{min-height:40px;display:flex;align-items:center;gap:8px}
+ .vg-ask summary:before,.vg-recalls summary:before{content:'›';font-size:19px}
+ .vg-ask details[open]>summary:before,.vg-recalls[open]>summary:before{transform:rotate(90deg)}
+}

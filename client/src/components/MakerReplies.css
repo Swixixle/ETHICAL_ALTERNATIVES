@@ -1,0 +1,15 @@
+.mr-book,.mr-log{font:14px/1.5 system-ui;overflow-wrap:anywhere;color:#f5f4e8;text-align:left}
+.mr-book{border:1px solid #46624e;background:#141e18;border-radius:14px;padding:6px 16px;margin:20px auto;max-width:780px}
+.mr-book summary,.vg-ask .mr-log summary{margin:0;color:#e9d6a9;font-weight:600;cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box}
+.mr-log form,.mr-book article{border-top:1px solid #ffffff24;padding:14px 0 6px}
+.mr-log p,.mr-book p{color:#c2c6bf;font-size:14px;line-height:1.5;margin:4px 0 10px}
+.mr-log label,.mr-book strong{display:block}
+.mr-log form textarea,.mr-log form input{display:block;width:100%;box-sizing:border-box;background:#111913;border:1px solid #5c665e;border-radius:9px;color:#faf9ed;font:16px/1.5 system-ui;margin:5px 0 12px;padding:10px}
+.mr-log [role=status],.mr-book a{color:#b9ebc9}
+.mr-book .mr-note{white-space:pre-wrap;color:#f5f4e8;margin-top:8px}
+.mr-book time{display:block;color:#b8cbbd;font-size:13px;margin-bottom:3px}
+.mr-book .mr-actions{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px}
+.mr-actions button,.mr-actions label{cursor:pointer;background:none;display:inline-flex;align-items:center;gap:8px;border:none;padding:0;min-height:44px;font:600 14px system-ui;color:#b9ebc9}
+.mr-actions input{width:18px;height:18px;accent-color:#b9ebc9;margin:0}
+.mr-book .mr-remove,.mr-book [role=alert],.mr-log [role=alert]{color:#ffbda5}
+.mr-actions button:hover,.mr-book summary:hover,.mr-log summary:hover{text-decoration:underline}
