@@ -4,6 +4,7 @@ import {makers,supplierFor} from '../../client/src/utils/makerLedger.js';
 import {candidate,screeningIds,checkStatus,fresh,makerCheck,nameScreen} from '../../client/src/utils/productLedger.js';
 import {checkStock,checkRecalls} from './monitor.mjs';
 import {refreshFda} from './fda-notices.mjs';
+import {checkpointStore,runFdaQueue} from './fda-checkpoint.mjs';
 import {refreshUsda} from './usda-notices.mjs';
 import {screenTreasury} from './treasury.mjs';
 import {directory} from './directory.mjs';
@@ -117,6 +118,27 @@ export function dueStock(list,state,attempts,now=Date.now(),limit=10){
 
 export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkRecalls,screen=screenTreasury}={}){
  const publicNotices={...publicSeeds};
+ // Read once on boot and again when due. Catalog requests never initiate
+ // a crawl or wait for a batch. A failed restore leaves the bundled leads
+ // available for display and retries without overwriting remote state.
+ let nextFda=0,restored;
+ const durable=refresh&&Object.keys(process.env).some(key=>key.startsWith('EA_FDA_'));
+ const ready=durable?new Promise(resolve=>{restored=resolve}):null;
+ async function resumeFda(){
+  const publish=snapshot=>{
+   publicNotices.fda=snapshot;
+   cache=null;
+   restored();
+  };
+  try{
+   const store=checkpointStore();
+   if(!store)throw Error('Missing FDA storage configuration');
+   nextFda=await runFdaQueue({previous:publicNotices.fda,store,publish});
+  }catch(error){
+   // Never log credential material or SDK request/response bodies.
+   console.warn('FDA checkpoint unavailable',/^FDA checkpoint (?:GET|PUT) failed \(\d+\)$/.test(error.message)?error.message:'retry scheduled');
+  }finally{restored()}
+ }
  const state={...seed},attempts=new Map(),last=new Map(),running=new Set(),decisions=new Map();
  let treasury=treasurySeed,consumerCodes=codeSeed,cache;
  function current(){
@@ -144,6 +166,10 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
   const now=Date.now();
   // Each source keeps its own last good snapshot. No on-demand barcode requests.
   for(const [key,fetchIndex] of [['fda',refreshFda],['usda',refreshUsda]]){
+   if(key==='fda'&&durable){
+    if(now>=nextFda)schedule('notices-fda',5*60000,resumeFda);
+    continue;
+   }
    const previous=publicNotices[key];
    const due=key==='fda'&&previous.pending>0?2:24;
    if(elapsed(previous.checked_at,now)>=due*hour)schedule('notices-'+key,hour,async()=>{
@@ -169,7 +195,8 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
    await stock(batch,{spacingMs:500,onStatus:update});
   });
  }
- app.get('/api/v1/catalog',(req,res)=>{
+ app.get('/api/v1/catalog',async (req,res)=>{
+  if(ready)await ready;
   const data=current();
   res.set('Cache-Control','no-store').vary('Accept-Encoding');
   if(req.acceptsEncodings('gzip','identity')==='gzip'){

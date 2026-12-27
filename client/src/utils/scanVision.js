@@ -87,15 +87,19 @@ function evenLighting(frame){
  return copy;
 }
 // All readers share one local English worker. Clearing a photo drops its queue.
-let generation=0, queue=Promise.resolve(),worker=null, active=null, idleTimer;
+let generation=0, queue=Promise.resolve(),worker=null, workerVersion=0, active=null, idleTimer;
 let pendingFrames=new WeakMap();
 function dispose(){
   clearTimeout(idleTimer);
+  workerVersion++;
   if(worker)worker.terminate();
   worker=null;
 }
-export function cancelRead(){
+export function cancelRead({keepIdle=false}={}){
   generation++;queue=Promise.resolve();pendingFrames=new WeakMap();
+  // Dropping an old panel must invalidate queued frames, even before their
+  // first tick. Only a finished worker may run out its existing idle timer.
+  if(keepIdle&&!active)return;
   active?.fail(); active=null; dispose();
 }
 // When a tap splits a long word, try a wider band. Inspect only a word
@@ -132,9 +136,11 @@ function withReader(notify,operation){
         const library=await ocrLibrary();
         if(!current())return;
         const base=window.location.origin+'/ocr';
+        // A worker can outlive several panel queues for the same item.
+        const version=workerVersion;
         const opened=await library.createWorker('eng',1,{
           workerPath:base+'/worker.min.js',corePath:base,langPath:base,
-          workerBlobURL:false,cacheMethod:'none',errorHandler:()=>{if(ticket===generation)active?.fail()}
+          workerBlobURL:false,cacheMethod:'none',errorHandler:()=>{if(version===workerVersion)active?.fail()}
         });
         if(!current()){opened.terminate();return}
         worker=opened;

@@ -1,6 +1,6 @@
 import {catalogService} from './catalog/service.mjs';
 import {evidenceService} from './evidence.mjs';
-// Single-service, read-only deployment. No database, provider SDK or research jobs.
+// Read-only public API. The background FDA updater writes its private checkpoint.
 import express from 'express';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';

@@ -31,7 +31,9 @@ function entries(rows,since,until){
   const date=m[3]+'-'+m[1]+'-'+m[2];
   if(date<since||date>until||!Number.isFinite(Date.parse(date))||stamp(Date.parse(date))!==date)continue;
   const changed=String(row.changed).match(/datetime="([0-9TZ+:.\-]{19,32})"/)?.[1];
-  const revision=changed&&Number.isFinite(Date.parse(changed))?date+'|'+changed:null;
+  // An unversioned row should get one pass per day, not consume a slot
+  // in every successive batch and starve the rows behind it.
+  const revision=date+'|'+(changed&&Number.isFinite(Date.parse(changed))?changed:'daily:'+until);
   list.set(row.path,{path:row.path,date,revision});
  }
  if(!list.size)throw Error('No recent FDA food or cosmetics announcements');
@@ -154,15 +156,25 @@ export async function refreshFda(previous,options={}){
     pathPattern.test(n.url.slice(origin.length)))positives.set(n.url,n);
  }
  const checked_pages={};
- const pending=[],unread=[];
+ const pending=[],unread=[],retry=[];
  for(const entry of list){
-  if(entry.revision&&old[entry.path]===entry.revision)checked_pages[entry.path]=entry.revision;
+  if(old[entry.path]===entry.revision)checked_pages[entry.path]=entry.revision;
+  else if(previous?.deferred?.[entry.path]===entry.revision)retry.push(entry);
   else if(old[entry.path]||positives.has(origin+entry.path))pending.push(entry);
   else unread.push(entry);
  }
  // Re-check corrections to known notices before working back through the archive.
- pending.push(...unread);
+ const waiting=new Map(Object.keys(previous?.deferred||{}).map((key,i)=>[key,i]));
+ retry.sort((a,b)=>waiting.get(a.path)-waiting.get(b.path));
+ pending.push(...unread,...retry);
+ const deferred=Object.fromEntries(retry.map(e=>[e.path,e.revision]));
  let completed=0,failed=0;
+ const snapshot=()=>{
+  const notices=[...positives.values()].sort((a,b)=>b.date.localeCompare(a.date));
+  return {agency:'FDA',checked_at:new Date(now).toISOString(),since:notices.at(-1)?.date??until,until,
+   notices,index_since:since,eligible:list.length,pending:pending.length-completed,failed,
+   deferred:{...deferred},checked_pages:{...checked_pages}};
+ };
  for(const {path,revision} of pending.slice(0,maxPages)){
   if(Date.now()+spacing>=end)break;
   if(spacing)await pause(spacing);
@@ -172,19 +184,26 @@ export async function refreshFda(previous,options={}){
    if(notice.date<since||notice.date>until)throw Error('FDA date outside window');
    if(notice.upcs.length)positives.set(url,notice);
    else if(positives.has(url))throw Error('Previously identified FDA codes are missing');
-   if(revision)checked_pages[path]=revision;
+   checked_pages[path]=revision;
+   delete deferred[path];
    completed++;
   }catch(error){
    failed++;
    if([401,403,429].includes(error.status)||error.status>=500||error.name==='TimeoutError')break;
+   delete deferred[path];
+   deferred[path]=revision;
+   continue;
   }
+  // A failed save must stop this batch. Do not mistake it for a failed
+  // source page and consume the rest of the queue without a checkpoint.
+  if(options.onProgress)await options.onProgress(snapshot());
  }
  if(pending.length&&!completed){
+  // A batch of broken pages must not block every later announcement.
+  // Rotate those retries without changing the evidence observation date.
+  if(previous?.checked_at&&failed)options.onDeferred?.(deferred);
   if(previous?.checked_at)return previous;
   throw Error('FDA notice pages unavailable');
  }
- const notices=[...positives.values()].sort((a,b)=>b.date.localeCompare(a.date));
- return {agency:'FDA',checked_at:new Date(now).toISOString(),since:notices.at(-1)?.date??until,until,
-  notices,index_since:since,
-  eligible:list.length,pending:pending.length-completed,failed,checked_pages};
+ return snapshot();
 }

@@ -136,15 +136,15 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
    url.searchParams.set('mode',next);history.replaceState(null,'',url);
   }
  }
- function clear(){
+ function clear({keepIdle=false}={}){
   pending.current=null;keep(null);
-  ticket.current++;cancelRead();setResult(null);setBusy(false);setSource('');say('');
+  ticket.current++;cancelRead({keepIdle});setResult(null);setBusy(false);setSource('');say('');
   const url=new URL(location.href);
   if(url.searchParams.has('sample')){url.searchParams.delete('sample');history.replaceState(null,'',url)}
  }
  function begin(add=false){
   const before=add?result:null;
-  clear();keep(before);setLive(true);
+  clear({keepIdle:!!before});keep(before);setLive(true);
  }
  function complete(next,from,before){
   keep(null);
@@ -184,7 +184,7 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  }
  async function still(frame,file){
   const before=file?pending.current:kept;
-  setLive(false);clear();
+  setLive(false);clear({keepIdle:!!before});
   if(before){setResult(before);setSource('Saved sides')}
   if(file&&(file.size>32*1024*1024||/svg|html|pdf/i.test(file.type)||/\.(svgz?|html?|pdf)$/i.test(file.name))){
    say('Choose a JPEG, PNG or WebP photo up to 32 MB.');return;

@@ -54,21 +54,21 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
    finally{looking=false}
   }
   function release(){stream?.getTracks().forEach(track=>track.stop())}
-  function stop(message,reading){
+  function stop(message,{reading,frame}={}){
    if(closed)return;
    closed=true;
    clearTimeout(timer);clearTimeout(limit);
    release();video.srcObject=null;
-   cancelRead();
-   if(message!==undefined)finish(message,reading);
+   cancelRead({keepIdle:!!(reading||frame)});
+   if(frame)onStill(frame);
+   else if(message!==undefined)finish(message,reading);
   }
   capture.current=()=>{
    if(closed||video.readyState<2)return;
    // Freeze the actual frame at tap time, before stopping the tracks or
    // cancelling the lower-resolution read that might still be running.
    const frame=getCrop(video,whole,2560);
-   stop();
-   onStill(frame);
+   stop('',{frame});
   };
   const leave=()=>stop('Camera paused. Start again when you’re ready.');
   const hide=()=>{if(document.hidden)leave()};
@@ -89,7 +89,7 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
     }
     if(result)update(result);
     if(done){
-     stop('',result);
+     stop('',{reading:result});
      return;
     }
     if(!result?.item&&!result?.panel&&['vegan','materials'].includes(current.current))void identify();

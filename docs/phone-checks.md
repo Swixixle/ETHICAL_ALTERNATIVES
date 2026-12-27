@@ -1,16 +1,11 @@
-# Scanner field checks
+# Three quick checks on a real phone
 
-Open [Scan](https://ethicalalt-production.up.railway.app/scan) on a phone. Use one item at a time. Try both iPhone Safari and Android Chrome with the rear camera. The links below are sample text controls. They skip the camera.
+Open [Scan](https://ethicalalt-production.up.railway.app/scan) in Safari on iPhone or Chrome on Android. Use the rear camera in aisle lighting. Time with a watch or a second device. Switching apps pauses the camera.
 
-| Test | Action | What to check |
-| --- | --- | --- |
-| Glossy wrapper | Tilt a reflective label under uneven light. Tap Snap still if needed. | Compare every ingredient and warning against the original. Correct a missed word in the transcript. |
-| Two panels | Scan the front, tap Add side and rotate the same bottle so a full warning is visible. | Switch modes. Both sides remain. Traces stay separate. Remove the second side and confirm only its evidence disappears. |
-| Mixed items | Start with one barcode, then try adding a side with a different barcode. | Earlier reading stays intact. Use Scan next item for the other package. |
-| Bilingual text | Try a real package and compare with [the bilingual sample](https://ethicalalt-production.up.railway.app/scan?mode=ingredients&sample=bilingual). | Confirm negations and accent marks. The sample flags milk and separates possible peanut traces. |
-| Curled tag | Flatten the main fabric line in the frame, then repeat with its edge folded. Compare with [the care sample](https://ethicalalt-production.up.railway.app/scan?mode=materials&sample=care+tag). | Main fabric, trim and lining stay separate. Check digits and percent signs. Never infer missing percentages. |
-| One hand | Switch all four modes and open the question on [the shampoo sample](https://ethicalalt-production.up.railway.app/scan?mode=vegan&sample=shampoo). | No rescan. Controls remain reachable above browser chrome. Open the keyboard and check the note field. |
-| Notice | Compare [a food code](https://ethicalalt-production.up.railway.app/scan?mode=company&sample=food+notice) and [a cosmetic code](https://ethicalalt-production.up.railway.app/scan?mode=company&sample=shampoo+notice) with their source links. | A match requires checking package details. No result establishes allergy safety or medical suitability. |
-| Camera recovery | Deny permission or switch apps during Add side. | Camera stops. Previous sides remain and Add photo is available. |
+1. **Curved shampoo bottle.** Tap **Ingredients** and center one line. If focus pulses, back away until the letters sharpen, then hold steady. Compare the first and last ingredients with the label. Note any repeated blur or missing words.
+2. **Metallic pouch.** Tap **Scan next item**. Tilt the pouch until glare clears the warning line. Try **Snap still** if the live reading flickers. Check the full wording, especially “may contain.” Record any error before correcting it.
+3. **Four sides of one package.** Pick an item with a printed LOT or BATCH code. Start in **Company** and tap **Scan next item**. Capture the front, then use **+ Add side** three times for the ingredient panel, barcode with digits, and lot code. Time each tap to its saved result and the whole sequence, including turns and retries.
 
-Record phone, browser version, label type, lighting, whether a still was needed, time to first result and any missing words or wrong numbers. Keep personal information and photos out of issue reports.
+**Pass check.** Switch one-handed through Company, Vegan, Ingredients and Materials. All four sides should remain without reopening the camera. Under **Check or correct the text**, compare the ingredients and lot with the package. Check the displayed barcode digit by digit. Remove the lot side. The other three should remain. A recall match is unnecessary for this check.
+
+**Record one line per phone.** Phone and browser version · lighting · focus or glare errors · stills and retries · seconds per side and total · any lost side, incorrect digit or awkward tap. Leave out photos and personal details.

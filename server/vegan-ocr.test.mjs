@@ -6,7 +6,7 @@ import {readVeganText,readNames,cancelRead} from '../client/src/utils/scanVision
 const photo={naturalWidth:3200,naturalHeight:2400};
 const video={readyState:4,videoWidth:1920,videoHeight:1080};
 function mockBrowser(t,recognize){
-  const calls={opened:0,closed:0,modes:[],draws:[]};
+  const calls={opened:0,closed:0,modes:[],draws:[],errors:[]};
   t.after(()=>{cancelRead();delete globalThis.document;delete globalThis.window});
   globalThis.document={createElement(name){
     assert.equal(name,'canvas');
@@ -18,6 +18,7 @@ function mockBrowser(t,recognize){
   const origin='https://test.invalid';
   globalThis.window={location:{origin},Tesseract:{async createWorker(lang,oem,options){
     calls.opened++;
+    calls.errors.push(options.errorHandler);
     assert.equal(lang,'eng');
     for(const key of ['workerPath','langPath','corePath'])assert.ok(options[key].startsWith(origin+'/ocr'));
     return {
@@ -95,4 +96,63 @@ test('snap still keeps a frozen full-resolution frame after camera cancellation'
  // The initial live tick takes one snapshot. The frozen tap must not draw
  // from the camera again after the stream has stopped.
  assert.deepEqual(calls.draws,[[video,0,0,1920,1080,0,0,1440,810]]);
+});
+
+test('four panels share one idle reader until its timeout or an explicit clear',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const sides=['Shampoo','Ingredients: water, glycerin','UPC 036000291452','Lot 1234'];
+ let index=0;
+ const calls=mockBrowser(t,()=>({text:sides[index++],confidence:95}));
+ for(const side of sides){
+  if(index)cancelRead({keepIdle:true}); // Add side
+  assert.equal(await readVeganText(video),side);
+  cancelRead({keepIdle:true}); // successful camera stop
+  t.mock.timers.tick(10000);
+  assert.equal(calls.opened,1);
+  assert.equal(calls.closed,0);
+ }
+ t.mock.timers.tick(15000);
+ assert.equal(calls.closed,1);
+ index=0;
+ await readVeganText(photo);
+ assert.equal(calls.opened,2);
+ cancelRead();
+ assert.equal(calls.closed,2);
+});
+
+test('keeping an idle worker never preserves queued or in-flight reads',async t=>{
+ let started;
+ const busy=new Promise(resolve=>{started=resolve});
+ let tick=0;
+ const calls=mockBrowser(t,()=>{
+  if(++tick===2){started();return new Promise(()=>{})}
+  return {text:'Panel '+tick,confidence:95};
+ });
+ await readVeganText(photo);
+ const queued=readVeganText(photo);
+ cancelRead({keepIdle:true});
+ await assert.rejects(queued,/Photo changed/);
+ assert.equal(calls.closed,0);
+ const active=readVeganText(video);
+ await busy;
+ cancelRead({keepIdle:true});
+ await assert.rejects(active,/interrupted/);
+ assert.equal(calls.closed,1);
+ assert.equal(await readVeganText(video),'Panel 3');
+ assert.equal(calls.opened,2);
+});
+
+test('worker errors still cancel a later panel, but a retired reader cannot cancel its replacement',async t=>{
+ let tick=0;
+ const calls=mockBrowser(t,()=>{
+  if(++tick===2){calls.errors[0]();return new Promise(()=>{})}
+  if(tick===3)calls.errors[0]();
+  return {text:'Panel '+tick,confidence:95};
+ });
+ await readVeganText(photo);
+ cancelRead({keepIdle:true});
+ await assert.rejects(readVeganText(video),/interrupted/);
+ assert.equal(calls.closed,1);
+ assert.equal(await readVeganText(video),'Panel 3');
+ assert.equal(calls.opened,2);
 });

@@ -31,7 +31,7 @@ RUN mkdir -p client/public/ocr && cp \
     && sed -i 's|/src/main.jsx|/src/railway.jsx|' client/index.html \
     && npm run build && test -s client/dist/ocr/eng.traineddata.gz
 COPY server/railway.mjs ./server/
-COPY server/catalog/*-notices.mjs server/catalog/*-notices.json server/catalog/monitor.mjs server/catalog/service.mjs server/catalog/consumer-codes.json server/catalog/seed.json server/catalog/inventory.mjs server/catalog/directory.mjs server/catalog/treasury.mjs server/catalog/treasury-seed.json ./server/catalog/
+COPY server/catalog/fda-checkpoint.mjs server/catalog/*-notices.mjs server/catalog/*-notices.json server/catalog/monitor.mjs server/catalog/service.mjs server/catalog/consumer-codes.json server/catalog/seed.json server/catalog/inventory.mjs server/catalog/directory.mjs server/catalog/treasury.mjs server/catalog/treasury-seed.json ./server/catalog/
 COPY server/db/profileBatchManifest.mjs ./server/db/
 COPY server/db/ ./input/server/db/
 COPY db/ ./input/db/
