@@ -29,3 +29,18 @@
 .live-frame{position:relative;margin:12px 0}
 .live-frame video{display:block;background:#121310;width:100%;height:clamp(220px,40svh,430px);object-fit:contain;border-radius:14px}
 .live-frame button{position:absolute;right:10px;top:10px}
+.nearby{padding:14px 0 8px;border-top:1px solid #454039;margin-top:14px}
+.nearby ol{list-style:none;padding:0;margin:0}
+.nearby li{padding:14px 0 4px;border-top:1px solid #434039;overflow-wrap:anywhere}
+.nearby li small,.item-location small{margin:3px 0}
+.nearby li>span{color:#c8e5d4;font-size:14px}
+.shop-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.shop-title b{white-space:nowrap;color:#ffd180;font-variant-numeric:tabular-nums}
+.shop-links{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px}
+.shop-links a{display:inline-flex;align-items:center;min-height:44px}
+.item-location{margin:12px 0;padding:12px 14px 0;background:#242e28;border-radius:10px}
+.ward-columns article .item-location strong{font-size:16px;color:#d2f1df}
+.garment .tradeoff{color:#f1c383}
+.match-reasons{font-size:14px;margin:10px 0 18px}
+.match-reasons summary{color:#e4c07d}
+.ward-signals span.mismatch{background:#402f24;color:#ffd599}

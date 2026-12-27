@@ -2,8 +2,13 @@ import index from './garmentIndex.js';
 import {clothing} from './scanClothing.js';
 const known=clothing.find(c=>c.maker==='KNOWN SUPPLY');
 const goex=clothing.find(c=>c.maker==='GOEX Apparel');
+const faherty={
+ maker:'Faherty',product:'https://fahertybrand.com',proof:'https://fahertybrand.com/pages/impact',
+ source:['B Lab · company profile','https://www.bcorporation.net/en-us/find-a-b-corp/company/faherty-brand-llc/']
+};
 // B Lab profiles linked on each product, snapshot Dec 27 2026.
 const evidence={
+ 'Faherty':{workers:22.5,environment:25,governance:15.5},
  'GOEX Apparel':{workers:22.8,environment:14.9,governance:18.3},
  'KNOWN SUPPLY':{workers:17,environment:20.8,governance:14.8}
 };
@@ -15,6 +20,9 @@ function listing(maker,kind,name,colors,fabric,price,handle){
 }
 // USD product snapshot, Dec 27 2026. Color families refer to selected variants.
 export const garments=[
+ listing(faherty,'T-shirt','Women’s recycled cotton vintage crew tee','black','70% organic cotton, 30% recycled cotton',49,'recycled-cotton-vintage-tee-washed-black'),
+ listing(faherty,'Hoodie','Men’s Legend sweater hoodie','black','59% organic cotton, 39% viscose, 2% elastane',148,'legend-sweater-hoodie-heathered-black-twill-3'),
+ listing(faherty,'Sweatshirt','Women’s Legend Lounge half-zip sweatshirt','white','59% organic cotton, 39% viscose, 2% elastane',168,'legend-lounge-half-zip-sweatshirt-off-white-1'),
  listing(known,'T-shirt','Unisex crew tee','black',organic,32,'unisex-t-shirt-black'),
  listing(known,'T-shirt','Unisex crew tee · Athletic Heather','gray',organic,32,'unisex-t-shirt-5'),
  listing(known,'T-shirt','Standard tee · Washed Black','black',organic,34,'unisex-standard-tee-washed-black'),
@@ -53,10 +61,11 @@ export function readBlend(raw){
 }
 const families={charcoal:'gray',grey:'gray',heather:'gray',ivory:'cream',olive:'green',forest:'green',sand:'cream',taupe:'brown',salmon:'pink',butter:'yellow',wine:'red',teal:'blue',royal:'blue'};
 function family(color){
+ if(color==='Heathered Black Twill')return 'black';
  const last=color.toLowerCase().split(' ').pop();
  return families[last]||last;
 }
-const variants=garments.flatMap(p=>index[p.product.split('/').pop()].map(v=>({
+const variants=garments.flatMap(p=>(index[p.product.split('/').pop()]||[]).map(v=>({
  ...v,kind:p.kind,product:p.product,family:family(v.color),vector:Int8Array.from(atob(v.features),c=>c.charCodeAt(0))
 })));
 export function similarity(vector,other){
@@ -71,10 +80,10 @@ export function visualMatches(vector){
 }
 export function matches({kind,color,tag,brand='',budget,preference,style='',visual=[],priority=''}){
  const {blend}=readBlend(tag);
- const norm=s=>s.toLowerCase().replace(/[^a-z]/g,'');
- const terms=style.toLowerCase().split(/\W+/).filter(t=>t.length>2);
+ const norm=s=>s.toLowerCase().replace(/[^a-z]+/g,' ').trim().replace(/( (inc|apparel|llc|brand|co|company|corp|corporation))+$/,'').replaceAll(' ','');
+ const terms=[...new Set(style.toLowerCase().split(/\W+/).filter(t=>t.length>2))];
  return garments.filter(p=>(!kind||p.kind===kind)&&(!budget||p.price<=Number(budget))&&
- !norm(brand).includes(norm(p.maker).replace('apparel',''))&&
+ norm(brand)!==norm(p.maker)&&
  (preference!=='organic'||p.fabric.includes('organic'))&&
  (preference!=='plastic'||!p.blend.polyester)&&
  (preference!=='recovered'||/upcycled|recycled/.test(p.fabric)))
@@ -83,11 +92,24 @@ export function matches({kind,color,tag,brand='',budget,preference,style='',visu
   const scored=visual.filter(v=>v.product===p.product);
   const options=scored.length?scored:variants.filter(v=>v.product===p.product);
   const chosen=options.find(v=>v.family===color)||options[0];
+  if(!chosen)return null;
   const exact=chosen.family===color;
-  const details=terms.filter(t=>p.name.toLowerCase().includes(t));
+  const words=p.name.toLowerCase().split(/\W+/);
+  const details=terms.filter(t=>words.includes(t));
   const score=(overlap??0)*.45+(exact?24:0)+Math.min(20,details.length*10)+36*(chosen.similarity||0);
-  return {...p,overlap,exact,details,score,shade:chosen.color,image:chosen.image,url:p.product+'?variant='+chosen.id};
- }).sort((a,b)=>(priority?b.evidence[priority]-a.evidence[priority]:0)||b.score-a.score||a.price-b.price);
+  const tradeoffs=[];
+  if(blend?.spandex&&!p.blend.spandex)tradeoffs.push('No elastane listed. Stretch may differ.');
+  if(blend&&!blend.polyester&&p.blend.polyester)tradeoffs.push('Adds polyester.');
+  if(overlap===0)tradeoffs.push('No shared body fibers.');
+  const similarPhoto=chosen.similarity>=.55;
+  const weak=overlap===0||(!exact&&!details.length&&!similarPhoto&&!(overlap>=50));
+  // A company preference can break a close tie, never outweigh a big loss in fit.
+  const bonus=['workers','governance','environment'].includes(priority)?p.evidence[priority]*.7:0;
+  // Explicit fiber sourcing is a tie-breaker, never an environmental impact estimate.
+  const sourced=/organic|recycled|upcycled/.test(p.fabric);
+  return {...p,overlap,exact,details,tradeoffs,weak,similarPhoto,sourced,score:score+bonus,variantId:chosen.id,
+   shade:chosen.color,image:chosen.image,url:p.product+'?variant='+chosen.id};
+ }).filter(Boolean).sort((a,b)=>Number(a.weak)-Number(b.weak)||b.score-a.score||Number(b.sourced)-Number(a.sourced)||a.price-b.price);
 }
 
 // Separate rating system. Never infer a comparison against a B Lab score.

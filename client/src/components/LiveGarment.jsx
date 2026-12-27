@@ -15,7 +15,7 @@ function snapshot(source,scale=1,limit=1350){
  return c;
 }
 function readBrand(profiles,text,logo){
- const known=logo||text.match(/\b(adidas|nike|puma|reebok|under armour|new balance|known supply|goex|fila|the north face|jordan)\b/i)?.[0];
+ const known=logo||text.match(/\b(adidas|nike|puma|reebok|under armour|new balance|known supply|goex|faherty|fila|the north face|jordan)\b/i)?.[0];
  const match=findBrands(profiles,known||text)[0];
  return match&&(known||match.level!=='possible')?match.name:known?.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())||'';
 }

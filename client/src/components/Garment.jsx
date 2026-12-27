@@ -1,3 +1,4 @@
+import NearbyShops,{useNearby,ProductLocation} from './NearbyShops.jsx';
 import LiveGarment from './LiveGarment.jsx';
 import React,{useState,useRef,useEffect} from 'react';
 import {matches,readBlend,visualMatches,rating} from '../utils/garments.js';
@@ -64,7 +65,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    }else change({tag:''});
    const {text}=await readNames(canvas,profiles,null,s=>current()&&tell(s),false,slot==='Tag');
    if(!current())return;
-   const brand=findBrands(profiles,text)[0]?.name||text.match(/\b(adidas|puma|reebok|under armour|new balance|known supply|goex|fila|the north face)\b/i)?.[0];
+   const brand=findBrands(profiles,text)[0]?.name||text.match(/\b(adidas|puma|reebok|under armour|new balance|known supply|goex|faherty|fila|the north face)\b/i)?.[0];
    if(slot==='Tag')change({tag:text});
    if(brand&&slot==='Tag'&&form.brand&&findBrands(profiles,form.brand,true)[0]?.name!==brand&&brand.toLowerCase()!==form.brand.toLowerCase()){
     tell('Tag suggests '+brand+'. Check the logo and brand before comparing.');return;
@@ -76,12 +77,15 @@ export default function Garment({profiles,Report,visible,liveRequest}){
  }
  const {blend,warning}=readBlend(form.tag);
  const ready=!!(form.kind||form.visual.length||blend||form.color||form.style);
- const results=ready?matches(form):[];
+ const candidates=matches(form);
+ const results=ready?candidates:[];
+ const nearby=useNearby(visible,ready?candidates.filter(p=>!p.weak):candidates);
+ const closeCount=results.filter(p=>!p.weak).length;
  const review=rating(form.brand);
  const hits=form.brand.trim()?findBrands(profiles,form.brand,true):[];
  return <section className="garment">
   <div className="lens-topline"><h1>Find a better match</h1>
-   <button className="lens-link" onClick={()=>{job.current++;run(false);reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
+   <button className="lens-link" onClick={()=>{job.current++;run(false);nearby.clear();reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
   {live&&visible?<LiveGarment profiles={profiles} initial={form} onRead={patch=>{change(patch);if(patch.brand)open(null)}} onStop={msg=>{run(false);tell(msg)}}/>:<>
    <p>Point at the garment, logo and fabric label in any order. Hold each view steady. Video stays on your device.</p>
    <button className="lens-btn gold wide" disabled={!!busy} onClick={()=>{tell('');run(true)}}>Start live scan</button>
@@ -96,6 +100,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    {hits[0]&&<a {...external} href={'/black-book/'+encodeURIComponent(hits[0].slug)}>Investigate {hits[0].name} ↗</a>}
    {review&&<a {...external} href={review.url}>Good On You · {review.label} · {review.date} ↗</a>}
   </div>}
+  <NearbyShops location={nearby}/>
   {ready&&!form.kind&&<p>Comparing all tops until the garment type is clear.</p>}
   {!live&&<details className="ward-options"><summary>Upload photos or adjust details</summary>
   <div className="ward-slots">{slots.map((slot,i)=><div key={slot}>
@@ -117,28 +122,37 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    <label>Style details<input {...field('style')} placeholder="Heavyweight, pocket, zip…"/></label>
    <label>Material preference<select {...field('preference')}><option value="">All materials</option><option value="organic">Contains organic cotton</option><option value="recovered">Recycled or upcycled content</option><option value="plastic">No polyester in listed blend</option></select></label>
    <label>Company priority<select {...field('priority')}><option value="">Closest garment</option><option value="workers">Favor worker practices</option><option value="environment">Favor environmental practices</option><option value="governance">Favor governance</option></select></label>
-   <small>Priorities favor the higher B Lab category score among these two makers. Scores cover the company, not this garment or every supplier.</small>
+   <small>A higher B Lab category score helps break close ties. These scores cover the company as a whole.</small>
    <label>Maximum price (USD)<input type="number" min="0" placeholder="Any price" {...field('budget')}/></label>
   </details>}
   {ready&&<div className="ward-columns"><div>
-   <h2 ref={resultsBox} style={{scrollMarginTop:95}}>Closest alternatives</h2>
+   <h2 ref={resultsBox} style={{scrollMarginTop:95}}>{closeCount?'Closest alternatives':'Other options'}</h2>
+   {results.length>0&&!closeCount&&<p className="tradeoff">No close match yet. These are broader options. Check the differences below.</p>}
    {results.length>0&&<><button className="lens-link" aria-pressed={pictures} onClick={()=>showPictures(!pictures)}>{pictures?'Hide':'Show'} product photos</button>
    <small>Loads images from Shopify. Your scans stay on this device.</small></>}
-   <p>{form.visual.length?'Photo comparison on · ':''}Ranked by {form.visual.length?'appearance, ':''}body fiber overlap, color family and style words. Both makers have B Lab profiles. This doesn’t establish better conduct than your brand. Prices from Dec 27, 2026. Check stock and size.</p>
-   {form.priority&&<p>Prioritizing {form.priority} before garment similarity.</p>}
+   {nearby.point&&<small>Store distances are shown only for matching brands with listings within 100 miles.</small>}
+   <details className="match-reasons"><summary>How we choose alternatives</summary>
+    <p>We start with tops from three makers with published B Lab assessments. We exclude the brand you entered and apply garment, budget and material filters first.</p>
+    <p>We compare the photo, color, style words and body fibers when available. A 95% cotton, 5% elastane tee shares 95% of its fibers with a cotton tee, but the stretch may differ.</p>
+    <p>With equal matches, we favor listed organic, recycled or upcycled content, then lower prices. A chosen company priority can shift closely matched items. A B Lab score alone can’t establish better conduct than your original brand. Shops are sorted separately by distance. Prices and retail leads were checked Dec 27, 2026.</p>
+   </details>
+   {form.priority&&<p>Favoring {form.priority} among similar matches.</p>}
    {!results.length&&<p>No other maker matches these filters. Try a different price or material.</p>}
-   {results.slice(0,more?undefined:3).map(p=><article key={p.product}>
+   {results.slice(0,more?undefined:Math.min(3,closeCount||3)).map(p=><article key={p.product}>
     <div className="lens-topline"><small>{p.maker}</small><strong>${p.price}</strong></div>
+    {p.weak&&<small className="tradeoff">Broader option · limited similarity</small>}
     {pictures&&<a href={p.url} {...external}><img className="ward-product" alt={p.shade+' '+p.name} referrerPolicy="no-referrer" loading="lazy" src={p.image}/></a>}
     <h3>{p.name}</h3><div>{p.fabric}</div>
     <small>Suggested color · {p.shade} · Choose your size</small>
-    <div className="ward-signals">{p.overlap!=null&&<span>{+p.overlap.toFixed(1)}% fiber overlap</span>}{form.color&&<span>{p.exact?'Similar color':'Different color'}</span>}{p.details.map((d,i)=><span key={i}>{d}</span>)}</div>
-    <p>{p.maker==='GOEX Apparel'?'GOEX reports above-minimum wages at its Haiti sewing facility.':'KNOWN SUPPLY describes its organic cotton sourcing and Fair Trade program.'}</p>
+    <div className="ward-signals">{p.similarPhoto&&<span>Similar photo</span>}{p.overlap!=null&&<span className={p.overlap<50?"mismatch":undefined}>{+p.overlap.toFixed(1)}% fiber overlap</span>}{form.color&&<span className={p.exact?undefined:"mismatch"}>{p.exact?'Similar color':'Different color'}</span>}{p.details.map((d,i)=><span key={i}>{d}</span>)}</div>
+    {p.tradeoffs.length>0&&<small className="tradeoff">{p.tradeoffs.join(' ')}</small>}
+    {nearby.point&&<ProductLocation retail={nearby.retail} product={p}/>}
+    <p>{p.maker==='Faherty'?'Faherty lists organic cotton in this blend and publishes its sourcing practices.':p.maker==='GOEX Apparel'?'GOEX reports above-minimum wages at its Haiti sewing facility.':'KNOWN SUPPLY describes its organic cotton sourcing and Fair Trade program.'}</p>
     {rating(p.maker)&&<small><a {...external} href={rating(p.maker).url}>Good On You · {rating(p.maker).label} ↗</a> · {rating(p.maker).date} · Outdated assessment</small>}
     <small>B Lab · Workers {p.evidence.workers} · Environment {p.evidence.environment} · Governance {p.evidence.governance}</small>
     <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a></div>
    </article>)}
-   {results.length>3&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'}</button>}
+   {results.length>Math.min(3,closeCount||3)&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'+(closeCount<results.length?' including broader options':'')}</button>}
   </div></div>}
   {report&&<div className="ward-report" ref={reportBox}><a {...external} href={'/black-book/'+encodeURIComponent(report.slug)}>Open {report.name} report ↗</a> · <a {...external} href={'/research/'+encodeURIComponent(report.slug)}>Check sources ↗</a><Report key={report.slug} slug={report.slug} rows={[]} embedded/></div>}
  </section>
