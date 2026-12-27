@@ -1,0 +1,21 @@
+.garment p,.garment small{color:#c8c3ba;font:14px/1.5 system-ui,sans-serif;margin:9px 0;display:block}
+.garment a:not(.gold){color:#facb78;font-size:14px}
+.ward-slots,.ward-columns,.ward-pair{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ward-slots>div,.ward-columns article,.ward-columns>div:first-child{background:#1d1c19;border:1px solid #474239;border-radius:16px;padding:18px}
+.ward-slots span,.ward-slots img{float:right;width:68px;height:68px;border-radius:10px;object-fit:contain;color:#d6a557;font:34px Georgia;text-align:right}
+.ward-slots strong{font:23px Georgia}
+.ward-slots label{display:inline-block;position:relative;padding:11px 12px;border:1px solid #665b48;border-radius:9px;margin:4px 6px 0 0;color:#ffd489;font-size:15px;overflow:hidden}
+.ward-slots label:focus-within{outline:2px solid #fdc451}
+.ward-slots input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ward-columns{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:26px;margin-top:24px}
+.ward-columns label{display:block;margin:15px 0 4px;font:14px system-ui;color:#f8dfad}
+.ward-columns :is(input,select,textarea){width:100%;display:block;min-height:45px;margin-top:6px;padding:10px;color:#fff4dd;background:#131310;border:1px solid #605542;border-radius:8px;font:16px system-ui;resize:vertical}
+.ward-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ward-columns article{margin:12px 0}
+.ward-columns article h3{font:24px Georgia;margin:4px 0 9px;color:#fff2d2}
+.ward-columns article strong{font-size:20px}
+.ward-signals{display:flex;flex-wrap:wrap;gap:6px}
+.ward-signals span{font:13px system-ui;padding:5px 8px;border-radius:6px;color:#cff3e1;background:#263c33}
+.ward-report{margin-top:24px}
+@media(max-width:820px){.ward-columns,.ward-slots{grid-template-columns:minmax(0,1fr);gap:10px}.ward-slots>div{padding:12px}.ward-slots small{margin:1px 0}.ward-slots span,.ward-slots img{height:82px;width:64px}.ward-columns h2{margin-top:10px}}
+.ward-product{width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#f6f5f1;display:block;margin:8px 0 14px}

@@ -12,10 +12,12 @@ RUN mkdir -p client/public/vision && cp -R /opt/vision/node_modules/@mediapipe/t
     && node --input-type=module -e "import {writeFileSync} from 'node:fs'; const r=await fetch('https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/latest/efficientnet_lite0.tflite',{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(String(r.status)); writeFileSync('client/public/vision/model.tflite',Buffer.from(await r.arrayBuffer()))" \
     && echo "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16  client/public/vision/model.tflite" | sha256sum -c - \
     && cp /usr/share/common-licenses/Apache-2.0 client/public/vision/LICENSE.txt
+RUN node --input-type=module -e "import {writeFileSync} from 'node:fs'; const r=await fetch('https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/latest/mobilenet_v3_small.tflite',{signal:AbortSignal.timeout(60000)}); if(!r.ok)throw Error(String(r.status)); writeFileSync('client/public/vision/garment.tflite',Buffer.from(await r.arrayBuffer()))" \
+    && echo "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40  client/public/vision/garment.tflite" | sha256sum -c -
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
-COPY server/scan-tests.mjs server/mark-tests.mjs ./server/
-RUN node --test server/scan-tests.mjs server/mark-tests.mjs
+COPY server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs ./server/
+RUN node --test server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
     /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
     /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \

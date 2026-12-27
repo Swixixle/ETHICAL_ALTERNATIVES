@@ -79,7 +79,7 @@ export function wordAtTap(blocks,x,y,profiles){
     }
   return '';
 }
-export function readNames(c,profiles,expand,notify,hasHint=false){
+export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
   const ticket=generation;
   const result=queue.then(async()=>{
     if(ticket!==generation)throw Error('Photo changed');
@@ -113,7 +113,8 @@ export function readNames(c,profiles,expand,notify,hasHint=false){
         return data;
       }
       notify?.('Reading selected area…');
-      const first=await read(c,'11');
+      const first=await read(c,tag?'6':'11');
+      if(tag)return {text:(first.text||'').trim().slice(0,1500)};
       let text=(first.text||'').trim().slice(0,400);
       if(hasHint||findBrands(profiles,text).length)return {text};
       let area=null;
@@ -197,3 +198,18 @@ export function sampleColor(canvas){
 }
 
 
+
+// Same normalized MobileNet features as the catalog index. No photo uploads.
+let garmentModel;
+async function loadGarmentModel(){
+ const src='/vision/vision_bundle.mjs';
+ const {FilesetResolver,ImageEmbedder}=await import(/* @vite-ignore */ src);
+ return ImageEmbedder.createFromOptions(await FilesetResolver.forVisionTasks('/vision/wasm'),{
+  baseOptions:{modelAssetPath:'/vision/garment.tflite'},l2Normalize:true,quantize:true
+ });
+}
+export async function garmentFeatures(canvas){
+ garmentModel??=loadGarmentModel().catch(e=>{garmentModel=null;throw e});
+ const vector=(await garmentModel).embed(canvas).embeddings[0].quantizedEmbedding;
+ return new Int8Array(vector.buffer,vector.byteOffset,vector.byteLength).slice();
+}

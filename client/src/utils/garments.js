@@ -1,0 +1,104 @@
+import index from './garmentIndex.js';
+import {clothing} from './scanClothing.js';
+const known=clothing.find(c=>c.maker==='KNOWN SUPPLY');
+const goex=clothing.find(c=>c.maker==='GOEX Apparel');
+// B Lab profiles linked on each product, snapshot Dec 27 2026.
+const evidence={
+ 'GOEX Apparel':{workers:22.8,environment:14.9,governance:18.3},
+ 'KNOWN SUPPLY':{workers:17,environment:20.8,governance:14.8}
+};
+const organic='100% organic cotton';
+const recycled='100% recycled polyester';
+function listing(maker,kind,name,colors,fabric,price,handle){
+ const product=new URL('/products/'+handle,maker.product).href;
+ return {maker:maker.maker,evidence:evidence[maker.maker],source:maker.source,proof:maker.proof,kind,name,colors:colors.split(' '),fabric,price,product,blend:readBlend(fabric).blend};
+}
+// USD product snapshot, Dec 27 2026. Color families refer to selected variants.
+export const garments=[
+ listing(known,'T-shirt','Unisex crew tee','black',organic,32,'unisex-t-shirt-black'),
+ listing(known,'T-shirt','Unisex crew tee · Athletic Heather','gray',organic,32,'unisex-t-shirt-5'),
+ listing(known,'T-shirt','Standard tee · Washed Black','black',organic,34,'unisex-standard-tee-washed-black'),
+ listing(known,'T-shirt','Standard tee · Butter','yellow',organic,34,'unisex-standard-tee-butter'),
+ listing(known,'T-shirt','Standard tee · Salmon','pink',organic,34,'unisex-standard-tee-salmon'),
+ listing(goex,'T-shirt','Eco-Cotton tee · Ivory only','cream','50% organic cotton, 50% upcycled cotton',25,'unisex-eco-cotton-short-sleeve-tee'),
+ listing(goex,'T-shirt','Eco-Triblend tee · Core colors','gray navy blue red green white','50% polyester, 37% cotton, 13% Tencel',25,'unisex-eco-triblend-tee-core-colors'),
+ listing(goex,'T-shirt','Heavyweight cotton tee','black white cream','100% cotton',25,'unisex-heavy-weight-cotton-tee'),
+ listing(goex,'T-shirt','Short sleeve performance tee','black yellow gray navy',recycled,18,'unisex-polyester-short-sleeve-tee'),
+ listing(goex,'Long sleeve','Long sleeve performance tee','black orange yellow',recycled,25,'unisex-polyester-long-sleeve-tee'),
+ listing(known,'Sweatshirt','Crewneck fleece','navy',organic,56,'unisex-crewneck-sweatshirt-2'),
+ listing(known,'Sweatshirt','Pocket crewneck · French terry','red',organic,64,'unisex-pocket-crewneck-sweatshirt-1'),
+ listing(known,'Hoodie','Pullover fleece','black',organic,64,'unisex-hoodie-black'),
+ listing(known,'Hoodie','Pullover fleece · Forest','green',organic,64,'unisex-hoodie-1'),
+ listing(known,'Hoodie','Zip hoodie · Taupe','brown',organic,68,'unisex-zip-hoodie-1'),
+ listing(goex,'Hoodie','Heathered full zip','gray green','50% cotton, 50% polyester',50,'unisex-heathered-full-zip-hoodie')
+];
+export function readBlend(raw){
+ const blend={},notes=new Set();
+ let body=true;
+ for(const line of raw.toLowerCase().split(/\n|;|(?=\b(?:shell|body|lining|trim|collar|ribbing|fill|sleeves)\b)/)){
+  if(/^(lining|trim|collar|ribbing|fill|sleeves)\b/.test(line))body=false;
+  if(/^(shell|body|main)\b/.test(line))body=true;
+  if(!body)continue;
+  const rest=line.replace(/(\d+(?:\.\d+)?)\s*%\s*(?:(?:organic|recycled|upcycled|combed|ringspun|pima)\s+)*([a-z]+)/g,(_,n,key)=>{
+   const fiber=({elastane:'spandex',lycra:'spandex',polyamide:'nylon',poly:'polyester'})[key]||key;
+   if(!/^(cotton|spandex|nylon|polyester|tencel|wool|linen|silk|viscose|rayon|modal|lyocell|acrylic|hemp)$/.test(fiber)||+n<=0)notes.add('Check '+_);
+   else blend[fiber]=(blend[fiber]||0)+Number(n);
+   return '';
+  });
+  if(rest.includes('%'))notes.add('Check unreadable percentages');
+ }
+ const total=Object.values(blend).reduce((sum,n)=>sum+n,0);
+ if(Math.abs(total-100)>.001)notes.add('Body fibers must total 100%');
+ return {blend:notes.size?null:blend,warning:[...notes].join(' · ')};
+}
+const families={charcoal:'gray',grey:'gray',heather:'gray',ivory:'cream',olive:'green',forest:'green',sand:'cream',taupe:'brown',salmon:'pink',butter:'yellow',wine:'red',teal:'blue',royal:'blue'};
+function family(color){
+ const last=color.toLowerCase().split(' ').pop();
+ return families[last]||last;
+}
+const variants=garments.flatMap(p=>index[p.product.split('/').pop()].map(v=>({
+ ...v,kind:p.kind,product:p.product,family:family(v.color),vector:Int8Array.from(atob(v.features),c=>c.charCodeAt(0))
+})));
+export function similarity(vector,other){
+ let dot=0,a=0,b=0;
+ for(let i=0;i<vector.length;i++){
+  dot+=vector[i]*other[i];a+=vector[i]**2;b+=other[i]**2;
+ }
+ return dot/Math.sqrt(a*b)||0;
+}
+export function visualMatches(vector){
+ return variants.map(v=>({...v,similarity:similarity(vector,v.vector)})).sort((a,b)=>b.similarity-a.similarity);
+}
+export function matches({kind,color,tag,brand='',budget,preference,style='',visual=[],priority=''}){
+ const {blend}=readBlend(tag);
+ const norm=s=>s.toLowerCase().replace(/[^a-z]/g,'');
+ const terms=style.toLowerCase().split(/\W+/).filter(t=>t.length>2);
+ return garments.filter(p=>p.kind===kind&&(!budget||p.price<=Number(budget))&&
+ !norm(brand).includes(norm(p.maker).replace('apparel',''))&&
+ (preference!=='organic'||p.fabric.includes('organic'))&&
+ (preference!=='plastic'||!p.blend.polyester)&&
+ (preference!=='recovered'||/upcycled|recycled/.test(p.fabric)))
+ .map(p=>{
+  const overlap=blend?Object.keys(blend).reduce((n,k)=>n+Math.min(blend[k],p.blend[k]||0),0):null;
+  const options=(visual.length?visual:variants).filter(v=>v.product===p.product);
+  const chosen=options.find(v=>v.family===color)||options[0];
+  const exact=chosen.family===color;
+  const details=terms.filter(t=>p.name.toLowerCase().includes(t));
+  const score=(overlap??0)*.45+(exact?24:0)+Math.min(20,details.length*10)+36*(chosen.similarity||0);
+  return {...p,overlap,exact,details,score,shade:chosen.color,image:chosen.image,url:p.product+'?variant='+chosen.id};
+ }).sort((a,b)=>(priority?b.evidence[priority]-a.evidence[priority]:0)||b.score-a.score||a.price-b.price);
+}
+
+// Separate rating system. Never infer a comparison against a B Lab score.
+const directory=new Map([
+ ['nike',["It's a start",'Jan 2026']],['adidas',["It's a start",'Jan 2026']],
+ ['jordan',["It's a start",'Feb 2026']],['new-balance',["It's a start",'Jan 2026']],
+ ['puma',['Good','Nov 2026']],['the-north-face',['Good','Nov 2026']],
+ ['fila',['Not good enough','Mar 2026']],['under-armour',['Not good enough','Feb 2026']],
+ ['reebok',['We avoid','Apr 2023']],['known-supply',['Good','Jun 2023']]
+]);
+export function rating(brand){
+ const key=brand.toLowerCase().replace(/\s+inc\.?$/,'').trim().replace(/\s+/g,'-');
+ const entry=directory.get(key);
+ return entry?{label:entry[0],date:entry[1],url:'https://directory.goodonyou.eco/brand/'+key}:null;
+}

@@ -1,0 +1,125 @@
+import React,{useState,useRef} from 'react';
+import {matches,readBlend,visualMatches,rating} from '../utils/garments.js';
+import {getCrop,readNames,sampleColor,classifyItem,garmentFeatures} from '../utils/scanVision.js';
+import {scanSymbols} from '../utils/scanSymbols.js';
+import {garmentLogo} from '../utils/garmentLogo.js';
+import {findBrands} from '../utils/scanMatch.js';
+import './Garment.css';
+
+const initial={visual:[],kind:'T-shirt',color:'',tag:'',brand:'',budget:'',priority:'',style:'',preference:''};
+const slots=['Shirt','Logo','Tag'];
+const tips=['Fill the frame with the garment.','Get close to the mark.','Flatten the label in bright light.'];
+const external={target:'_blank',rel:'noopener noreferrer'};
+const whole={x:0,y:0,w:1,h:1};
+
+export default function Garment({profiles,Report}){
+ const [pictures,showPictures]=useState(false),resultsBox=useRef(null);
+ const [form,set]=useState(initial),[photos,save]=useState({}),[report,open]=useState(null);
+ const [busy,reading]=useState(''),[message,tell]=useState(''),[more,expand]=useState(false);
+ const job=useRef(0),reportBox=useRef(null);
+ const change=patch=>{set(f=>({...f,...patch}));expand(false)};
+ const field=k=>({disabled:!!busy,value:form[k],onChange:e=>{change({[k]:e.target.value});if(k==='brand')open(null)}});
+ async function scan(event,slot){
+  const file=event.target.files?.[0];event.target.value='';
+  if(!file)return;
+  if(file.size>32*1024*1024||/svg|html|pdf/i.test(file.type)){tell('Choose a photo under 32 MB.');return}
+  const ticket=++job.current,url=URL.createObjectURL(file);
+  const current=()=>ticket===job.current;
+  reading(slot);tell('Reading '+slot.toLowerCase()+' on your device…');
+  try{
+   const img=new Image();img.src=url;await img.decode();
+   if(!current())return;
+   const canvas=getCrop(img,whole,slot==='Tag'?1750:1100);
+   const thumb=getCrop(img,whole,250).toDataURL('image/jpeg',.85);
+   save(p=>({...p,[slot]:thumb}));
+   if(slot==='Shirt'){
+    const color=sampleColor(getCrop(img,{x:.28,y:.28,w:.44,h:.48},160))||sampleColor(canvas);
+    change({color,visual:[]});
+    const visual=await garmentFeatures(canvas).then(visualMatches).catch(()=>[]);
+    if(!current())return;
+    const label=visual[0]?.similarity>.48?null:await classifyItem(canvas).catch(()=>'');
+    if(!current())return;
+    const kind=visual[0]?.similarity>.48?visual[0].kind:({'t-shirt':'T-shirt',sweatshirt:'Sweatshirt',hoodie:'Hoodie'})[label];
+    change({visual,...(visual[0]?.similarity>.87?{color:visual[0].family}:{})});
+    if(kind)change({kind});
+    tell((visual.length?'Compared with '+visual.length+' catalog photos. ':'Photo comparison unavailable. ')+(kind?'Possible '+kind+'. ':'Choose the garment type below. ')+(color?'Check the estimated color.':'Choose a color below.'));
+    return;
+   }
+   if(slot==='Logo'){
+    const slug=scanSymbols(canvas)[0]?.slug; const hint=garmentLogo(canvas)||(slug&&profiles.find(p=>p.slug===slug)?.name);
+    if(hint){
+     const prior=findBrands(profiles,form.brand,true)[0]?.slug;
+     const next=findBrands(profiles,hint,true)[0]?.slug;
+     open(null);change({brand:hint});
+     tell(form.brand&&form.brand.toLowerCase()!==hint.toLowerCase()&&(!prior||prior!==next)?
+      'Logo suggests '+hint+'. Previously read '+form.brand+'. Check the brand below.':'Possible logo match. Confirm the name below.');
+     return;
+    }
+   }else change({tag:''});
+   const {text}=await readNames(canvas,profiles,null,s=>current()&&tell(s),false,slot==='Tag');
+   if(!current())return;
+   const brand=findBrands(profiles,text)[0]?.name||text.match(/\b(adidas|puma|reebok|under armour|new balance|known supply|goex|fila|the north face)\b/i)?.[0];
+   if(slot==='Tag')change({tag:text});
+   if(brand&&slot==='Tag'&&form.brand&&findBrands(profiles,form.brand,true)[0]?.name!==brand&&brand.toLowerCase()!==form.brand.toLowerCase()){
+    tell('Tag suggests '+brand+'. Check the logo and brand before comparing.');return;
+   }
+   if(brand){change({brand});open(null)}
+   tell(slot==='Tag'?'Check the label text and body percentages below.':brand?'Check the suggested name below.':'No clear logo. Try a tighter photo or enter the brand.');
+  }catch{if(current())tell('Could not read this photo. Try again or enter the details below.')}
+  finally{URL.revokeObjectURL(url);if(current())reading('')}
+ }
+ const {blend,warning}=readBlend(form.tag);
+ const results=matches(form);
+ const review=rating(form.brand);
+ const hits=form.brand.trim()?findBrands(profiles,form.brand,true):[];
+ return <section className="garment">
+  <div className="lens-topline"><h1>Find a better match</h1>
+   <button className="lens-link" onClick={()=>{job.current++;reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
+  <p>One garment, up to three photos. Add them in any order. Photos stay in this tab.</p>
+  <div className="ward-slots">{slots.map((slot,i)=><div key={slot}>
+   {photos[slot]?<img src={photos[slot]} alt={slot+' preview'}/>:<span>0{i+1}</span>}
+   <strong>{slot}</strong><small>{tips[i]}</small>
+   <div>{['Camera','Upload'].map((action,j)=><label key={action}>{action}
+    <input type="file" aria-label={action+' '+slot} disabled={!!busy} accept="image/*" capture={j?undefined:'environment'} onChange={e=>scan(e,slot)}/>
+   </label>)}</div>
+  </div>)}</div>
+  <p role="status">{message||'No tag? You can still compare by style and color.'}</p>
+  <button className="lens-btn gold" disabled={!!busy} onClick={()=>resultsBox.current?.scrollIntoView()}>See {results.length} {results.length===1?'match':'matches'} ↓</button>
+  <div className="ward-columns"><div>
+   <h2>Check your garment</h2>
+   <label>Brand or logo suggestion<input {...field('brand')} placeholder="Unknown brand"/></label>
+   {hits.slice(0,3).map(h=><button className="lens-btn" key={h.slug} onClick={()=>{change({brand:h.name});open(h);requestAnimationFrame(()=>reportBox.current?.scrollIntoView())}}>Investigate {h.name} ↓</button>)}
+   {review&&<small><a {...external} href={review.url}>Good On You · {review.label} ↗</a> · {review.date}{review.date.endsWith('2023')?' · Outdated assessment':''}</small>}
+   {form.brand&&!hits.length&&!review&&<small>No matching company report in this archive.</small>}
+   <label>Label text<textarea {...field('tag')} rows="4" placeholder="95% cotton, 5% elastane"/></label>
+   {form.tag&&<small>{blend?'Body · '+Object.entries(blend).map(([k,n])=>n+'% '+k).join(' / '):warning+'. Ranking without fiber percentages.'}</small>}
+   <div className="ward-pair"><label>Garment<select {...field('kind')}>{['T-shirt','Long sleeve','Sweatshirt','Hoodie'].map(k=><option key={k}>{k}</option>)}</select></label>
+   <label>Color<select aria-label="Color" {...field('color')}><option value="">Any</option>{'black white gray navy blue green cream brown pink red orange yellow purple'.split(' ').map(k=><option key={k}>{k}</option>)}</select></label></div>
+   <label>Style details<input {...field('style')} placeholder="Heavyweight, pocket, zip…"/></label>
+   <label>Material preference<select {...field('preference')}><option value="">All materials</option><option value="organic">Contains organic cotton</option><option value="recovered">Recycled or upcycled content</option><option value="plastic">No polyester in listed blend</option></select></label>
+   <label>Company priority<select {...field('priority')}><option value="">Closest garment</option><option value="workers">Favor worker practices</option><option value="environment">Favor environmental practices</option><option value="governance">Favor governance</option></select></label>
+   <small>Priorities favor the higher B Lab category score among these two makers. Scores cover the company, not this garment or every supplier.</small>
+   <label>Maximum price (USD)<input type="number" min="0" placeholder="Any price" {...field('budget')}/></label>
+  </div><div>
+   <h2 ref={resultsBox} style={{scrollMarginTop:95}}>Closest alternatives</h2>
+   {results.length>0&&<><button className="lens-link" aria-pressed={pictures} onClick={()=>showPictures(!pictures)}>{pictures?'Hide':'Show'} product photos</button>
+   <small>Loads images from Shopify. Your scans stay on this device.</small></>}
+   <p>{form.visual.length?'Photo comparison on · ':''}Ranked by {form.visual.length?'appearance, ':''}body fiber overlap, color family and style words. Both makers have B Lab profiles. This doesn’t establish better conduct than your brand. Prices from Dec 27, 2026. Check stock and size.</p>
+   {form.priority&&<p>Prioritizing {form.priority} before garment similarity.</p>}
+   {!results.length&&<p>No other maker matches these filters. Try a different price or material.</p>}
+   {results.slice(0,more?undefined:3).map(p=><article key={p.product}>
+    <div className="lens-topline"><small>{p.maker}</small><strong>${p.price}</strong></div>
+    {pictures&&<a href={p.url} {...external}><img className="ward-product" alt={p.shade+' '+p.name} referrerPolicy="no-referrer" loading="lazy" src={p.image}/></a>}
+    <h3>{p.name}</h3><div>{p.fabric}</div>
+    <small>Suggested color · {p.shade} · Choose your size</small>
+    <div className="ward-signals">{p.overlap!=null&&<span>{+p.overlap.toFixed(1)}% fiber overlap</span>}{form.color&&<span>{p.exact?'Similar color':'Different color'}</span>}{p.details.map((d,i)=><span key={i}>{d}</span>)}</div>
+    <p>{p.maker==='GOEX Apparel'?'GOEX reports above-minimum wages at its Haiti sewing facility.':'KNOWN SUPPLY describes its organic cotton sourcing and Fair Trade program.'}</p>
+    {rating(p.maker)&&<small><a {...external} href={rating(p.maker).url}>Good On You · {rating(p.maker).label} ↗</a> · {rating(p.maker).date} · Outdated assessment</small>}
+    <small>B Lab · Workers {p.evidence.workers} · Environment {p.evidence.environment} · Governance {p.evidence.governance}</small>
+    <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a></div>
+   </article>)}
+   {results.length>3&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'}</button>}
+  </div></div>
+  {report&&<div className="ward-report" ref={reportBox}><a {...external} href={'/black-book/'+encodeURIComponent(report.slug)}>Open {report.name} report ↗</a> · <a {...external} href={'/research/'+encodeURIComponent(report.slug)}>Check sources ↗</a><Report key={report.slug} slug={report.slug} rows={[]} embedded/></div>}
+ </section>
+}
