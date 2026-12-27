@@ -5,6 +5,7 @@ import {labelBrand,shoppingLead} from '../utils/shopping.js';
 import {makerFor} from '../utils/companyCheck.js';
 import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
+import VeganScan,{Leaf} from './VeganScan.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
 import {scannerItem,shortcut} from '../utils/batchMatch.js';
@@ -66,6 +67,7 @@ function Picture({photo,img,pins,active,choose,select,fail}){
 }
 export default function LabelReader({profiles,Report}){
   const policy=useCatalog();
+  const [vegan,setVegan]=useState(()=>new URLSearchParams(location.search).get('mode')==='vegan'?{}:null);
   const [liveRequest,requestLive]=useState(0);
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
@@ -177,17 +179,32 @@ export default function LabelReader({profiles,Report}){
     if(location.hash.startsWith('#q='))history.replaceState(null,'',location.pathname+location.search);
     edit({custom:true,text,brand:null,mode:'',edited:false,item:scannerItem(text)});
   };
+  function enterVegan(initialText=''){
+    cancelRead();
+    setVegan({start:!initialText,initialText});
+  }
+  function exitVegan(){
+    const url=new URL(location.href);
+    if(url.searchParams.get('mode')==='vegan'){
+      url.searchParams.delete('mode');url.searchParams.delete('sample');
+      history.replaceState(null,'',url);
+    }
+    setVegan(null);
+  }
   return <main className="lens">
+    {vegan&&<VeganScan {...vegan} onExit={exitVegan}/>}
+    <div hidden={!!vegan}>
     {clothes&&<div className="lens-actions" style={{marginBottom:20}}>
       <button className="lens-btn" onClick={()=>setClothes(false)}>Scan anything</button>
-      <span className="lens-kicker" style={{marginBottom:0}}>Match clothing</span>
+      <button className="lens-btn vg-mode" onClick={()=>enterVegan()}><Leaf/>Vegan mode</button>
     </div>}
-    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes} profiles={profiles} Report={Report}/></div>
+    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes&&!vegan} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
       <div><h1>Who’s behind the label?</h1><p>See the company, check the sources and find a similar product.</p></div>
       <div className="lens-actions lens-capture">
         <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}><Icon camera/>Start live clothing scan</button>
+        <button className="lens-btn vg-mode" onClick={()=>enterVegan()}><Leaf/>Vegan mode</button>
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
         <button className="lens-btn" onClick={()=>camera.current.click()}>Take photo</button>
@@ -248,6 +265,7 @@ export default function LabelReader({profiles,Report}){
           </button>)}
         </>}
         {brand&&<><ProductNotice brand={matched} text={active.text}/><ProductLead lead={lead} brand={matched}/></>}
+        {active.text&&!active.busy&&<button className="lens-link vg-check" onClick={()=>enterVegan(active.text)}><Leaf/>Check this text in Vegan mode</button>}
         {(active.text||brand)&&<CatalogMessage/>}
         <button className="lens-btn wide" onClick={()=>show('alternatives')}>Find similar items ↓</button>
 
@@ -278,7 +296,7 @@ export default function LabelReader({profiles,Report}){
       <p>Tap other objects to keep up to 12 selections in this photo. Drag a box for a tighter crop. On a keyboard, use “Read whole image” or type a name. The first scan downloads the reader. No photos are sent to the server.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>
     </details>
-  </div></main>;
+  </div></div></main>;
 }
 
 

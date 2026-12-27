@@ -25,7 +25,7 @@ export function tapBox({x,y},ratio){
   return {x:clamp(x-w/2,0,1-w),y:clamp(y-h/2,0,1-h),w,h};
 }
 export function getCrop(img,b,maxSize=1350){
-  const iw=img.naturalWidth,ih=img.naturalHeight;
+  const iw=img.videoWidth??img.naturalWidth,ih=img.videoHeight??img.naturalHeight;
   const w=iw*b.w,h=ih*b.h,scale=Math.min(3,maxSize/Math.max(w,h));
   const c=document.createElement('canvas');
   c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
@@ -35,10 +35,9 @@ export function getCrop(img,b,maxSize=1350){
   ctx.drawImage(img,b.x*iw,b.y*ih,w,h,0,0,c.width,c.height);
   return c;
 }
-function strip(c){
-  // A second, centered pass for small, high-contrast names on busy packaging.
+function contrastCopy(c,height=c.height){
   const t=document.createElement('canvas');
-  t.width=c.width;t.height=Math.max(1,Math.round(c.height*.37));
+  t.width=c.width;t.height=height;
   const g=t.getContext('2d');
   g.drawImage(c,0,Math.floor((t.height-c.height)/2));
   const pixels=g.getImageData(0,0,t.width,t.height);
@@ -52,15 +51,16 @@ function strip(c){
   }
   g.putImageData(pixels,0,0);return t;
 }
-// Serialize rapid taps on a single browser worker. Clearing a photo drops its queue.
+// All readers share one local English worker. Clearing a photo drops its queue.
 let generation=0, queue=Promise.resolve(),worker=null, active=null, idleTimer;
+let pendingFrames=new WeakMap();
 function dispose(){
   clearTimeout(idleTimer);
   if(worker)worker.terminate();
   worker=null;
 }
 export function cancelRead(){
-  generation++;queue=Promise.resolve();
+  generation++;queue=Promise.resolve();pendingFrames=new WeakMap();
   active?.fail(); active=null; dispose();
 }
 // When a tap splits a long word, try a wider band. Inspect only a word
@@ -80,7 +80,7 @@ export function wordAtTap(blocks,x,y,profiles){
     }
   return '';
 }
-export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
+function withReader(notify,operation){
   const ticket=generation;
   const result=queue.then(async()=>{
     if(ticket!==generation)throw Error('Photo changed');
@@ -113,31 +113,7 @@ export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
         if(!current())throw Error('Photo changed');
         return data;
       }
-      notify?.('Reading selected area…');
-      const first=await read(c,tag?'6':'11');
-      if(tag)return {text:(first.text||'').trim().slice(0,1500)};
-      let text=(first.text||'').trim().slice(0,400);
-      if(hasHint||labelBrand(text)||findBrands(profiles,text).length)return {text};
-      let area=null;
-      if(expand){
-        notify?.('Checking the line under your tap…');
-        area=expand();
-        const line=signCanvas(area);
-        if(line){
-          const cleaned=await read(line,'7');
-          const value=(cleaned.text||'').trim().slice(0,200);
-          if(labelBrand(value)||findBrands(profiles,value).length)return {text:value,wide:true};
-        }
-      }
-      const second=await read(strip(c),'7');
-      const short=(second.text||'').trim().slice(0,400);
-      if(short&&(labelBrand(short)||findBrands(profiles,short).length||suggestedItem(short)||!text))text=short;
-      if(area&&!findBrands(profiles,text).length){
-        const data=await read(area.canvas,'11',{text:true,blocks:true});
-        const word=wordAtTap(data.blocks,area.x,area.y,profiles);
-        if(word)return {text:word,wide:true};
-      }
-      return {text};
+      return operation(read);
     }
     try{return await Promise.race([recognize(),interrupted])}
     catch(e){if(active===job)dispose();throw e}
@@ -148,6 +124,66 @@ export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
   });
   queue=result.catch(()=>{});
   return result;
+}
+
+export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
+  return withReader(notify,async read=>{
+    notify?.('Reading selected area…');
+    const first=await read(c,tag?'6':'11');
+    if(tag)return {text:(first.text||'').trim().slice(0,1500)};
+    let text=(first.text||'').trim().slice(0,400);
+    if(hasHint||labelBrand(text)||findBrands(profiles,text).length)return {text};
+    let area=null;
+    if(expand){
+      notify?.('Checking the line under your tap…');
+      area=expand();
+      const line=signCanvas(area);
+      if(line){
+        const cleaned=await read(line,'7');
+        const value=(cleaned.text||'').trim().slice(0,200);
+        if(labelBrand(value)||findBrands(profiles,value).length)return {text:value,wide:true};
+      }
+    }
+    // Centered strip for small names on busy packaging.
+    const second=await read(contrastCopy(c,Math.max(1,Math.round(c.height*.37))),'7');
+    const short=(second.text||'').trim().slice(0,400);
+    if(short&&(labelBrand(short)||findBrands(profiles,short).length||suggestedItem(short)||!text))text=short;
+    if(area&&!findBrands(profiles,text).length){
+      const data=await read(area.canvas,'11',{text:true,blocks:true});
+      const word=wordAtTap(data.blocks,area.x,area.y,profiles);
+      if(word)return {text:word,wide:true};
+    }
+    return {text};
+  });
+}
+
+// Keep even the edges of the label. Ingredients and percentages can span
+// several lines, and a statement below the list may qualify the whole list.
+export async function readVeganText(source,onStatus){
+  if(!source)return '';
+  const live=source.videoWidth!=null;
+  if(live ? source.readyState<2||!source.videoWidth||!source.videoHeight
+          : !source.naturalWidth||!source.naturalHeight)return '';
+  // Freeze the frame before the first await. Overlapping ticks on a slow
+  // phone share the in-flight read rather than queueing stale pictures.
+  if(live&&pendingFrames.has(source))return pendingFrames.get(source);
+  const frame=getCrop(source,{x:0,y:0,w:1,h:1},live?1440:2048);
+  const result=withReader(onStatus,async read=>{
+    onStatus?.('Reading the label on this device…');
+    const block=await read(frame,'6');
+    const text=(block.text||'').trim();
+    if(text && (block.confidence==null||block.confidence>=55))return text;
+    // Retry unclear frames as scattered text. Never join two OCR passes:
+    // that could move an ingredient across a “may contain” boundary.
+    onStatus?.('Checking faint or scattered text…');
+    const sparse=await read(contrastCopy(frame),'11');
+    const retry=(sparse.text||'').trim();
+    return retry&&(!text||sparse.confidence>block.confidence)?retry:text;
+  });
+  if(!live)return result;
+  pendingFrames.set(source,result);
+  try{return await result}
+  finally{if(pendingFrames.get(source)===result)pendingFrames.delete(source)}
 }
 
 // Limit the classifier to concrete product descriptors. No brand from appearance alone.

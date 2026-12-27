@@ -14,6 +14,7 @@
     "catalog:import": "node server/catalog/import.mjs",
     "catalog:verify": "node server/catalog/promote.mjs",
     "catalog:snapshot": "node server/catalog/snapshot.mjs",
+    "test:vegan": "node --test server/vegan-*.test.mjs",
     "test:catalog": "node --test server/catalog/*.test.mjs server/scan-tests.mjs server/check-tests.mjs server/garment-tests.mjs",
     "attribution:dry": "node server/attribution/dry-run.mjs",
     "test:attribution": "node --test server/attribution/*.test.mjs server/check-tests.mjs"

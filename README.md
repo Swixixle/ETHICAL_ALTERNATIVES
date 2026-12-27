@@ -15,6 +15,12 @@ Take a photo of anything. Tap what you want to know about. EthicalAlt identifies
 5. If the brand isn't in the database, local independent alternatives near you are surfaced instead
 6. Every investigation generates a cryptographically signed receipt
 
+## Vegan mode
+
+Select **Vegan mode** on the scanner to open the camera, or visit [the label checker](https://ethicalalt-production.up.railway.app/scan?mode=vegan) to try a sample, photo or pasted label. English OCR runs locally. Repeated views can identify a product type for shopping. Only printed evidence informs the label check. A missing animal term never counts as a vegan claim. Cross-contact warnings are shown separately. This tool cannot certify production practices, testing or allergy safety.
+
+The scanner uses the regular catalog checks plus the maker statements in `client/src/utils/veganProof.js`. Review the exact product, recipe or materials and linked first-party claim before renewing a statement. Each entry expires after 90 days or earlier on a product mismatch or failed catalog check. Search and map links are leads with unconfirmed inventory. Run `npm run test:vegan` for the label, OCR, live scan and catalog tests.
+
 ---
 
 ## Live at

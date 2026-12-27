@@ -19,7 +19,7 @@ const tips=['Fill the frame with the garment.','Get close to the mark.','Flatten
 const external={target:'_blank',rel:'noopener noreferrer'};
 const whole={x:0,y:0,w:1,h:1};
 
-export default function Garment({profiles,Report,visible,liveRequest}){
+export default function Garment({profiles,Report,visible,liveRequest,onVegan}){
  const policy=useCatalog();
  const [live,run]=useState(false);
  useEffect(()=>{if(!visible)run(false)},[visible]);
@@ -112,6 +112,10 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    {form.brand&&<span>Possible brand · {form.brand}</span>}
    {blend&&<span>{Object.entries(blend).map(([key,n])=>n+'% '+key).join(' / ')}</span>}
   </div>
+  {form.tag&&onVegan&&<button type="button" className="lens-link vg-check" disabled={!!busy}
+   onClick={()=>{run(false);onVegan([[form.brand,form.color,form.kind].filter(Boolean).join(' '),form.tag].filter(Boolean).join('\n'))}}>
+   Check this tag in Vegan mode
+  </button>}
   {form.brand&&<div className="lens-actions">
    {hits[0]&&<a {...external} href={'/black-book/'+encodeURIComponent(hits[0].slug)}>Investigate {hits[0].name} ↗</a>}
    {review&&<a {...external} href={review.url}>Good On You · {review.label} · {review.date} ↗</a>}

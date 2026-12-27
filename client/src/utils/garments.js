@@ -50,8 +50,8 @@ export function readBlend(raw){
   if(/^(shell|body|main)\b/.test(line))body=true;
   if(!body)continue;
   const rest=line.replace(/(\d+(?:\.\d+)?)\s*%\s*(?:(?:organic|recycled|upcycled|combed|ringspun|pima)\s+)*([a-z]+)/g,(_,n,key)=>{
-   const fiber=({elastane:'spandex',lycra:'spandex',polyamide:'nylon',poly:'polyester',pet:'polyester'})[key]||key;
-   if(!/^(cotton|spandex|nylon|polyester|tencel|wool|alpaca|linen|silk|viscose|rayon|modal|lyocell|acrylic|hemp)$/.test(fiber)||+n<=0)notes.add('Check '+_);
+   const fiber=({elastane:'spandex',lycra:'spandex',polyamide:'nylon',poly:'polyester',pet:'polyester',merino:'wool',lambswool:'wool'})[key]||key;
+   if(!/^(cotton|spandex|nylon|polyester|tencel|wool|alpaca|cashmere|mohair|angora|linen|silk|viscose|rayon|modal|lyocell|acrylic|hemp)$/.test(fiber)||+n<=0)notes.add('Check '+_);
    else blend[fiber]=(blend[fiber]||0)+Number(n);
    return '';
   });

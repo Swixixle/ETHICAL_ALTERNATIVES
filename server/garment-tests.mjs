@@ -12,6 +12,8 @@ test('separate body, lining, equivalent fibers and sourcing',()=>{
  assert.deepEqual(readBlend('80% polyamide 20% lycra').blend,{nylon:80,spandex:20});
  assert.deepEqual(readBlend('48% upcycled cotton, 46% recycled PET, 6% viscose').blend,{cotton:48,polyester:46,viscose:6});
  assert.deepEqual(readBlend('48% alpaca 30% polyamide 20% wool 2% elastane').blend,{alpaca:48,nylon:30,wool:20,spandex:2});
+ assert.deepEqual(readBlend('90% cotton, 10% merino wool').blend,{cotton:90,wool:10});
+ assert.deepEqual(readBlend('55% lambswool 25% cashmere 20% mohair').blend,{wool:55,cashmere:25,mohair:20});
 });
 
 // Use the actual seller listings with controlled stock, recall and name checks.
