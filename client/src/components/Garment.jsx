@@ -1,4 +1,5 @@
-import React,{useState,useRef} from 'react';
+import LiveGarment from './LiveGarment.jsx';
+import React,{useState,useRef,useEffect} from 'react';
 import {matches,readBlend,visualMatches,rating} from '../utils/garments.js';
 import {getCrop,readNames,sampleColor,classifyItem,garmentFeatures} from '../utils/scanVision.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
@@ -6,16 +7,21 @@ import {garmentLogo} from '../utils/garmentLogo.js';
 import {findBrands} from '../utils/scanMatch.js';
 import './Garment.css';
 
-const initial={visual:[],kind:'T-shirt',color:'',tag:'',brand:'',budget:'',priority:'',style:'',preference:''};
+const initial={visual:[],kind:'',color:'',tag:'',brand:'',budget:'',priority:'',style:'',preference:''};
 const slots=['Shirt','Logo','Tag'];
 const tips=['Fill the frame with the garment.','Get close to the mark.','Flatten the label in bright light.'];
 const external={target:'_blank',rel:'noopener noreferrer'};
 const whole={x:0,y:0,w:1,h:1};
 
-export default function Garment({profiles,Report}){
+export default function Garment({profiles,Report,visible,liveRequest}){
+ const [live,run]=useState(false);
+ useEffect(()=>{if(!visible)run(false)},[visible]);
  const [pictures,showPictures]=useState(false),resultsBox=useRef(null);
  const [form,set]=useState(initial),[photos,save]=useState({}),[report,open]=useState(null);
  const [busy,reading]=useState(''),[message,tell]=useState(''),[more,expand]=useState(false);
+ useEffect(()=>{
+  if(liveRequest&&!busy){tell('');run(true)}
+ },[liveRequest]);
  const job=useRef(0),reportBox=useRef(null);
  const change=patch=>{set(f=>({...f,...patch}));expand(false)};
  const field=k=>({disabled:!!busy,value:form[k],onChange:e=>{change({[k]:e.target.value});if(k==='brand')open(null)}});
@@ -69,13 +75,29 @@ export default function Garment({profiles,Report}){
   finally{URL.revokeObjectURL(url);if(current())reading('')}
  }
  const {blend,warning}=readBlend(form.tag);
- const results=matches(form);
+ const ready=!!(form.kind||form.visual.length||blend||form.color||form.style);
+ const results=ready?matches(form):[];
  const review=rating(form.brand);
  const hits=form.brand.trim()?findBrands(profiles,form.brand,true):[];
  return <section className="garment">
   <div className="lens-topline"><h1>Find a better match</h1>
-   <button className="lens-link" onClick={()=>{job.current++;reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
-  <p>One garment, up to three photos. Add them in any order. Photos stay in this tab.</p>
+   <button className="lens-link" onClick={()=>{job.current++;run(false);reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
+  {live&&visible?<LiveGarment profiles={profiles} initial={form} onRead={patch=>{change(patch);if(patch.brand)open(null)}} onStop={msg=>{run(false);tell(msg)}}/>:<>
+   <p>Point at the garment, logo and fabric label in any order. Hold each view steady. Video stays on your device.</p>
+   <button className="lens-btn gold wide" disabled={!!busy} onClick={()=>{tell('');run(true)}}>Start live scan</button>
+   <p role="status">{message}</p>
+  </>}
+  <div className="ward-signals" aria-live="polite">
+   {(form.color||form.kind)&&<span>{form.color} {form.kind}</span>}
+   {form.brand&&<span>Possible brand · {form.brand}</span>}
+   {blend&&<span>{Object.entries(blend).map(([key,n])=>n+'% '+key).join(' / ')}</span>}
+  </div>
+  {form.brand&&<div className="lens-actions">
+   {hits[0]&&<a {...external} href={'/black-book/'+encodeURIComponent(hits[0].slug)}>Investigate {hits[0].name} ↗</a>}
+   {review&&<a {...external} href={review.url}>Good On You · {review.label} · {review.date} ↗</a>}
+  </div>}
+  {ready&&!form.kind&&<p>Comparing all tops until the garment type is clear.</p>}
+  {!live&&<details className="ward-options"><summary>Upload photos or adjust details</summary>
   <div className="ward-slots">{slots.map((slot,i)=><div key={slot}>
    {photos[slot]?<img src={photos[slot]} alt={slot+' preview'}/>:<span>0{i+1}</span>}
    <strong>{slot}</strong><small>{tips[i]}</small>
@@ -83,9 +105,6 @@ export default function Garment({profiles,Report}){
     <input type="file" aria-label={action+' '+slot} disabled={!!busy} accept="image/*" capture={j?undefined:'environment'} onChange={e=>scan(e,slot)}/>
    </label>)}</div>
   </div>)}</div>
-  <p role="status">{message||'No tag? You can still compare by style and color.'}</p>
-  <button className="lens-btn gold" disabled={!!busy} onClick={()=>resultsBox.current?.scrollIntoView()}>See {results.length} {results.length===1?'match':'matches'} ↓</button>
-  <div className="ward-columns"><div>
    <h2>Check your garment</h2>
    <label>Brand or logo suggestion<input {...field('brand')} placeholder="Unknown brand"/></label>
    {hits.slice(0,3).map(h=><button className="lens-btn" key={h.slug} onClick={()=>{change({brand:h.name});open(h);requestAnimationFrame(()=>reportBox.current?.scrollIntoView())}}>Investigate {h.name} ↓</button>)}
@@ -93,14 +112,15 @@ export default function Garment({profiles,Report}){
    {form.brand&&!hits.length&&!review&&<small>No matching company report in this archive.</small>}
    <label>Label text<textarea {...field('tag')} rows="4" placeholder="95% cotton, 5% elastane"/></label>
    {form.tag&&<small>{blend?'Body · '+Object.entries(blend).map(([k,n])=>n+'% '+k).join(' / '):warning+'. Ranking without fiber percentages.'}</small>}
-   <div className="ward-pair"><label>Garment<select {...field('kind')}>{['T-shirt','Long sleeve','Sweatshirt','Hoodie'].map(k=><option key={k}>{k}</option>)}</select></label>
+   <div className="ward-pair"><label>Garment<select {...field('kind')}><option value="">All tops</option>{['T-shirt','Long sleeve','Sweatshirt','Hoodie'].map(k=><option key={k}>{k}</option>)}</select></label>
    <label>Color<select aria-label="Color" {...field('color')}><option value="">Any</option>{'black white gray navy blue green cream brown pink red orange yellow purple'.split(' ').map(k=><option key={k}>{k}</option>)}</select></label></div>
    <label>Style details<input {...field('style')} placeholder="Heavyweight, pocket, zip…"/></label>
    <label>Material preference<select {...field('preference')}><option value="">All materials</option><option value="organic">Contains organic cotton</option><option value="recovered">Recycled or upcycled content</option><option value="plastic">No polyester in listed blend</option></select></label>
    <label>Company priority<select {...field('priority')}><option value="">Closest garment</option><option value="workers">Favor worker practices</option><option value="environment">Favor environmental practices</option><option value="governance">Favor governance</option></select></label>
    <small>Priorities favor the higher B Lab category score among these two makers. Scores cover the company, not this garment or every supplier.</small>
    <label>Maximum price (USD)<input type="number" min="0" placeholder="Any price" {...field('budget')}/></label>
-  </div><div>
+  </details>}
+  {ready&&<div className="ward-columns"><div>
    <h2 ref={resultsBox} style={{scrollMarginTop:95}}>Closest alternatives</h2>
    {results.length>0&&<><button className="lens-link" aria-pressed={pictures} onClick={()=>showPictures(!pictures)}>{pictures?'Hide':'Show'} product photos</button>
    <small>Loads images from Shopify. Your scans stay on this device.</small></>}
@@ -119,7 +139,7 @@ export default function Garment({profiles,Report}){
     <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a></div>
    </article>)}
    {results.length>3&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'}</button>}
-  </div></div>
+  </div></div>}
   {report&&<div className="ward-report" ref={reportBox}><a {...external} href={'/black-book/'+encodeURIComponent(report.slug)}>Open {report.name} report ↗</a> · <a {...external} href={'/research/'+encodeURIComponent(report.slug)}>Check sources ↗</a><Report key={report.slug} slug={report.slug} rows={[]} embedded/></div>}
  </section>
 }

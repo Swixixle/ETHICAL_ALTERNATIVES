@@ -73,14 +73,15 @@ export function matches({kind,color,tag,brand='',budget,preference,style='',visu
  const {blend}=readBlend(tag);
  const norm=s=>s.toLowerCase().replace(/[^a-z]/g,'');
  const terms=style.toLowerCase().split(/\W+/).filter(t=>t.length>2);
- return garments.filter(p=>p.kind===kind&&(!budget||p.price<=Number(budget))&&
+ return garments.filter(p=>(!kind||p.kind===kind)&&(!budget||p.price<=Number(budget))&&
  !norm(brand).includes(norm(p.maker).replace('apparel',''))&&
  (preference!=='organic'||p.fabric.includes('organic'))&&
  (preference!=='plastic'||!p.blend.polyester)&&
  (preference!=='recovered'||/upcycled|recycled/.test(p.fabric)))
  .map(p=>{
   const overlap=blend?Object.keys(blend).reduce((n,k)=>n+Math.min(blend[k],p.blend[k]||0),0):null;
-  const options=(visual.length?visual:variants).filter(v=>v.product===p.product);
+  const scored=visual.filter(v=>v.product===p.product);
+  const options=scored.length?scored:variants.filter(v=>v.product===p.product);
   const chosen=options.find(v=>v.family===color)||options[0];
   const exact=chosen.family===color;
   const details=terms.filter(t=>p.name.toLowerCase().includes(t));

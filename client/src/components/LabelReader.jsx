@@ -52,6 +52,7 @@ function Picture({photo,img,pins,active,choose,select,fail}){
   </div>;
 }
 export default function LabelReader({profiles,Report}){
+  const [liveRequest,requestLive]=useState(0);
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
   const [photo,setPhoto]=useState(sample);
@@ -144,10 +145,11 @@ export default function LabelReader({profiles,Report}){
   const corrected=text=>edit({custom:true,text,brand:null,mode:''});
   return <main className="lens">
     <div className="lens-actions" style={{marginBottom:20}}>
+      {!clothes&&<button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}>Start live clothing scan</button>}
       <button className="lens-btn" aria-pressed={!clothes} onClick={()=>setClothes(false)}>Scan anything</button>
       <button className="lens-btn" aria-pressed={clothes} onClick={()=>setClothes(true)}>Match clothing</button>
     </div>
-    <div hidden={!clothes}><Garment profiles={profiles} Report={Report}/></div>
+    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes} profiles={profiles} Report={Report}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
       <div><h1>Who’s behind the label?</h1><p>Tap a sign, logo or garment. Check the company and find similar items.</p></div>

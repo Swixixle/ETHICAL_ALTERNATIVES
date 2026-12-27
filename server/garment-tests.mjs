@@ -48,3 +48,30 @@ test('link exact apparel names to dated coverage only',async()=>{
  assert.equal(rating('Known Supply').date,'Jun 2023');
  assert.equal(rating('Nike-ish'),null);
 });
+
+import {liveEvidence} from '../client/src/utils/liveGarment.js';
+test('camera merges repeated shirt, tag and logo views in either order',()=>{
+ const shirt={visual:[{similarity:.77,family:'black'}],kind:'Hoodie',color:'black'};
+ const tag={text:'95% cotton 5% elastane'},logo={brand:'Nike'};
+ for(const frames of [[shirt,logo,tag],[tag,logo,shirt]]){
+  const scan=liveEvidence(),form={};
+  for(const frame of frames){
+   assert.deepEqual(scan(frame).patch,{});
+   Object.assign(form,scan(frame).patch);
+  }
+  assert.equal(form.brand,'Nike');
+  assert.equal(form.kind,'Hoodie');
+  assert.equal(form.tag,tag.text);
+  assert.equal(matches(form)[0].overlap,95);
+  scan({brand:'Adidas'});
+  assert.match(scan({brand:'Adidas'}).conflict,/Keeping Nike/);
+  const weaker={...shirt,kind:'T-shirt',visual:[{similarity:.52}]};
+  scan(weaker);assert.deepEqual(scan(weaker).patch,{});
+ }
+});
+test('no fiber guess from incomplete readings or isolated OCR errors',()=>{
+ const scan=liveEvidence();
+ for(const text of ['100% cotton','5% cotton','5% cotton','100% wool','100% cotton']){
+  assert.deepEqual(scan({text}).patch,{});
+ }
+});

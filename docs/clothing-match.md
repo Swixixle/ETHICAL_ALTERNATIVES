@@ -9,3 +9,7 @@ The type and budget are hard filters. Fiber overlap sums the smaller percentage 
 To refresh, verify each seller page, color composition, evidence and prices. Run scripts/garment-index.cjs with Playwright and a Chromium executable (CHROME) against a Railway preview (PREVIEW) that serves the model pinned in Dockerfile.railway. Only seller product images are used in index creation. Verify every new variant. The shape grids in shapes.json are derived from Simple Icons 16.41.0 (https://simpleicons.org/), using 200px alpha masks trimmed and resampled to 24 by 24, quantized to four bits. Marks belong to their respective owners.
 
 Run node --test server/garment-tests.mjs server/mark-tests.mjs server/scan-tests.mjs. Smoke-test mobile uploads in both orders, mismatched brands, missing percentages, report links, product photo opt-in and reset. Real-world camera accuracy has not been measured.
+
+## Live camera
+
+Start live scan uses a single rear-facing video stream with no microphone. The scanner processes one frame at a time and checks for repeat observations before adding a garment, brand or body blend. A later conflicting brand or tag produces a warning. Stop camera retains matches, while Start over clears them. Switching tabs, hiding the page or leaving the clothing scanner stops the stream. Test permission denial, camera release, and both garment-first and tag-first sequences. Fabric composition comes from readable label percentages, never from color or texture alone.
