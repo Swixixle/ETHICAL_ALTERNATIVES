@@ -1,14 +1,10 @@
 // Timing only. Neither camera results nor product identifiers enter this API.
 // Elapsed times use a monotonic clock. Wall time is for labels and expiry.
+import {modes,outcomes,rowLimit,makeReport,validReport,deliver} from './scanReport.js';
+export {outcomes,rowLimit};
 const key='ethicalalt.scan-timing.v1';
-export const rowLimit=150;
 const idle=2*60*60*1000;
-const modes=['company','vegan','ingredients','materials','clothing'];
-export const outcomes={
- saved:'Saved',partial:'Partial read',stopped:'Stopped',denied:'Camera blocked',
- error:'Read error',paused:'Paused',timeout:'Timed out',cancelled:'Cancelled',
- duplicate:'Same side',mismatch:'Different item',unreadable:'No reading'
-};
+const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const number=n=>Number.isSafeInteger(n)&&n>=0;
 const validMode=m=>modes.includes(m);
 function clean(row){
@@ -20,42 +16,92 @@ function clean(row){
  return {at,item,side,mode,firstMode,elapsedMs,itemMs,readyMs,snapMs,frames,retries,retake:row.retake===true,outcome};
 }
 
-export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),storage}={}){
+export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),storage,send,uuid=()=>crypto.randomUUID()}={}){
  const listeners=new Set();
  let active=false,rows=[],temporary=false,updated=0,trimmed=false;
  let current=null,groupStart=null,newGroup=false;
+ let token='',batch=0,queue=[],delivery='',inFlight=false,delivered=0;
  const now=wall();
  try{
   storage??=window.localStorage;
   const raw=storage.getItem(key);
   if(raw){
    const saved=JSON.parse(raw);
-   if(Array.isArray(saved?.rows))rows=saved.rows.slice(-rowLimit).map(clean).filter(Boolean);
+   const restored=Array.isArray(saved?.rows)?saved.rows.slice(-rowLimit).map(clean):[];
+   rows=restored.filter(Boolean);
    updated=number(saved?.updated)?saved.updated:0;
    active=saved?.active===true&&now>=updated&&now-updated<idle;
    trimmed=saved?.trimmed===true;
+   if(validToken(saved?.token)){
+    token=saved.token;
+    if(active&&number(saved.batch)&&saved.batch){
+     // Count inside the original session boundary. Dropping a corrupt row
+     // must never pull a previously private result into the outgoing batch.
+     batch=restored.slice(-saved.batch).filter(Boolean).length;
+     if(batch===rowLimit&&saved.batch>rowLimit)batch++;
+    }
+    if(active&&batch===0)newGroup=true;
+    if(Array.isArray(saved.queue))queue=saved.queue.filter(validReport);
+    if(number(saved.delivered))delivered=saved.delivered;
+    delivery=queue.length?'pending':delivered?'sent':'';
+   }
   }
  }catch{temporary=true}
- let state={active,rows,temporary,trimmed,busy:false};
- function emit(write=true){
+ const snapshot=()=>({active,rows,temporary,trimmed,busy:!!current,paired:!!token,
+  batch:Math.min(batch,rowLimit),delivery,pending:queue.length,delivered,inFlight});
+ let state=snapshot();
+ function emit(write=true,activity=true){
   if(write){
-   updated=wall();
+   if(activity)updated=wall();
    try{
-    if(!active&&!rows.length)storage.removeItem(key);
-    else storage.setItem(key,JSON.stringify({active,rows,updated,trimmed}));
+    if(!active&&!rows.length&&!token)storage.removeItem(key);
+    else storage.setItem(key,JSON.stringify({active,rows,updated,trimmed,token,batch,queue,delivered}));
     temporary=false;
    }catch{temporary=true}
   }
-  state={active,rows,temporary,trimmed,busy:!!current};
+  state=snapshot();
   for(const listener of listeners)listener();
+ }
+ // Only an explicit finish queues a report. An idle stop, a new pairing or
+ // the first visit after upgrading can never send previously private scans.
+ function pair(value){
+  if(!validToken(value)||value===token)return;
+  token=value;batch=0;newGroup=true;delivery=queue.length?'pending':'';delivered=0;emit();
+ }
+ function disconnect(){
+  if(active||queue.length||inFlight)return;
+  token='';batch=0;delivery='';delivered=0;emit();
+ }
+ async function flush(){
+  if(!token||inFlight||!queue.length)return;
+  inFlight=true;delivery='sending';emit(false);
+  try{
+   while(queue.length){
+    const report=queue[0];
+    const result=await deliver(report,token,send);
+    if(queue[0]!==report)return;
+    if(result!=='sent'){delivery=result;break}
+    queue.shift();delivered=report.rows.length;
+    delivery=queue.length?'sending':'sent';
+    emit(true,false);
+   }
+  }finally{inFlight=false;emit(false)}
+ }
+ function submit(){
+  if(!active||current||!token||!batch)return;
+  queue.push(makeReport(rows.slice(-batch),batch>rowLimit,uuid()));
+  delivery='pending';stop();
+  return flush();
  }
  function start(){
   if(active)return;
-  active=true;newGroup=rows.length>0;emit();
+  active=true;batch=0;newGroup=rows.length>0;
+  if(!queue.length){delivery='';delivered=0}
+  emit();
  }
  function stop(){
   if(!active)return;
-  active=false;
+  active=false;batch=0;
   if(current)current.finish('cancelled');
   else emit();
  }
@@ -63,6 +109,8 @@ export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),
   if(active&&!current&&wall()-updated>=idle)stop();
  }
  function clear(){
+  if(inFlight)return;
+  queue=[];delivery='';delivered=0;batch=0;
   current=null;active=false;rows=[];trimmed=false;groupStart=null;newGroup=false;emit();
  }
  function begin({mode,side=1,add=false,retry=false,requestedAt}){
@@ -100,6 +148,7 @@ export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),
     row.outcome=typeof outcome==='string'&&Object.hasOwn(outcomes,outcome)?outcome:'error';
     trimmed||=rows.length>=rowLimit;
     rows=[...rows.slice(1-rowLimit),row];
+    if(token&&active)batch++;
     emit();
    }
   };
@@ -107,7 +156,7 @@ export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),
   return attempt;
  }
  return {getSnapshot:()=>state,subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
-  start,stop,clear,expire,begin,interrupt(){current?.finish('paused')},newItem(){newGroup=true}};
+  start,stop,clear,expire,begin,pair,disconnect,flush,submit,interrupt(){current?.finish('paused')},newItem(){newGroup=true}};
 }
 
 export function testSummary(rows){

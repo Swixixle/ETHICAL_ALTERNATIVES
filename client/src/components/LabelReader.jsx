@@ -75,18 +75,27 @@ export default function LabelReader({profiles,Report}){
   useEffect(()=>{
     const url=new URL(location.href);
     if(url.searchParams.get('test')==='1'){
-      scanTest.start();
+      const pairing=/^#pair=([A-Za-z0-9_-]{43})$/.exec(url.hash);
+      if(pairing)url.hash='';
       url.searchParams.delete('test');
       history.replaceState(null,'',url);
+      if(pairing)scanTest.pair(pairing[1]);
+      scanTest.start();
     }
+    const retry=()=>{
+      if(scanTest.getSnapshot().delivery==='pending'&&navigator.onLine!==false)void scanTest.flush();
+    };
+    retry();
     const leave=()=>scanTest.interrupt();
-    const visible=()=>{if(document.hidden)leave();else scanTest.expire()};
+    const visible=()=>{if(document.hidden)leave();else{scanTest.expire();retry()}};
     document.addEventListener('visibilitychange',visible);
+    window.addEventListener('online',retry);
     window.addEventListener('pagehide',leave);
-    const timer=setInterval(scanTest.expire,60000);
+    const timer=setInterval(()=>{scanTest.expire();retry()},60000);
     return ()=>{
       clearInterval(timer);
       document.removeEventListener('visibilitychange',visible);
+      window.removeEventListener('online',retry);
       window.removeEventListener('pagehide',leave);
     };
   },[scanTest]);

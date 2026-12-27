@@ -25,3 +25,10 @@
  .st-on~.vg .vg-side-actions{gap:9px}
  .st-on~.vg .vg-sides{gap:4px}
 }
+.st-receipt,.st-share{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#c8d2ca;font-size:13px;padding-bottom:9px}
+.st-share .lens-link,.st-receipt .lens-link{flex-shrink:0}
+.st-receipt{padding:10px 14px;color:#c5efd1;background:#14231b;border-radius:10px}
+.st-findings{margin:14px 0;padding:12px 14px;background:#112018;border-radius:10px}
+.st-findings ul{padding-left:18px;margin:4px 0 0;color:#d0dbd2}
+.st-findings li+li{margin-top:4px}
+.st-findings li::marker{color:#92e5ad}

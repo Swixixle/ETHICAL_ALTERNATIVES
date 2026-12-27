@@ -1,6 +1,7 @@
 import {catalogService} from './catalog/service.mjs';
 import {evidenceService} from './evidence.mjs';
-// Read-only public API. The background FDA updater writes its private checkpoint.
+import {scanReports} from './scan-reports.mjs';
+// Public profile lookups are read-only. Test uploads require a paired browser.
 import express from 'express';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
@@ -105,6 +106,7 @@ app.use((_,res,next)=>{
 });
 catalogService(app,{refresh:!process.argv.includes('--check')});
 evidenceService(app,{refresh:!process.argv.includes('--check')});
+scanReports(app);
 app.get('/health',(_,res)=>res.json(status));
 app.get('/robots.txt',(_,res)=>res.type('text').send('User-agent: *\nDisallow: /\n'));
 app.get(['/api/library','/api/profiles/index'],(_,res)=>res.json(index));

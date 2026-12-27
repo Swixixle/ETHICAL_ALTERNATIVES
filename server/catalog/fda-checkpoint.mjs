@@ -6,7 +6,6 @@ import {printedCodes} from '../../client/src/utils/labelMaterials.js';
 
 const hour=3600000,lease=10*60000,limit=2*1024*1024;
 const iso=ms=>new Date(ms).toISOString();
-const objectPath='/fda/announcements-v1.json';
 const agency='https://www.fda.gov';
 const page=/^\/safety\/recalls-market-withdrawals-safety-alerts\/[a-z0-9-]{3,220}$/;
 const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&iso(Date.parse(v))===v;
@@ -64,7 +63,7 @@ export async function runFdaQueue({previous,store,now=Date.now(),publish=()=>{},
 
 // Railway injects references to one private bucket. Never use a browser key
 // or accept a storage target from an HTTP request. Use the SDK for signing.
-export function checkpointStore(env=process.env,send=globalThis.fetch){
+export function checkpointStore(env=process.env,send=globalThis.fetch,objectPath='/fda/announcements-v1.json'){
  const {EA_FDA_BUCKET:bucket,EA_FDA_ENDPOINT:endpoint,EA_FDA_REGION:region,
   EA_FDA_ACCESS_KEY_ID:accessKeyId,EA_FDA_SECRET_ACCESS_KEY:secretAccessKey}=env;
  if(![bucket,endpoint,region,accessKeyId,secretAccessKey].some(Boolean))return null;
@@ -82,7 +81,7 @@ export function checkpointStore(env=process.env,send=globalThis.fetch){
   if(method==='GET'&&response.status===404){await response.body?.cancel();return null}
   if(!response.ok||!response.headers.get('etag')){
    await response.body?.cancel();
-   throw Error('FDA checkpoint '+method+' failed ('+response.status+')');
+   throw Object.assign(Error('FDA checkpoint '+method+' failed ('+response.status+')'),{status:response.status});
   }
   return response;
  }

@@ -1,5 +1,6 @@
 import React,{useState,useSyncExternalStore} from 'react';
 import {outcomes,rowLimit,testSummary,timingCsv} from '../utils/scanTest.js';
+import {scanInsights} from '../utils/scanInsights.js';
 import './ScanTestPanel.css';
 
 function duration(ms){
@@ -16,7 +17,8 @@ function download(rows){
  document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-function Report({rows,trimmed,clear}){
+function Report({rows,trimmed,clear,paired,pending,inFlight,disconnect,recent}){
+ const findings=scanInsights(recent?rows.slice(-recent):rows);
  const [confirm,ask]=useState(false);
  const {count,saved,median,retries,retakes,snaps}=testSummary(rows);
  const items=new Map();
@@ -30,12 +32,17 @@ function Report({rows,trimmed,clear}){
    <dl>{[['Median time',duration(median)],['Auto retries',retries],['Retakes',retakes],['Snap still',snaps]].map(([name,value])=>
     <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
    <p>Median time runs from opening the camera to a saved reading. Item totals include turns and retakes.</p>
+   {!!findings.length&&<div className="st-findings">
+    <b>{recent&&recent<rows.length?'Latest test':'What stood out'}</b>
+    <ul>{findings.map(text=><li key={text}>{text}</li>)}</ul>
+   </div>}
    <div className="st-line">
     <button className="lens-btn" onClick={()=>download(rows)}>Download CSV</button>
     {confirm?<><button className="lens-link" onClick={()=>ask(false)}>Keep</button>
-     <button className="lens-link" onClick={clear}>Delete all</button></>:
-     <button className="lens-link" onClick={()=>ask(true)}>Clear report</button>}
+     <button className="lens-link" disabled={inFlight} onClick={clear}>{pending?'Delete & cancel send':'Delete locally'}</button></>:
+     <button className="lens-link" disabled={inFlight} onClick={()=>ask(true)}>Clear report</button>}
    </div>
+   {confirm&&paired&&<p>Clearing removes local results and unsent reports. Reports already received stay in the private inbox.</p>}
    {trimmed&&<p>Showing only the last {rowLimit} attempts. The first item may be incomplete.</p>}
    <div className="st-list">{Array.from(items).reverse().map(([id,attempts])=>
     <article key={id}>
@@ -48,27 +55,48 @@ function Report({rows,trimmed,clear}){
      </div>)}
     </article>)}</div>
    <p>Auto retries count missed or repeated views that need another pass. Normal confirmation frames are excluded. Retakes include Retry and restarting a failed side in the same mode within two minutes.</p>
-   <p>A saved reading can still contain mistakes. Only timing, camera mode and scan events are logged on this device. No images, label text or location.</p>
+   <p>A saved reading can still contain mistakes. The report excludes images, label text, barcodes and location.</p>
   </>:<p>No scans recorded. Start a test and use a live camera mode.</p>}
+  {paired&&!pending&&<button className="lens-link" onClick={disconnect}>Unpair this browser</button>}
  </section>;
 }
 
 export default function ScanTestPanel({test}){
- const {active,rows,busy,temporary,trimmed}=useSyncExternalStore(test.subscribe,test.getSnapshot);
+ const {active,rows,busy,temporary,trimmed,paired,delivery,pending,delivered,batch,inFlight}=useSyncExternalStore(test.subscribe,test.getSnapshot);
  const [open,show]=useState(false);
  const last=rows.at(-1);
+ const finish=send=>{
+  if(send)void test.submit();
+  else test.stop();
+  show(true);
+ };
+ const receipt={
+  sending:'Sending to the private inbox…',
+  sent:'Sent for review · '+delivered+(delivered===1?' attempt':' attempts'),
+  pending:'Waiting to send. The scanner will retry when it’s open and online.',
+  pair:'Couldn’t send. Scan your private QR code again to reconnect.',
+  invalid:'This report couldn’t be sent. Your readings are still here.'
+ };
  return <div className={'st-panel'+(active?' st-on':'')}>
   <div className="st-line">
-   {active?<><span className="st-state" role="status">Test on{busy?' · Timing…':last?' · '+duration(last.elapsedMs)+(last.snapMs!==null?' · Still':''):' · On device'}</span>
-    <button className="lens-link" disabled={busy} onClick={()=>{test.stop();show(true)}}>Finish &amp; review</button></>:
+   {active?<><span className="st-state" role="status">Test on{busy?' · Timing…':last&&(!paired||batch)?' · '+duration(last.elapsedMs)+(last.snapMs!==null?' · Still':''):paired?' · Paired':' · On device'}</span>
+    <button className="lens-link" disabled={busy} onClick={()=>finish(paired&&batch>0)}>{paired&&batch?'Finish & send':'Finish & review'}</button></>:
     <><button className="lens-link st-start" onClick={()=>{show(false);test.start()}}>
       <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
        <circle cx="10" cy="11.5" r="7"/><path d="M8 1.5h4M10 1.5v3M10 8v4l2 1M15.5 6l1.5-1.5"/>
       </svg>{last?'Resume scan test':'Start scan test'}</button>
-     {last||open?<button className="lens-link" aria-expanded={open} onClick={()=>show(!open)}>{open?'Close report':'Scan report'}</button>:<small>Private · On device</small>}</>}
+     {last||open||paired?<button className="lens-link" aria-expanded={open} onClick={()=>show(!open)}>{open?'Close report':'Scan report'}</button>:<small>Private · On device</small>}</>}
   </div>
-  {active&&!last&&!busy&&<p>Scan as usual. Times, retries and Snap still are logged here. Stops after 2 hours idle.</p>}
-  {(active||open)&&temporary&&<p role="alert">Storage unavailable. Download the report before leaving this page.</p>}
-  {!active&&open&&<Report rows={rows} trimmed={trimmed} clear={()=>{test.clear();show(false)}}/>}
+  {active&&!busy&&(paired?<div className="st-share">
+   <span>{batch?'Only this test’s timing and scan events go to Ethical Alt for analysis.':'Finish & send shares new timings and scan events with Ethical Alt for analysis. No photos or label text.'}</span>
+   {batch>0&&<button className="lens-link" onClick={()=>finish(false)}>Keep private</button>}
+  </div>:!last&&<p>Scan as usual. Times, retries and Snap still are logged here. Stops after 2 hours idle.</p>)}
+  {delivery&&(!active||pending>0)&&<div className="st-receipt" role="status">
+   <span>{receipt[delivery]}</span>
+   {delivery==='pending'&&<button className="lens-link" onClick={test.flush}>Retry send</button>}
+  </div>}
+  {(active||open||pending>0)&&temporary&&<p role="alert">Storage unavailable. Keep this tab open until you finish and any sends are confirmed.</p>}
+  {!active&&open&&<Report rows={rows} trimmed={trimmed} clear={()=>{test.clear();show(false)}}
+   paired={paired} inFlight={inFlight} pending={pending} disconnect={test.disconnect} recent={delivery==='sent'?delivered:0}/>}
  </div>;
 }
