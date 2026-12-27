@@ -52,7 +52,7 @@ const types=[
 const colors=/\b(black|white|navy|blue|red|pink|gray|grey|green|brown|purple|beige)\b/;
 const brandWords=s=>(' '+words(s.replaceAll('&',' and '))+' ');
 const makerTokens=makers.map(m=>({name:m.name,tokens:[m.name,...m.aliases].map(brandWords)}));
-const splitLabel=/\b(?:ingredients?|contains?|allergens?|nutrition facts|composition|materials?|fabric content|lining|shell|made (?:of|in)|may contain)\b\s*:?/i;
+const splitLabel=/\b(?:ingredients?|contains?|allergens?|nutrition facts|composition|materials?|fabric content|lining|shell|body(?=\s*[:\d])|upper(?=\s*:)|machine wash|hand wash|made (?:of|in)|may contain)\b\s*:?/i;
 export function productContext(text){
  const title=String(text||'').split(splitLabel,1)[0].trim().slice(0,180);
  const normal=words(title);
@@ -139,7 +139,7 @@ export function checkLabel(input,previous){
  return {...context,text,analysis,panel};
 }
 
-export function liveLabels(){
+export function liveLabels({protectClaim=true}={}){
  let previous,repeat=0,held,visualHint='';
  return (input,view='')=>{
   const next=checkLabel(input,previous);
@@ -167,7 +167,7 @@ export function liveLabels(){
   previous=next;
   // A positive package slogan must never erase an animal term seen on another side.
   // If the two views disagree, stop and ask the shopper to check the first reading.
-  if(status==='animal')held=next;
+  if(protectClaim&&status==='animal')held=next;
   if(held&&status!=='animal')return {result:{...held,conflict:true},conflict:true,done:true};
   const done=status==='unknown'?next.panel&&repeat>=3:repeat>=2;
   return {result:next,done};

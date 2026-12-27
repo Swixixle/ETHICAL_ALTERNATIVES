@@ -203,8 +203,8 @@ async function loadCpsc(since,day,ctx){
   const link=approved(r.URL,['https://www.cpsc.gov','https://cpsc.gov']);
   if(!link)throw Error('Unexpected notice URL');
   const product=[r.Title,...r.Products.map(p=>p.Name)].join(' ');
-  return notice([product,...(r.Manufacturers||[]).map(m=>m.Name)].join(' '),product,
-   (r.ProductUPCs||[]).map(u=>u.UPC),link.href,date,String(r.RecallNumber));
+  return {...notice([product,...(r.Manufacturers||[]).map(m=>m.Name)].join(' '),product,
+   (r.ProductUPCs||[]).map(u=>u.UPC),link.href,date,String(r.RecallNumber)),title:r.Title};
  });
 }
 async function loadFood(since,day,ctx){
@@ -278,7 +278,7 @@ export async function checkStock(items,{fetcher=globalThis.fetch,timeoutMs=10000
 // the preceding 365-day cut-off. The two earlier years are context only.
 // Incomplete windows stay unknown even if a different window succeeds.
 export async function checkRecalls(items,{fetcher=globalThis.fetch,timeoutMs=10000,spacingMs=250,
- now=new Date(),includeHistory=true,historyOnly=false}={}){
+ now=new Date(),includeHistory=true,historyOnly=false,onConsumerCodes}={}){
  const stamp=new Date(now).toISOString();
  const ago=days=>new Date(Date.parse(stamp)-days*86400000).toISOString().slice(0,10);
  const since=ago(365),day=ago(0);
@@ -304,6 +304,15 @@ export async function checkRecalls(items,{fetcher=globalThis.fetch,timeoutMs=100
    const rows=await load(from,to,ctx).catch(()=>null);
    if(!rows)return;
    rows.sort((a,b)=>b.date.localeCompare(a.date));
+   // Share only explicitly listed consumer-product barcodes from a complete
+   // yearly response. Never infer a code from free text or an FDA event.
+   if(agency==='cpsc'&&!history&&onConsumerCodes){
+    const notices=rows.map(r=>({
+     upcs:[...r.upcs].filter(v=>/^\d{12,14}$/.test(v)),title:String(r.title).slice(0,240),
+     url:r.url,date:r.date,number:r.event
+    })).filter(r=>r.upcs.length);
+    onConsumerCodes({since,until:day,checked_at:stamp,latest:rows[0].date,notices});
+   }
    for(const {matches,status} of list){
     if(history){
      const events=rows.filter(matches);

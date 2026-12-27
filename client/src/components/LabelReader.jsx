@@ -6,6 +6,8 @@ import {makerFor} from '../utils/companyCheck.js';
 import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
 import VeganScan,{Leaf} from './VeganScan.jsx';
+import {LensBar} from './LabelCards.jsx';
+import {modes} from '../utils/labelLens.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
 import {scannerItem,shortcut} from '../utils/batchMatch.js';
@@ -67,7 +69,10 @@ function Picture({photo,img,pins,active,choose,select,fail}){
 }
 export default function LabelReader({profiles,Report}){
   const policy=useCatalog();
-  const [vegan,setVegan]=useState(()=>new URLSearchParams(location.search).get('mode')==='vegan'?{}:null);
+  const [lens,setLens]=useState(()=>{
+    const mode=new URLSearchParams(location.search).get('mode');
+    return Object.hasOwn(modes,mode)?{mode}:null;
+  });
   const [liveRequest,requestLive]=useState(0);
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
@@ -179,32 +184,31 @@ export default function LabelReader({profiles,Report}){
     if(location.hash.startsWith('#q='))history.replaceState(null,'',location.pathname+location.search);
     edit({custom:true,text,brand:null,mode:'',edited:false,item:scannerItem(text)});
   };
-  function enterVegan(initialText=''){
+  function enterVegan(initialText='',mode='vegan'){
     cancelRead();
-    setVegan({start:!initialText,initialText});
+    setLens({mode,start:!initialText,initialText});
   }
   function exitVegan(){
     const url=new URL(location.href);
-    if(url.searchParams.get('mode')==='vegan'){
+    if(Object.hasOwn(modes,url.searchParams.get('mode'))){
       url.searchParams.delete('mode');url.searchParams.delete('sample');
       history.replaceState(null,'',url);
     }
-    setVegan(null);
+    setLens(null);
   }
   return <main className="lens">
-    {vegan&&<VeganScan {...vegan} onExit={exitVegan}/>}
-    <div hidden={!!vegan}>
+    {lens&&<VeganScan {...lens} profiles={profiles} onExit={exitVegan}/>}
+    <div hidden={!!lens}>
+    <LensBar select={mode=>enterVegan('',mode)}/>
     {clothes&&<div className="lens-actions" style={{marginBottom:20}}>
       <button className="lens-btn" onClick={()=>setClothes(false)}>Scan anything</button>
-      <button className="lens-btn vg-mode" onClick={()=>enterVegan()}><Leaf/>Vegan mode</button>
     </div>}
-    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes&&!vegan} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
+    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
       <div><h1>Who’s behind the label?</h1><p>See the company, check the sources and find a similar product.</p></div>
       <div className="lens-actions lens-capture">
         <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}><Icon camera/>Start live clothing scan</button>
-        <button className="lens-btn vg-mode" onClick={()=>enterVegan()}><Leaf/>Vegan mode</button>
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
         <button className="lens-btn" onClick={()=>camera.current.click()}>Take photo</button>

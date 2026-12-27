@@ -9,6 +9,7 @@ import {inventory,targets} from './inventory.mjs';
 
 const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url),'utf8'));
 const treasurySeed=JSON.parse(readFileSync(new URL('./treasury-seed.json',import.meta.url),'utf8'));
+const codeSeed=JSON.parse(readFileSync(new URL('./consumer-codes.json',import.meta.url),'utf8'));
 const hour=3600000;
 const phases={
  availability:['availability','link','checked_at','available_variants','available_colors','product_id','specification'],
@@ -109,7 +110,7 @@ export function dueStock(list,state,attempts,now=Date.now(),limit=10){
 
 export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkRecalls,screen=screenTreasury}={}){
  const state={...seed},attempts=new Map(),last=new Map(),running=new Set(),decisions=new Map();
- let treasury=treasurySeed,cache;
+ let treasury=treasurySeed,consumerCodes=codeSeed,cache;
  function current(){
   const now=Date.now();
   if(!cache||now-cache.at>=30000){
@@ -118,6 +119,7 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
     if(before!==reason&&(before||reason!=='listed'))console.log('Catalog decision',JSON.stringify({sku,reason,at:new Date(now)}));
     decisions.set(sku,reason);
    })};
+   cache.data.consumerCodes=consumerCodes;
   }
   return cache.data;
  }
@@ -136,7 +138,9 @@ export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkR
   for(const [key,period] of [['recall',12],['history',72]]){
    if(!targets.some(t=>elapsed(state[t.sku_id]?.[key+'_checked_at'],now)>=period*hour))continue;
    schedule(key,hour,async()=>{
-    const result=await recalls(targets,key==='history'?{historyOnly:true}:{includeHistory:false});
+    const result=await recalls(targets,key==='history'?{historyOnly:true}:{
+     includeHistory:false,onConsumerCodes:data=>{consumerCodes=data;cache=null}
+    });
     for(const [id,s] of Object.entries(result))update(id,s);
    });
   }

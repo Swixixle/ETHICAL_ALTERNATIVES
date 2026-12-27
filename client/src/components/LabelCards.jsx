@@ -1,0 +1,182 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {codeNotices,makerQuestion,modes,priorities,rules,writeRules} from '../utils/labelLens.js';
+import {contextSources} from '../utils/labelContext.js';
+import {sourcedBrand} from '../utils/companyCheck.js';
+import {useCatalog} from './Catalog.jsx';
+import Ownership from './Ownership.jsx';
+import ProductNotice from './ProductNotice.jsx';
+
+const outside={target:'_blank',rel:'noopener noreferrer'};
+const fda='https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts';
+const cpsc='https://www.cpsc.gov/Recalls';
+export function LensBar({mode,select}){
+ return <div className={'vg-modes'+(!mode?' vg-home':'')} role="group" aria-label="Live scan modes">
+  {!mode&&<span className="lens-kicker">Live scan</span>}
+  <div>{Object.entries(modes).map(([key,{label}])=>
+   <button key={key} type="button" aria-label={label+' mode'} aria-pressed={mode===key}
+    onClick={()=>select(key)}>{label}</button>)}</div>
+ </div>;
+}
+
+export function ScanProfile({prefs,onChange}){
+ const [saved,setSaved]=useState(true);
+ const menu=useRef(null);
+ useEffect(()=>{
+  const outside=e=>{if(!menu.current.contains(e.target))menu.current.open=false};
+  document.addEventListener('pointerdown',outside);
+  return ()=>document.removeEventListener('pointerdown',outside);
+ },[]);
+ function save(next){
+  onChange(next);
+  setSaved(writeRules(next));
+ }
+ return <details className="vg-profile" ref={menu} onKeyDown={e=>{if(e.key==='Escape')menu.current.open=false}}>
+  <summary>My scan profile{prefs.length?' · '+prefs.length:''}</summary>
+  <div className="vg-settings">
+   <div className="vg-profile-title"><p>What should we flag first?</p>
+    <button type="button" className="lens-link" onClick={()=>{menu.current.open=false}}>Done</button>
+   </div>
+   <small>Optional. We flag these words and possible traces across all views. A scan can miss ingredients. Always read the original label.</small>
+   <div className="vg-chips">
+    {Object.entries(rules).map(([id,label])=><button type="button" key={id} aria-pressed={prefs.includes(id)}
+     onClick={()=>save(prefs.includes(id)?prefs.filter(p=>p!==id):[...prefs,id])}>{label}</button>)}
+   </div>
+   <small role="status">{saved?'Only these preferences are saved in this browser.':'Storage unavailable. These choices apply to this session.'}</small>
+   {prefs.length>0&&<button type="button" className="lens-link" onClick={()=>save([])}>Clear preferences</button>}
+  </div>
+ </details>;
+}
+
+function Watch({result,prefs}){
+ const items=priorities(result,prefs);
+ if(!prefs.length)return null;
+ return <aside className="vg-watch">
+  <div className="lens-kicker">My flags</div>
+  {items.length?items.map((r,i)=><div key={i}><strong>{r.label}</strong> · {r.detail}</div>):
+   <span>No selected terms spotted in this view. Verify the full label.</span>}
+ </aside>;
+}
+
+function Ask({result}){
+ const text=makerQuestion(result),field=useRef(null);
+ const [message,say]=useState('');
+ async function copy(){
+  try{await navigator.clipboard.writeText(text);say('Copied. Ready to paste into a message.')}
+  catch{field.current?.focus();field.current?.select();say('Select and copy the message below.')}
+ }
+ return <div className="vg-ask">
+  <button type="button" className="lens-btn" onClick={copy}>Copy question for maker</button>
+  <span role="status">{message}</span>
+  <details open={message.startsWith('Select')||undefined}>
+   <summary>Preview question</summary>
+   <textarea readOnly aria-label="Question for the maker" rows={5} ref={field} value={text}/>
+  </details>
+ </div>;
+}
+
+function Rows({rows}){
+ return rows.map(({key,term,reason,trace},i)=><div className={'vg-term'+(trace?' vg-precaution':'')} key={key+i}>
+  <strong>{trace?'Possible traces · ':''}{term}</strong><span>{reason}</span>
+ </div>);
+}
+
+function AgencyLinks(){
+ return <div className="vg-links">
+  <a href={fda} {...outside}>FDA food &amp; drug notices ↗</a>
+  <a href={cpsc} {...outside}>CPSC consumer products ↗</a>
+ </div>;
+}
+function Codes({result}){
+ const catalog=useCatalog(),snapshot=catalog?.consumerCodes;
+ const matches=codeNotices(result.codes,snapshot);
+ const older=snapshot&&Date.now()-Date.parse(snapshot.checked_at)>86400000;
+ if(!result.codes.length)return null;
+ return <aside className={'vg-code'+(matches.length?' vg-watch':'')}>
+  <div className="lens-kicker">Barcode · {result.codes.join(' / ')}</div>
+  {matches.length?<><strong>Possible US recall match</strong>
+   {matches.map(n=><p key={n.number}><a {...outside} href={n.url}>{n.title} ↗</a><br/>CPSC {n.number} · {n.date}</p>)}
+   <p>Compare the model, photos and lot with the notice. A barcode alone cannot confirm an affected item.</p>
+  </>:<p>{snapshot?'No exact code in this limited US consumer-product list.':'Barcode lookup unavailable.'}</p>}
+  <small>{snapshot&&(older?'Older list · ':'')}{snapshot&&'CPSC checked '+snapshot.checked_at.slice(0,10)+' · notices since '+snapshot.since+'. '}Only notices with explicit barcodes are compared. Food and drug recalls require a separate check. No safety clearance.</small>
+  <AgencyLinks/>
+ </aside>;
+}
+
+function Company({result}){
+ const name=result.brand||result.mark;
+ const group=sourcedBrand(name)?.group;
+ return <>
+  <h2>{name||'Company unconfirmed'}</h2>
+  {name?<>{result.mark&&<p>Possible logo match. Check the name before relying on this connection.</p>}
+   {group&&<p>Corporate group · <strong>{group}</strong></p>}
+   <Ownership name={name} archive/>
+  </>:<p>Look for the brand name or a manufacturer line. A distributor can be a different company.</p>}
+ </>;
+}
+function Facts({result}){
+ const {supplement}=result;
+ const keys=new Set(supplement.map(r=>r.key));
+ const targets=keys.has('drug')?[1,3]:[0,4,5,...(keys.has('sport')?[6]:[]),...(keys.has('informed')?[7]:[])];
+ return <div className="vg-facts">
+  <Rows rows={supplement}/>
+  <small>Compare with the original panel. This scan cannot confirm a dose, suitability or certification.</small>
+  <div className="vg-links">{targets.map(i=><a {...outside} key={i} href={contextSources[i].url}>{contextSources[i].label} ↗</a>)}</div>
+ </div>;
+}
+
+function Ingredients({result}){
+ const {ingredients,supplement,additional,menu}=result;
+ const direct=ingredients.filter(n=>!n.trace),traces=ingredients.filter(n=>n.trace);
+ const found=direct.length||traces.length||additional.length;
+ return <>
+  <h2>{supplement.length?'Check the facts panel':menu.length?'What to ask':found?'What the label says':'No listed terms recognized'}</h2>
+  <small>Selected terms only. Check the original label for allergens, even if nothing is flagged.</small>
+  {supplement.length>0&&<Facts result={result}/>}
+  <Rows rows={[...traces,...direct,...additional]}/>
+  {!found&&!supplement.length&&!menu.length&&<p>Show the full ingredient list and any “contains” or “may contain” lines.</p>}
+ </>;
+}
+
+function Materials({result}){
+ const {materials}=result;
+ const care=materials.filter(n=>n.key.startsWith('care-'));
+ const fabric=materials.filter(n=>!n.key.startsWith('care-'));
+ const main=fabric.find(n=>n.key==='synthetic');
+ return <>
+  <h2>{main?.term||(fabric.length?'Material details':care.length?'Care instructions':'Fabric unconfirmed')}</h2>
+  {main&&<p>{main.reason}</p>}
+  <Rows rows={fabric.filter(n=>n!==main)}/>
+  {!fabric.length&&<p>Show the percentages for the body, lining and fill. A photo of the surface can’t confirm the fibers.</p>}
+  {!!care.length&&<div className="vg-care"><div className="lens-kicker">Care tag</div>
+   <div>{care.map(n=><span title={n.reason} key={n.key}>{n.term}</span>)}</div>
+  </div>}
+  {main&&<small>These percentages describe the main fabric. They can’t predict shedding, durability or the source of unmarked fibers.</small>}
+ </>;
+}
+
+export function LabelCard({result,mode,prefs,live,children}){
+ const {analysis,origin,supplement,menu}=result;
+ const vegan=mode==='vegan';
+ const canAsk=!live&&!supplement.length&&!menu.length&&(vegan||mode==='ingredients')&&
+  (analysis.ambiguous.length>0||prefs.includes('strict')||(vegan&&analysis.status==='unknown'&&result.panel));
+ return <div className={'vg-verdict vg-'+(vegan&&!result.conflict?analysis.status:'reading')} aria-live="polite">
+  <div className="lens-kicker">{live?'Reading':'Label check'} · {modes[mode].label}{result.item&&(result.visual?' · possible ':' · ')+result.item}</div>
+  <ProductNotice brand={result.brand} text={result.text}/>
+  <Codes result={result}/>
+  <Watch result={result} prefs={prefs}/>
+  {vegan?children:mode==='ingredients'?<Ingredients result={result}/>:mode==='materials'?<Materials result={result}/>:<Company result={result}/>}
+  {(vegan||mode==='ingredients')&&!!menu.length&&<Rows rows={menu}/>}
+  {vegan&&!!supplement.length&&<Facts result={result}/>}
+  {vegan&&<div className="vg-checks">
+   <div><b>{result.materials.length?'Materials':'Ingredients'}</b>{result.conflict?'Check readings':analysis.hits.length?'Animal source flagged':analysis.ambiguous.length?'Source unclear':analysis.claim?'Vegan claim only':'Unconfirmed'}</div>
+   <div><b>Animal testing</b>{result.testing}</div>
+  </div>}
+  {canAsk&&<Ask key={makerQuestion(result)} result={result}/>}
+  {origin.length>0&&<Rows rows={origin}/>}
+  {mode!=='company'&&!live&&result.brand&&<Ownership name={result.brand}/>}
+  {!live&&!result.codes.length&&<details className="vg-recalls"><summary>Check US recalls</summary>
+   <small>Scan the UPC for selected CPSC notices. Compare the product, model and lot with the agency listing. Food and drug notices need a manual lookup.</small>
+   <AgencyLinks/>
+  </details>}
+ </div>;
+}

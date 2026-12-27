@@ -162,12 +162,13 @@ export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
 export async function readVeganText(source,onStatus){
   if(!source)return '';
   const live=source.videoWidth!=null;
+  const still=!live&&typeof source.getContext==='function'&&source.width&&source.height;
   if(live ? source.readyState<2||!source.videoWidth||!source.videoHeight
-          : !source.naturalWidth||!source.naturalHeight)return '';
+          : !still&&(!source.naturalWidth||!source.naturalHeight))return '';
   // Freeze the frame before the first await. Overlapping ticks on a slow
   // phone share the in-flight read rather than queueing stale pictures.
   if(live&&pendingFrames.has(source))return pendingFrames.get(source);
-  const frame=getCrop(source,{x:0,y:0,w:1,h:1},live?1440:2048);
+  const frame=still?source:getCrop(source,{x:0,y:0,w:1,h:1},live?1440:2048);
   const result=withReader(onStatus,async read=>{
     onStatus?.('Reading the label on this device…');
     const block=await read(frame,'6');

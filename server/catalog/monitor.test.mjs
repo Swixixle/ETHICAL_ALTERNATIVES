@@ -258,3 +258,22 @@ test('a short two-word product name needs both syllables and a matching organiza
  assert.equal(await request('Little Red Cup Tea','Yu Long'),'no_match');
  assert.equal(await request('Other seller','Organic Yu Lu Green'),'no_match');
 });
+
+test('only complete current CPSC responses contribute structured UPCs to the scanner',async()=>{
+ const snapshots=[];
+ const onConsumerCodes=data=>snapshots.push(data);
+ const options={now,spacingMs:0,onConsumerCodes,includeHistory:true};
+ await checkRecalls([base],{...options,fetcher:async url=>{
+  const history=new URL(url).searchParams.get('RecallDateEnd')<'2026-01-01';
+  return json([{...notice,...(history?{RecallDate:'2024-01-30'}:{})},
+   {...notice,RecallDate:history?'2024-02-13':'2026-12-21',RecallNumber:'1234',Title:'Fake barcode 123456789012',ProductUPCs:[]}]);
+ }});
+ assert.equal(snapshots.length,1);
+ assert.equal(snapshots[0].latest,'2026-12-21');
+ assert.deepEqual(snapshots[0].notices,[{upcs:['012345678901'],title:notice.Title,
+  url:notice.URL,date:'2026-12-20',number:'9988'}]);
+ for(const invalid of [[],[notice,notice],[{...notice,URL:'https://example.org'}]]){
+  await checkRecalls([base],{...options,includeHistory:false,fetcher:async()=>json(invalid)});
+ }
+ assert.equal(snapshots.length,1);
+});

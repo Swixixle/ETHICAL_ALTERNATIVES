@@ -19,7 +19,7 @@ COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/
 COPY server/evidence.mjs server/filings.mjs server/filings-seed.json ./server/
 COPY server/vegan-*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs ./server/
-COPY server/catalog/*.mjs server/catalog/seed.json server/catalog/treasury-seed.json ./qa/catalog/
+COPY server/catalog/*.mjs server/catalog/seed.json server/catalog/consumer-codes.json server/catalog/treasury-seed.json ./qa/catalog/
 COPY server/filings-seed.json ./qa/
 COPY server/attribution/*.mjs server/attribution/cohort.json server/attribution/alias-checks.json ./qa/attribution/
 RUN node --test server/vegan-*.test.mjs qa/catalog/*.test.mjs qa/attribution/*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs
@@ -31,7 +31,7 @@ RUN mkdir -p client/public/ocr && cp \
     && sed -i 's|/src/main.jsx|/src/railway.jsx|' client/index.html \
     && npm run build && test -s client/dist/ocr/eng.traineddata.gz
 COPY server/railway.mjs ./server/
-COPY server/catalog/monitor.mjs server/catalog/service.mjs server/catalog/seed.json server/catalog/inventory.mjs server/catalog/directory.mjs server/catalog/treasury.mjs server/catalog/treasury-seed.json ./server/catalog/
+COPY server/catalog/monitor.mjs server/catalog/service.mjs server/catalog/consumer-codes.json server/catalog/seed.json server/catalog/inventory.mjs server/catalog/directory.mjs server/catalog/treasury.mjs server/catalog/treasury-seed.json ./server/catalog/
 COPY server/db/profileBatchManifest.mjs ./server/db/
 COPY server/db/ ./input/server/db/
 COPY db/ ./input/db/

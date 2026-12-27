@@ -1,9 +1,17 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {cancelRead,classifyItem,getCrop,readVeganText,sampleColor} from '../utils/scanVision.js';
-import {checkLabel,liveLabels,replacementIdea,sampleLabels,shoppingLinks,veganMatches} from '../utils/veganScan.js';
+import {cancelRead,getCrop} from '../utils/scanVision.js';
+import {Camera,readFrame} from './LiveLabelCamera.jsx';
+import {ScanProfile,LabelCard,LensBar} from './LabelCards.jsx';
+import {samples,modes,examplesByMode,labelResult,profileOption,readRules} from '../utils/labelLens.js';
+import {contextSources} from '../utils/labelContext.js';
+import {ingredientSources} from '../utils/labelIngredients.js';
+import {materialSources} from '../utils/labelMaterials.js';
+import {shoppingLead} from '../utils/shopping.js';
+import ProductLead from './ProductLead.jsx';
+import {replacementIdea,shoppingLinks,veganMatches} from '../utils/veganScan.js';
 import {veganSources} from '../utils/veganLabel.js';
 import {CatalogMessage,ListingEvidence,useCatalog} from './Catalog.jsx';
-import Ownership,{checkLink} from './Ownership.jsx';
+import {checkLink} from './Ownership.jsx';
 import './VeganScan.css';
 
 const external={target:'_blank',rel:'noopener noreferrer'};
@@ -14,82 +22,7 @@ export function Leaf(){
  </svg>;
 }
 
-function Camera({update,finish}){
- const player=useRef(null);
- const [status,say]=useState('Opening camera…');
- useEffect(()=>{
-  const video=player.current,next=liveLabels();
-  let closed=false,stream,timer,limit,view='',looking=false;
-  async function identify(){
-   if(looking||!video.videoWidth||!video.videoHeight)return;
-   looking=true;
-   try{
-    const frame=getCrop(video,{x:0,y:0,w:1,h:1},512);
-    const item=await classifyItem(frame);
-    if(!closed&&item&&item!=='coffee')view=[sampleColor(frame),item].filter(Boolean).join(' ');
-   }catch{/* Visual hints are optional. Label reading works without them. */}
-   finally{looking=false}
-  }
-  function release(){stream?.getTracks().forEach(track=>track.stop())}
-  function stop(message){
-   if(closed)return;
-   closed=true;
-   clearTimeout(timer);clearTimeout(limit);
-   release();video.srcObject=null;
-   cancelRead();
-   if(message!==undefined)finish(message);
-  }
-  const leave=()=>stop('Camera paused. Start again when you’re ready.');
-  const hide=()=>{if(document.hidden)leave()};
-  document.addEventListener('visibilitychange',hide);
-  window.addEventListener('pagehide',leave);
-  async function scan(){
-   if(closed)return;
-   try{
-    const text=await readVeganText(video,line=>{if(!closed)say(line)});
-    if(closed)return;
-    const {result,done}=next(text,view);
-    view='';
-    if(result)update(result);
-    if(done){
-     stop('');
-     return;
-    }
-    if(!result?.item&&!result?.panel)void identify();
-    say(result?.visual&&!result.panel&&result.analysis.status==='unknown'?'Possible '+result.item+'. Show the material tag.':
-      !text?'Move closer and hold the label steady.':result.panel||result.analysis.status!=='unknown'?
-      'Hold still for a second reading…':'Show the ingredients or materials on this item.');
-    timer=setTimeout(scan,720);
-   }catch{stop('Couldn’t read this view. Retry in brighter light, choose a photo or paste the label.')}
-  }
-  async function open(){
-   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-    if(closed){release();return}
-    stream.getVideoTracks()[0].onended=leave;
-    video.srcObject=stream;
-    await video.play();
-    if(!closed){
-     limit=setTimeout(()=>stop('Camera stopped after a minute. Try a closer photo of the label.'),60000);
-     scan();
-    }
-   }catch(e){
-    stop(e.name==='NotAllowedError'?'Camera access is off. Allow camera access or choose a photo.':'Camera unavailable. Choose a photo or paste a label below.');
-   }
-  }
-  video.scrollIntoView({block:'center'});
-  open();
-  return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);stop()};
- },[]);
- return <div className="vg-camera">
-  <div className="vg-view"><video ref={player} autoPlay playsInline muted aria-label="Live vegan label camera"/>
-   <button type="button" className="lens-btn" onClick={()=>finish('Camera stopped.')}>Stop camera</button>
-  </div>
-  <p role="status">{status}</p>
- </div>;
-}
-
-function Verdict({result,live}){
+function Verdict({result}){
  const {analysis:{hits,ambiguous,traces,status,claim},panel}=result;
  const textile=/\b(?:shell|lining|trim|fabric|wool|leather|silk|hoodie|sweater|cotton|polyester|shirt|pants|dress|shoes|boots|socks|jacket)\b/i.test(result.item+' '+result.text);
  const denied=ambiguous.some(a=>a.term==='not vegan');
@@ -103,8 +36,8 @@ function Verdict({result,live}){
  };
  const [heading,detail]=result.conflict?['Readings differed','Only one view showed the term below. Confirm the wording on the label or scan again.']:notes[status];
  const idea=replacementIdea(result);
- return <div className={'vg-verdict vg-'+(result.conflict?'uncertain':status)} aria-live="polite" aria-atomic="true">
-  <div className="lens-kicker">{live?'Reading in progress':'Label check'}{result.item&&(result.visual?' · possible ':' · ')+result.item}</div>
+ const beauty=/\b(?:shampoo|soap|cosmetics?|moisturizer|lipstick|face wash|body wash|deodorant|conditioner|mascara)\b/i.test(result.item);
+ return <>
   <h2>{heading}</h2>
   <p>{detail}</p>
   {[...hits,...ambiguous].filter(a=>!negative||a.term!=='not vegan').map(({term,reason},i)=><div className="vg-term" key={i}>
@@ -112,23 +45,37 @@ function Verdict({result,live}){
   </div>)}
   {claim&&<p>Label wording · <strong>{claim}</strong></p>}
   {!!traces.length&&<p className="vg-trace"><strong>Possible traces · {traces.join(', ')}</strong><br/>This warning concerns cross-contact. It doesn’t establish that these are ingredients.</p>}
-  {idea&&!result.conflict&&<p>{idea.tip}</p>}
-  <small>{textile&&!traces.length?'Tags can omit adhesives, dyes and trims. Check with the maker if you’re unsure.':'A vegan claim doesn’t mean allergy-safe. Check the original packaging.'}</small>
- </div>;
+  {idea&&!result.supplement.length&&!result.menu.length&&!result.conflict&&<p>{idea.tip}</p>}
+  <small>{textile&&!traces.length?'Tags can omit adhesives, dyes and trims. Check with the maker if you’re unsure.':
+    beauty&&!traces.length?'A vegan ingredient claim doesn’t establish animal-testing practices.':
+    'A vegan claim doesn’t mean allergy-safe. Check the original packaging.'}</small>
+ </>;
 }
 
-function Alternatives({result}){
+function Alternatives({result,mode,prefs}){
  const policy=useCatalog();
- const choices=veganMatches(result,policy);
+ if(result.supplement.length||result.menu.length||result.codes.length)return null;
+ if(mode==='company'&&!prefs.length){
+  const lead=shoppingLead(result.text,result.brand,result.item||undefined,policy);
+  return lead?<div className="vg-options"><ProductLead lead={lead} brand={result.brand}/></div>:null;
+ }
+ const fabric=mode==='materials';
+ const candidates=veganMatches(result,policy).filter(({product:p})=>{
+  if(fabric&&(p.category!=='apparel'||!p.material_claims.some(t=>/100% (?:organic )?(?:cotton|linen|hemp)/i.test(t))))return false;
+  return true;
+ });
+ const choices=candidates.map(row=>profileOption(row,prefs)).filter(Boolean);
  const query=result.item||(!result.conflict&&replacementIdea(result)?.query);
  const links=shoppingLinks(query);
- return <section className="vg-options" aria-label="Vegan alternatives">
+ if(mode!=='vegan'&&!choices.length&&!links.length)return null;
+ const content=<section aria-label="Vegan alternatives">
   <div className="lens-topline">Where to look</div>
-  {choices.length>0?<><h2>Options labeled vegan</h2>
-   {choices.map(({product,proof})=><article key={product.sku_id}>
+  {choices.length>0?<><h2>{fabric?'Plant fiber options':'Options labeled vegan'}</h2>
+   {choices.map(({product,proof,note})=><article key={product.sku_id}>
     <a className="vg-product" {...external} href={product.offer_url||product.product}>{product.maker} · {product.name} ↗</a>
     {product.category==='apparel'&&<small>{product.material_claims.join(' · ')}</small>}
     <p>{proof.claim}</p>
+    {note&&<p>{note} <a href={product.product} {...external}>Ingredients ↗</a></p>}
     <div className="vg-links">
      <a {...external} href={proof.source}>{proof.scope==='line'?'Maker’s range':'Product'} claim · {proof.checked} ↗</a>
      <a {...external} href={checkLink([result.brand,product.maker].filter(Boolean).join('\n'))}>{result.brand?'Compare companies':'Check maker'} ↗</a>
@@ -136,7 +83,8 @@ function Alternatives({result}){
     <ListingEvidence product={product}/>
    </article>)}
    <small>Check the exact variant and current formula before buying. A maker’s statement can cover a whole range.</small>
-  </>:<p>{!result.item?'Include the product name in the frame to look for a closer match.':
+  </>:<p>{candidates.length?'We couldn’t verify these products against your personal flags, so we left them out.':
+    !result.item?'Include the product name in the frame to look for a closer match.':
     policy?.items?'We couldn’t find a close match with a documented vegan claim in the current catalog.':''}</p>}
   <CatalogMessage/>
   <div className="vg-links vg-find">
@@ -144,99 +92,132 @@ function Alternatives({result}){
    <a {...external} href={directory}>Vegan Trademark directory ↗</a>
   </div>
   {links.length>0&&<small>These searches use “vegan {query}”. Check claims and local stock with the shop.</small>}
-  {result.brand&&<Ownership name={result.brand}/>}
  </section>;
+ if(mode==='ingredients'||prefs.some(p=>p!=='strict'))return <details className="vg-options vg-compare" open={choices.some(c=>c.note)||undefined}>
+  <summary>{choices.length?'Explore vegan alternatives':'Other places to look'}</summary>
+  <p>Recheck the exact product and warnings. External search results haven’t been checked against your preferences.</p>
+  {content}
+ </details>;
+ return <div className="vg-options">{content}</div>;
 }
 
-export default function VeganScan({onExit,start=false,initialText=''}){
+const sources=[...veganSources,...ingredientSources,...materialSources,...contextSources,
+ {label:'FDA · animal testing claims',url:'https://www.fda.gov/cosmetics/cosmetics-labeling-claims/cruelty-freenot-tested-animals'},
+ {label:'CPSC · public recall data',url:'https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information'}];
+
+export default function VeganScan({onExit,start=false,initialText='',mode:initialMode,profiles}){
+ const [mode,setMode]=useState(initialMode);
+ const [prefs,setPrefs]=useState(readRules);
  const [live,setLive]=useState(start);
- const [sample]=useState(()=>Object.keys(sampleLabels).find(k=>k.toLowerCase()===new URLSearchParams(location.search).get('sample')));
- const [result,setResult]=useState(()=>initialText?checkLabel(initialText):!start&&sample?checkLabel(sampleLabels[sample]):null);
+ const [sample]=useState(()=>Object.keys(samples).find(k=>k.toLowerCase()===new URLSearchParams(location.search).get('sample')));
+ const [result,setResult]=useState(()=>{
+  const text=initialText||(!start&&samples[sample]);
+  return text?labelResult(text,profiles):null;
+ });
  const [source,setSource]=useState(initialText?'Selection':!start&&sample?'Sample · '+sample:'');
  const [status,say]=useState(''),[busy,setBusy]=useState(false);
  const upload=useRef(null),ticket=useRef(0),top=useRef(null);
  useEffect(()=>()=>{ticket.current++;cancelRead()},[]);
  useEffect(()=>{
-  if(!live&&source&&source!=='Edited label'&&top.current.getBoundingClientRect().top<0)
+  if(source!=='Edited label'&&top.current.getBoundingClientRect().top<0)
    top.current.scrollIntoView({block:'start'});
- },[source,live]);
+ },[source,live,mode]);
+ function select(next){
+  if(live&&next!==mode)setResult(null);
+  setMode(next);
+  const url=new URL(location.href);
+  if(Object.hasOwn(modes,url.searchParams.get('mode'))){
+   url.searchParams.set('mode',next);history.replaceState(null,'',url);
+  }
+ }
  function clear(){
   ticket.current++;cancelRead();setResult(null);setBusy(false);setSource('');say('');
+  const url=new URL(location.href);
+  if(url.searchParams.has('sample')){url.searchParams.delete('sample');history.replaceState(null,'',url)}
  }
  function begin(){clear();setLive(true)}
  function finish(message){setLive(false);setSource('Camera');say(message)}
  function show(text,from){
-  setResult(text.trim()?checkLabel(text):null);say('');setSource(from);
+  setResult(text.trim()?{...labelResult(text,profiles),text}:null);
+  setSource(from);say('');
  }
- async function photo(event){
-  const file=event.target.files?.[0];event.target.value='';
-  if(!file)return;
-  clear();
-  if(file.size>32*1024*1024||/svg|html|pdf/i.test(file.type)||/\.(svgz?|html?|pdf)$/i.test(file.name)){
+ async function still(frame,file){
+  setLive(false);clear();
+  if(file&&(file.size>32*1024*1024||/svg|html|pdf/i.test(file.type)||/\.(svgz?|html?|pdf)$/i.test(file.name))){
    say('Choose a JPEG, PNG or WebP photo up to 32 MB.');return;
   }
-  const id=ticket.current;
-  const url=URL.createObjectURL(file);
+  const id=ticket.current,url=file&&URL.createObjectURL(file);
   const current=()=>ticket.current===id;
-  setBusy(true);say('Opening photo…');
+  setBusy(true);say(file?'Opening photo…':'Reading the still…');
   try{
-   const image=new Image();image.src=url;
-   await image.decode();
+   if(file){
+    const image=new Image();image.src=url;
+    await image.decode();
+    if(!current())return;
+    frame=getCrop(image,{x:0,y:0,w:1,h:1},2560);
+   }
+   const {text,code,mark}=await readFrame(frame,profiles,line=>{if(current())say(line)},true);
    if(!current())return;
-   const text=await readVeganText(image,line=>{if(current())say(line)});
-   if(!current())return;
-   if(text)show(text,'Photo');
-   else say('No text found. Try a clear, close photo of the ingredients or fabric tag.');
+   if(text||mark||code){
+    setResult(labelResult(text,profiles,code,mark));setSource(file?'Photo':'Still');say('');
+   }else say('No text or code found. Tilt to reduce glare, move closer and try again.');
   }catch{if(current())say('Couldn’t read that image. Choose another photo or paste the label.')}
-  finally{URL.revokeObjectURL(url);if(current())setBusy(false)}
+  finally{if(url)URL.revokeObjectURL(url);if(current())setBusy(false)}
  }
- return <section className="vg" aria-label="Vegan mode">
+ const {title,guide,label}=modes[mode];
+ return <section className="vg" aria-label={label+' mode'}>
   <div className="vg-nav" ref={top}>
-   <span><Leaf/> Vegan mode</span>
    <button type="button" className="lens-link" onClick={onExit}>← Back to scanner</button>
+   <ScanProfile prefs={prefs} onChange={setPrefs}/>
   </div>
+  <LensBar mode={mode} select={select}/>
   <div className={'vg-grid'+(result&&!live?' vg-finished':'')}>
    <section className="vg-input">
-    {!live&&<><h1>Is it vegan?</h1>
-     <p>Point at the ingredients or fabric tag. The camera reads the label and stops when it gets a consistent result.</p>
+    {!live&&<><h1>{title}</h1>
+     <p>{guide} Hold steady for automatic results.</p>
      <div className="lens-actions">
-      <button type="button" className="lens-btn vg-start" disabled={busy} onClick={begin}><Leaf/>{result?'Scan next item':'Start live scan'}</button>
+      <button type="button" className="lens-btn vg-start" disabled={busy} onClick={begin}>
+       {mode==='vegan'&&<Leaf/>}{result?'Scan next item':'Start live scan'}
+      </button>
       <button type="button" className="lens-btn" disabled={busy} onClick={()=>upload.current.click()}>Choose photo</button>
-      <input hidden ref={upload} type="file" aria-label="Choose a label photo" accept="image/*" onChange={photo}/>
+      <input hidden ref={upload} type="file" aria-label="Choose a label photo" accept="image/*"
+       onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)still(null,file)}}/>
       {(result||busy)&&<button type="button" className="lens-link" onClick={clear}>{busy?'Cancel':'Clear'}</button>}
      </div>
      {status&&<p role="status" className="vg-status">{status}</p>}
     </>}
-    {live&&<><p>Fill the frame with one label. Hold it steady.</p><Camera update={setResult} finish={finish}/></>}
+    {live&&<><p>{guide}</p><Camera mode={mode} profiles={profiles} update={setResult} finish={finish} onStill={still}/></>}
     {!live&&!busy&&!result&&<div className="vg-examples">
      <div className="lens-kicker">Try a sample label</div>
      <div className="lens-actions">
-      {Object.entries(sampleLabels).map(([key,text])=><button type="button" key={key} className="lens-btn" onClick={()=>show(text,'Sample · '+key)}>{key}</button>)}
+      {examplesByMode[mode].map(key=><button type="button" key={key} className="lens-btn" onClick={()=>show(samples[key],'Sample · '+key)}>{key}</button>)}
      </div>
     </div>}
-    {!live&&!busy&&<details className="vg-read" open={source.startsWith('Sample')||source==='Edited label'||undefined}>
+    {!live&&!busy&&<details className="vg-read" open={source==='Edited label'||undefined}>
      <summary>{result?source+' · Check or correct the text':'Paste a label instead'}</summary>
      <textarea maxLength={10000} aria-label="Label text" rows={5} placeholder="Ingredients or materials" spellCheck="false"
-       value={result?.text||''} onChange={e=>{const text=e.target.value;setResult(text?{...checkLabel(text),text}:null);setSource('Edited label');say('')}}/>
+       value={result?.text||''} onChange={e=>show(e.target.value,'Edited label')}/>
     </details>}
-    <small>English labels · Camera and photo processing stay on this device.</small>
+    <small>English labels · Photos and label text stay on this device.</small>
    </section>
    <div className="vg-output">
-    {result?<><Verdict result={result} live={live}/>{!live&&<Alternatives result={result}/>}</>:
+    {result?<><LabelCard result={result} mode={mode} prefs={prefs} live={live}><Verdict result={result}/></LabelCard>
+      {!live&&<Alternatives result={result} mode={mode} prefs={prefs}/>}</>:
      <div className="vg-placeholder">
-      <div className="lens-kicker">What to show</div>
-      <h2>One product at a time</h2>
-      <p><b>Food</b> · Ingredients and the “contains” line</p>
-      <p><b>Clothing</b> · Shell, lining, filling and trim</p>
-      <p><b>Beauty &amp; home</b> · Ingredients or material list</p>
+      <div className="lens-kicker">Scan tips</div>
+      <h2>One label, four views</h2>
+      <p>Switch views to check the same label without another photo.</p>
+      <p>For shiny wrappers or curved bottles, tilt away from glare. Hold a single section flat and tap <b>Snap still</b>.</p>
+      <p>For a barcode, include the printed numbers.</p>
      </div>}
    </div>
   </div>
   <details className="lens-help">
-   <summary>How Vegan mode works &amp; sources</summary>
-   <p>English text recognition can miss words. We flag common animal sources, identify ingredients with several possible origins and separate trace warnings. A clear scan can still miss glues, processing aids or animal testing. This check cannot verify allergy safety or certify a product.</p>
-   <p>Product links require a documented vegan claim plus the regular maker, availability and screening checks. Similarity and ethical performance aren’t guaranteed. External searches may include unreviewed products.</p>
-   {veganSources.map(({label,url})=><p key={url}><a {...external} href={url}>{label} ↗</a></p>)}
+   <summary>How the scanner works &amp; sources</summary>
+   <p>English text recognition can miss words. We flag selected animal sources, ingredients with several possible origins and trace warnings. Labels may omit processing aids, glues or testing. A scan cannot certify a product or verify allergy safety, medication doses or supplement claims.</p>
+   <p>Vegan options require a maker claim and current catalog checks. Other restrictions and local inventory are unverified. External searches can include unreviewed products.</p>
+   <p>Where supported, your browser reads the barcode image. Printed digits also work. Only exact product codes in selected US CPSC notices are compared. The scanner cannot rule out a recall or confirm lot coverage.</p>
+   {sources.map(({label,url})=><p key={label}><a {...external} href={url}>{label} ↗</a></p>)}
   </details>
  </section>;
 }

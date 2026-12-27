@@ -15,7 +15,15 @@ Take a photo of anything. Tap what you want to know about. EthicalAlt identifies
 5. If the brand isn't in the database, local independent alternatives near you are surfaced instead
 6. Every investigation generates a cryptographically signed receipt
 
-## Vegan mode
+## Live label scanner
+
+Choose Company, Vegan, Ingredients or Materials on [the scanner](https://ethicalalt-production.up.railway.app/scan). Switch views on the same result or take a full-frame still when a label is curved or reflective. Camera images and OCR text stay local. My scan profile stores only selected rule keys in the browser. Copying a maker question writes a short prompt to the clipboard and never sends it.
+
+The scanner translates selected English terms, including allergen and trace wording, personal care ingredients, fiber percentages, care instructions and origin statements. Menu, drink and supplement notes suggest questions and public directories. No reading establishes safety, testing, a dosage or certification. Alternative products must pass the existing catalog checks. Personal food and household exclusions also require supporting evidence.
+
+The catalog service adds a limited barcode index to its ordinary response. It reuses structured product codes from the last complete CPSC annual window and refreshes alongside the existing checks. The scanner validates printed digits or uses the browser’s barcode reader where available, then compares product codes locally. A possible match links to the specific CPSC notice for manual model and lot verification. Missing codes, incomplete coverage and stale data cannot establish safety. Food and drug recall checks link to FDA notices separately.
+
+### Vegan mode
 
 Select **Vegan mode** on the scanner to open the camera, or visit [the label checker](https://ethicalalt-production.up.railway.app/scan?mode=vegan) to try a sample, photo or pasted label. English OCR runs locally. Repeated views can identify a product type for shopping. Only printed evidence informs the label check. A missing animal term never counts as a vegan claim. Cross-contact warnings are shown separately. This tool cannot certify production practices, testing or allergy safety.
 

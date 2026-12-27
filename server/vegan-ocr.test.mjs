@@ -80,3 +80,19 @@ test('stop interrupts the worker, drops queued photos and allows an immediate re
   assert.equal(calls.closed,1);
   assert.equal(calls.opened,2);
 });
+
+test('snap still keeps a frozen full-resolution frame after camera cancellation',async t=>{
+ const calls=mockBrowser(t,c=>{
+  assert.equal(c.width,2304);
+  assert.equal(c.height,1296);
+  return {text:'Ingredients: salt. May contain milk.',confidence:96};
+ });
+ const frame={width:2304,height:1296,getContext(){}};
+ const live=readVeganText(video);
+ cancelRead();
+ await assert.rejects(live,/Photo changed|interrupted/);
+ assert.equal(await readVeganText(frame),'Ingredients: salt. May contain milk.');
+ // The initial live tick takes one snapshot. The frozen tap must not draw
+ // from the camera again after the stream has stopped.
+ assert.deepEqual(calls.draws,[[video,0,0,1920,1080,0,0,1440,810]]);
+});
