@@ -10,7 +10,7 @@ const product={id:12,handle:'tee',available:true,price:800,description:'store te
  options:[{position:1,name:'Color'}],variants:[
   {id:20,available:true,options:['Red']},{id:21,available:false,options:['Blue']}]};
 const notice={RecallDate:'2026-12-20T00:00:00',RecallNumber:'9988',Title:'West Example recalls winter coats',
- Products:[{Name:'Red coat'}],ProductUPCs:[{UPC:'012345678901'}],URL:'https://www.cpsc.gov/Recalls/2026/coats'};
+ Products:[{Name:'Red coat'}],ProductUPCs:[{UPC:'012345678905'}],URL:'https://www.cpsc.gov/Recalls/2026/coats'};
 const food={report_date:'20261220',recall_number:'F-1000-2026',event_id:'10550',
  recalling_firm:'West Example',product_description:'Boxed granola'};
 const packets=(results,skip=0,total=results.length)=>({meta:{results:{skip,total}},results});
@@ -98,7 +98,7 @@ test('CPSC uses product and maker together or exact UPC, without inheriting anot
  let request;
  const items=[base,{...base,sku_id:'coat',name:'Winter coat'},
   {...base,sku_id:'other',maker:'North Example',name:'Winter coat'},
-  {...base,sku_id:'upc',maker:'Different maker',upc:'012345678901'}];
+  {...base,sku_id:'upc',maker:'Different maker',upc:'012345678905'}];
  const data=await run(items,()=>html(404),url=>{request=url;return json([notice])});
  assert.equal(request.searchParams.get('RecallDateStart'),'2025-12-27');
  assert.equal(data.coat.recall,'review');
@@ -235,7 +235,7 @@ test('stock work is agency-independent and emits each SKU once, including failed
 
 test('one agency rate limit stops its historical pass without suppressing the other feed',async()=>{
  const calls=[];
- const data=await checkRecalls([coat,{...bar,sku_id:'food'},{...bar,sku_id:'code',upc:'012345678901',name:''}],
+ const data=await checkRecalls([coat,{...bar,sku_id:'food'},{...bar,sku_id:'code',upc:'012345678905',name:''}],
   {now,spacingMs:0,fetcher:async raw=>{
    const url=new URL(raw);
    calls.push(url.hostname);
@@ -270,7 +270,7 @@ test('only complete current CPSC responses contribute structured UPCs to the sca
  }});
  assert.equal(snapshots.length,1);
  assert.equal(snapshots[0].latest,'2026-12-21');
- assert.deepEqual(snapshots[0].notices,[{upcs:['012345678901'],title:notice.Title,
+ assert.deepEqual(snapshots[0].notices,[{upcs:['012345678905'],title:notice.Title,
   url:notice.URL,date:'2026-12-20',number:'9988'}]);
  for(const invalid of [[],[notice,notice],[{...notice,URL:'https://example.org'}]]){
   await checkRecalls([base],{...options,includeHistory:false,fetcher:async()=>json(invalid)});
@@ -286,4 +286,43 @@ test('public scanner snapshots omit private crawler metadata and retain the obse
  assert.equal(data.fda.pending,6);
  assert.ok(!('checked_pages' in data.fda));
  assert.ok(!('failed' in data.fda));
+});
+
+test('correct the three reviewed CPSC discrepancies on refresh, scoped to the original cases',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const seed=JSON.parse(readFileSync(new URL('./consumer-codes.json',import.meta.url)));
+ const row=(id,upcs,description,title)=>{
+  const n=seed.notices.find(x=>x.number===id);
+  return {...notice,RecallDate:n.date,RecallNumber:id,URL:n.url,Title:title||n.title,
+   ProductUPCs:upcs.map(UPC=>({UPC})),Description:description};
+ };
+ const pools=['191127003606','191127003613','191127003804'];
+ const rows=[
+  row('26419',[...pools,'822843828494'],'RGV3-366-N UPC 822843820023'),
+  row('26227',pools,'Blue Bay pools','Hobby Lobby Recalls Giraffe and Llama Plush Toys'),
+  row('26386',['860012923930'],'Watermelon 860012913930'),
+  {...notice,ProductUPCs:[{UPC:pools[0]},{UPC:'860012923930'}],Description:'860012913930'}
+ ];
+ let snapshot;
+ const scans=await checkRecalls([{...base,upc:'822843820023'}],{now,spacingMs:0,
+  includeHistory:false,fetcher:async()=>json(rows),onConsumerCodes:s=>{snapshot=s}});
+ assert.equal(scans.tee.recall,'review');
+ const get=id=>snapshot.notices.find(n=>n.number===id);
+ assert.deepEqual(get('26419').upcs,['822843828494','822843820023']);
+ assert.match(get('26227').title,/Blue Bay/);
+ assert.deepEqual(get('26227').upcs,pools);
+ assert.deepEqual(get('26386').upcs,['860012913930']);
+ assert.deepEqual(get('9988').upcs,[pools[0]]);
+});
+
+test('every bundled CPSC code resolves to its own public notice',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {recallResults}=await import('../../client/src/utils/recallLens.js');
+ const {labelResult}=await import('../../client/src/utils/labelLens.js');
+ const consumerCodes=JSON.parse(readFileSync(new URL('./consumer-codes.json',import.meta.url)));
+ const hits=code=>recallResults(labelResult('UPC '+code),{consumerCodes}).matches.map(m=>m.number);
+ for(const n of consumerCodes.notices)for(const code of n.upcs)assert.ok(hits(code).includes(n.number),code);
+ assert.deepEqual(hits('191127003613'),['26227']);
+ assert.deepEqual(hits('822843820023'),['26419']);
+ assert.deepEqual(hits('860012913930'),['26386']);
 });

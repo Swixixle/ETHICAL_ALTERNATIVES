@@ -5,6 +5,7 @@
 // Food: https://open.fda.gov/apis/food/enforcement/example-api-queries/
 import {createHash} from 'node:crypto';
 import {get} from 'node:https';
+import {printedCodes} from '../../client/src/utils/labelMaterials.js';
 // Compare the fields that determined approval across the feed and the live
 // Ajax response. Exclude price, stock and presentation order from the digest.
 export function specification(p){
@@ -188,6 +189,30 @@ async function agencyData(url,ctx){
  if(status!==200)throw Error('Agency unavailable');
  return data;
 }
+// Reviewed against the published CPSC tables on 2026-12-27. The structured
+// feed and official notices disagree on these specific fields. Never guess
+// missing digits or reuse these corrections on another notice.
+function reviewedCpsc(row,href,date){
+ const id=String(row.RecallNumber),path=new URL(href).pathname;
+ const codes=new Set((row.ProductUPCs||[]).map(u=>String(u.UPC)));
+ const printed=new Set(String(row.Description||'').match(/\b\d{12,14}\b/g)||[]);
+ let title=row.Title;
+ if(id==='26386'&&date==='2026-04-09'&&path.startsWith('/Recalls/2026/Vitaquest-International-Recalls-Multiple-Iron-Supplement-')){
+  // Bari Life Watermelon, 60 count. All four lots use the same UPC.
+  if(codes.delete('860012923930')&&printed.has('860012913930'))codes.add('860012913930');
+ }
+ if(id==='26419'&&date==='2026-04-16'&&path==='/Recalls/2026/Free-Standing-Professional-Gas-Ranges-Recalled-Due-to-Risk-of-Burn-Hazard-Manufactured-by-Fisher-and-Paykel'){
+  // The feed includes three pool UPCs from 26-227 but omits RGV3-366-N.
+  for(const code of ['191127003606','191127003613','191127003804'])codes.delete(code);
+  if(printed.has('822843820023'))codes.add('822843820023');
+ }
+ if(id==='26227'&&date==='2026-01-29'&&path==='/Recalls/2026/Sunneday-and-Blue-Bay-Above-Ground-Pools-48-Inches-and-Taller-Recalled-Due-to-Drowning-Hazard-Manufactured-by-Starmatrix-Group'&&
+    title.startsWith('Hobby Lobby Recalls Giraffe and Llama')){
+  title='Sunneday and Blue Bay above-ground pools 48 inches and taller · Starmatrix Group';
+ }
+ const upcs=[...codes].filter(c=>/^\d{12,14}$/.test(c)&&printedCodes(c).includes(c));
+ return {title,upcs};
+}
 async function loadCpsc(since,day,ctx){
  const url=new URL(cpsc);
  url.search=new URLSearchParams({format:'json',RecallDateStart:since,RecallDateEnd:day});
@@ -202,9 +227,10 @@ async function loadCpsc(since,day,ctx){
   seen.add(r.RecallNumber);
   const link=approved(r.URL,['https://www.cpsc.gov','https://cpsc.gov']);
   if(!link)throw Error('Unexpected notice URL');
-  const product=[r.Title,...r.Products.map(p=>p.Name)].join(' ');
+  const {title,upcs}=reviewedCpsc(r,link.href,date);
+  const product=[title,...r.Products.map(p=>p.Name)].join(' ');
   return {...notice([product,...(r.Manufacturers||[]).map(m=>m.Name)].join(' '),product,
-   (r.ProductUPCs||[]).map(u=>u.UPC),link.href,date,String(r.RecallNumber)),title:r.Title};
+   upcs,link.href,date,String(r.RecallNumber)),title};
  });
 }
 async function loadFood(since,day,ctx){
@@ -304,11 +330,10 @@ export async function checkRecalls(items,{fetcher=globalThis.fetch,timeoutMs=100
    const rows=await load(from,to,ctx).catch(()=>null);
    if(!rows)return;
    rows.sort((a,b)=>b.date.localeCompare(a.date));
-   // Share only explicitly listed consumer-product barcodes from a complete
-   // yearly response. Never infer a code from free text or an FDA event.
+   // Share only validated codes from a complete yearly CPSC response.
    if(agency==='cpsc'&&!history&&onConsumerCodes){
     const notices=rows.map(r=>({
-     upcs:[...r.upcs].filter(v=>/^\d{12,14}$/.test(v)),title:String(r.title).slice(0,240),
+     upcs:[...r.upcs],title:String(r.title).slice(0,240),
      url:r.url,date:r.date,number:r.event
     })).filter(r=>r.upcs.length);
     onConsumerCodes({since,until:day,checked_at:stamp,latest:rows[0].date,notices});
