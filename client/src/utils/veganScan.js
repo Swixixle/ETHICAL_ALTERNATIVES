@@ -33,7 +33,6 @@ const types=[
  ['ice cream',/\b(?:ice cream|gelato)\b/],['yogurt',/\byogh?urt\b/],['protein bar',/\bprotein bars?\b/],
  ['pizza',/\bpizza\b/],['mac and cheese',/\bmac(?:aroni)? (?:and )?cheese\b/],
  ['marshmallows',/\bmarshmallows?\b/],['candy',/\b(?:candy|candies)\b/],
- ['milk alternative',/\b(?:oat|soya?|almond|coconut|rice) (?:drink|beverage)\b/],
  ['protein powder',/\bprotein powder\b/],['cookies',/\b(?:cookies?|biscuits?)\b/],
  ['gummies',/\bgumm(?:y|ies)\b/],['cereal',/\b(?:cereal|granola)\b/],
  ['tortilla chips',/\b(?:(?:nacho|tortilla|corn) chips?|doritos)\b/],['potato chips',/\bpotato chips?\b/],
@@ -44,6 +43,9 @@ const types=[
  ['chocolate spread',/\bchocolate (?:nut )?spread\b/],['chocolate chips',/\bchocolate chips?\b/],
  ['butter alternative',/^(?:(?:organic|salted|unsalted|sweet cream|dairy) )*butter$/],
  ['chocolate',/\bchocolate\b/],['cola',/\bcola\b/],['cheese',/\b(?:cheese|cheddar|mozzarella)\b/],
+ ['oat milk',/\boat (?:milk|drink|beverage)\b/],['soy milk',/\bsoya? (?:milk|drink|beverage)\b/],
+ ['almond milk',/\balmond (?:milk|drink|beverage)\b/],['rice milk',/\brice (?:milk|drink|beverage)\b/],
+ ['coconut drink',/\bcoconut (?:drink|beverage)\b/],
  ['mayonnaise',/\b(?:mayonnaise|mayo)\b/],['burger',/\bburgers?\b/],['sausage',/\bsausages?\b/],
  ['bread',/\bbread\b/],['plant milk',/^(?:(?:whole|skim|oat|soy|almond|cows|dairy|organic) )*milk$/]
 ];

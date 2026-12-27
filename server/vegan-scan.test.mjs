@@ -26,6 +26,9 @@ test('sample labels separate direct ingredients, uncertain origins and trace war
   assert.equal(replacementIdea(shampoo),null);
 
   const oats=checkLabel(sampleLabels['Oat drink']);
+  assert.equal(oats.item,'oat milk');
+  assert.equal(checkLabel('Oat milk chocolate').item,'chocolate');
+  assert.equal(new URL(shoppingLinks(oats.item)[1][1]).searchParams.get('query'),'vegan oat milk near me');
   assert.equal(oats.analysis.status,'claimed');
   assert.deepEqual(oats.analysis.traces,['milk']);
   assert.deepEqual(oats.analysis.hits,[]);

@@ -137,7 +137,7 @@ function Alternatives({result}){
    </article>)}
    <small>Check the exact variant and current formula before buying. A maker’s statement can cover a whole range.</small>
   </>:<p>{!result.item?'Include the product name in the frame to look for a closer match.':
-    policy?.items?'No current '+result.item+' alternative with a documented vegan claim in this catalog.':''}</p>}
+    policy?.items?'We couldn’t find a close match with a documented vegan claim in the current catalog.':''}</p>}
   <CatalogMessage/>
   <div className="vg-links vg-find">
    {links.map(([label,url])=><a className="lens-btn" key={url} {...external} href={url}>{label} ↗</a>)}
