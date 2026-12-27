@@ -1,5 +1,6 @@
 // Name resolution is conservative. Never assign a parent’s agency action to an
 // alias or build a corporate group out of unrelated, unverified archive fields.
+import {isPublished} from './attribution.js';
 import {ownershipEvidence} from './ownershipEvidence.js';
 const key=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'')
  .replace(/&/g,'and').replace(/[^\p{L}\p{N}]/gu,'');
@@ -48,7 +49,7 @@ function screenOne(input,profiles,data){
   }
  }
  const issuer=data.filings[filingId];
- const findings=data.findings.filter(f=>directId&&f.slug===directId&&
+ const findings=data.findings.filter(f=>directId&&isPublished(f)&&f.entity_id===directId&&
   (directId!=='google'||family?.brand==='Google'));
  const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':profile?'archive':suggestions.length?'possible':'missing';
  const display=family?.brand||profile?.name||issuer?.name||input;
@@ -71,6 +72,6 @@ export function checkCompanies(names,profiles,data){
 export function watchSignature(row){
  // Ignore a refresh that retrieved the same documents. Track substantive changes.
  return JSON.stringify([row.state,row.group,row.family?.note,row.family?.events,row.family?.sources,
-  row.issuer?.docs.map(d=>d.accession),row.findings.map(f=>[f.url,f.status,f.summary]),
+  row.issuer?.docs.map(d=>d.accession),row.findings.map(f=>[f.attribution_key,f.url,f.disposition,f.status,f.summary]),
   row.profile?.parent,row.profile?.versions,row.profile?.sourceCount]);
 }

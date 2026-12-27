@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w ethicalalt-server\" \"npm run dev -w ethicalalt-client\"",
     "build": "npm run build -w ethicalalt-client",
-    "start": "npm run start -w ethicalalt-server"
+    "start": "npm run start -w ethicalalt-server",
+    "attribution:dry": "node server/attribution/dry-run.mjs",
+    "test:attribution": "node --test server/attribution/*.test.mjs server/check-tests.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

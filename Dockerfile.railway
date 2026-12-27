@@ -19,7 +19,8 @@ COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/
 COPY server/evidence.mjs server/filings.mjs server/filings-seed.json ./server/
 COPY server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs ./server/
-RUN node --test server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs
+COPY server/attribution/*.mjs server/attribution/cohort.json ./qa/attribution/
+RUN node --test qa/attribution/*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
     /opt/ocr/node_modules/tesseract.js/dist/tesseract.min.js \
     /opt/ocr/node_modules/tesseract.js/dist/worker.min.js \
@@ -41,7 +42,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server
 COPY --from=build /app/db ./db
 COPY --from=build /app/client/package.json ./client/
-COPY --from=build /app/client/src/utils/ownershipEvidence.js /app/client/src/utils/verifiedFindings.js ./client/src/utils/
+COPY --from=build /app/client/src/utils/ownershipEvidence.js /app/client/src/utils/verifiedFindings.js /app/client/src/utils/attribution.js ./client/src/utils/
 COPY --from=build /app/client/dist ./client/dist
 USER node
 CMD ["node","server/railway.mjs"]

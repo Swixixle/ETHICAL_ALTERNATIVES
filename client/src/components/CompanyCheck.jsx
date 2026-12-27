@@ -44,8 +44,8 @@ function Case({row,select}){
   {state==='missing'&&<p>We don’t have a reliable match. Ask for the registered company name and country before proceeding.</p>}
   {state==='possible'&&<p>These archive entries may be related. Verify the identity before using their records.</p>}
   {suggestions.map(s=><a className="pr-link" key={s.slug} {...outside} href={'/black-book/'+s.slug}>{s.name} · archive ↗</a>)}
-  {findings.map(f=><section className="pr-action" key={f.url}>
-   <small>{day(f.date)} · {f.entity} · {f.topic}</small>
+  {findings.map(f=><section className="pr-action" key={f.attribution_key}>
+   <small>{day(f.date)} · {f.entity} · {f.actor_role.replaceAll('_',' ')} · {f.topic}</small>
    <h4>{f.status}</h4>
    <p>{f.summary}</p>
    <a className="pr-link" href={f.url} {...outside}>{f.reference} ↗</a>

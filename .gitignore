@@ -31,3 +31,6 @@ server/data/ussc_commission_datafiles/fy2024/
 # local Claude Code settings
 .claude/
 server/.claude/
+
+# Local role-check receipts, never bundled with the public site
+server/attribution/private/

@@ -32,7 +32,7 @@ export async function copyBrief({rows,shared},query){
    lines.push('Group · '+r.group,r.family.note,...r.family.sources.map(s=>s.url));
   }else if(r.profile)lines.push('Archive only for ownership · '+(r.profile.parent||'unknown'));
   else lines.push('Identity or ownership unconfirmed. Ask for the registered name.');
-  for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.status,f.summary,f.url);
+  for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.actor_role.replaceAll('_',' ')+' · '+f.status,f.summary,f.url);
   if(r.issuer){
    const filing=r.issuer.docs[0];
    lines.push(r.issuer.name+' · '+filing.date+' · '+filing.form,filing.url);

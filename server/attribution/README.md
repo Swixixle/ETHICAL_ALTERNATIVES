@@ -1,0 +1,47 @@
+# Party attribution
+
+Run from the repository root with Node 20 or later. The archive contains
+one folder per research subject with a regulatory_and_legal.json file.
+
+    npm run attribution:dry -- /path/to/deep_research_output /private/review-folder
+    npm run test:attribution
+    EA_ATTRIBUTION_ARCHIVE=/path/to/deep_research_output npm run test:attribution
+
+The optional destination must be outside this checkout. The command writes
+ledger.json, review-queue.json and review.html. It does not fetch sources,
+modify the raw archive or publish. The private full replay test also needs
+the local role checks described below.
+
+## How to read the output
+
+- Each fixture in cohort.json stores an audit number, archive locator
+  (subject, one-based round and incident), SHA-256 of the saved top-level
+  fields in key order, and original triage rule. Maintain audit numbers as
+  immutable IDs. An edited or new input receives no prior clearance.
+- Alias lookup identifies a candidate. Dated SEC observations are a separate
+  estimate of the ownership window. They do not establish continuous control.
+  A partial date must fit completely inside one supported window. The party's
+  own date span refers to its role in the event.
+- Role extraction is restricted to the screened cohort. The source hint,
+  agency name and docket-wide amount never confer responsibility. Multiple
+  parties, unknown roles, stale names and missing dates stay in the queue.
+  Drafts still need a primary document and individual review.
+- Internal role receipts live in the ignored private/ directory. The Amazon
+  checks are indexed by archived URL within eight exact fingerprints.
+  Additional checks use the immutable audit number plus source URL. A missing
+  receipt withholds the checked role. Neither file is part of the app image.
+- The archive ID preserves provenance. Separate entries can describe the
+  same action. Only merge event IDs when the source establishes the match,
+  as with SEC 2023-4. Never sum figures across entries.
+
+## Publication
+
+There is no automatic promotion or scoring. Review the named party, role,
+event date and status, then check the controlling primary document and
+pinpoint. Confirm any amount separately for that party, distinguishing
+penalties from restitution, refunds, awards and proposed sums. Record only
+that party's summary in the manually reviewed event list in
+client/src/utils/verifiedFindings.js. Use the same event ID for all parties
+and an independent entity ID for each. Public records require both event
+and party verification. A claimant, witness, regulator, beneficiary or victim
+is excluded from adverse findings. Re-run the tests before release.
