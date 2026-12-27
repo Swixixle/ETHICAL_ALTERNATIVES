@@ -3,6 +3,17 @@
 // Shopify Ajax Product API: https://shopify.dev/docs/api/ajax/reference/product
 // CPSC: https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information
 // Food: https://open.fda.gov/apis/food/enforcement/example-api-queries/
+import {createHash} from 'node:crypto';
+import {get} from 'node:https';
+// Compare the fields that determined approval across the feed and the live
+// Ajax response. Exclude price, stock and presentation order from the digest.
+export function specification(p){
+ const text=p.body_html??p.description;
+ if(!p.title||!p.vendor||!text||!Array.isArray(p.options)||!Array.isArray(p.variants))return;
+ const canonical=[p.handle,p.title,p.vendor,text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),
+  p.options.map(o=>o.name),p.variants.map(v=>[String(v.id),v.title]).sort()];
+ return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+}
 const cpsc='https://www.saferproducts.gov/RestWebServices/Recall';
 const fda='https://api.fda.gov/food/enforcement.json';
 const unknown={availability:'unknown',link:'unknown'};
@@ -25,10 +36,23 @@ function approved(value,origins){
 // Never follow merchant redirects to third parties or fetch arbitrary links
 // returned in agency data. For ordinary HTML only response headers are needed.
 async function read(url,limit,ctx){
- const response=await ctx.fetcher(url.href,{
+ const options={
   method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(ctx.timeoutMs),
   headers:{Accept:limit?'application/json':'text/html','User-Agent':'EthicalAlt catalog monitor/1.0 (+https://ethicalalt-production.up.railway.app/)'}
- });
+ };
+ let response;
+ try{response=await ctx.fetcher(url.href,options)}
+ catch(error){
+  // Some Shopify HTML responses carry large preload and cookie headers.
+  // Allow a bounded second read only for this public URL, never redirects.
+  if(limit||error.cause?.code!=='UND_ERR_HEADERS_OVERFLOW'||ctx.fetcher!==globalThis.fetch)throw error;
+  return new Promise((resolve,reject)=>{
+   const request=get(url,{signal:options.signal,headers:options.headers,maxHeaderSize:65536},res=>{
+    resolve({status:res.statusCode,location:res.headers.location});res.destroy();
+   });
+   request.on('error',reject);
+  });
+ }
  const {status}=response;
  const stop=async()=>{try{await response.body?.cancel()}catch{}};
  if(!limit||status!==200){
@@ -107,7 +131,7 @@ async function checkSite(entries,ctx,output){
     const product=new URL(live.pathname.match(route)[1]+'/products/'+match[2]+'.js',url.origin);
     const {data}=await request(product,1024*1024);
     const result=shopifyResult(data,match[2]);
-    if(result)return result;
+    if(result)return {...result,specification:specification(data)};
    }catch{ /* A store may not support the Ajax API. */ }
   }
   return {...unknown,link:'reachable'};
@@ -116,11 +140,15 @@ async function checkSite(entries,ctx,output){
   const key=new URL(url);
   key.searchParams.delete('variant');
   if(!cache.has(key.href)){
-   if(blocked)continue;
-   const status=await inspect(url).catch(()=>unknown);
+   const status=blocked?unknown:await inspect(url).catch(()=>unknown);
    cache.set(key.href,status);
   }
-  Object.assign(output[item.sku_id],forVariant(cache.get(key.href),item,url));
+  const {specification:hash,...snapshot}=cache.get(key.href);
+  const status=forVariant(snapshot,item,url);
+  if((item.track_specification||item.specification)&&hash)status.specification=hash;
+  if(item.specification&&snapshot.product_id&&item.specification!==hash)status.availability='review';
+  Object.assign(output[item.sku_id],status);
+  await ctx.onStatus?.(item.sku_id,output[item.sku_id]);
  }
 }
 
@@ -129,16 +157,18 @@ const norm=s=>String(s??'').normalize('NFKD').toLowerCase().replace(/[\u0300-\u0
 const tokens=s=>norm(s).split(' ').map(w=>w.length>4?w.replace(/s$/,''):w);
 const contains=(hay,word)=>word&&(' '+hay+' ').includes(' '+word+' ');
 const generic=new Set(('and the with for organic recycled natural white black grey gray green blue red navy womens mens unisex classic original cotton wool fleece leather polyester canvas unscented organic fair trade pack set dark milk').split(' '));
-function notice(names,product,upcs,url){
- return {names:norm(names),terms:new Set(tokens(product)),upcs:new Set(upcs),url};
+function notice(names,product,upcs,url,date,event){
+ return {names:norm(names),terms:new Set(tokens(product)),upcs:new Set(upcs.map(String)),url,date,event};
 }
 function matcher(item){
- const upc=/^\d{8,14}$/.test(item.upc)?String(item.upc):null;
+ // The food enforcement data used here has no structured UPC field.
+ const upc=item.category!=='food'&&/^\d{8,14}$/.test(item.upc)?String(item.upc):null;
  const maker=norm(item.maker);
  // Co-occurrence with a shop or distributor isn't enough. A product term
  // must also match. This routes to review, never an automatic recall claim.
  const terms=tokens(item.name).filter(word=>word.length>=3&&/[a-z]/.test(word)&&
   !generic.has(word)&&!contains(maker,word));
+ if(!upc&&(maker.length<3||!terms.length))return null;
  return row=>(upc&&row.upcs.has(upc))||
   (maker.length>=3&&contains(row.names,maker)&&terms.some(word=>row.terms.has(word)));
 }
@@ -146,14 +176,21 @@ function checkDate(date,since,day){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<since||date>day||
     new Date(date).toISOString().slice(0,10)!==date)throw Error('Invalid feed window');
 }
+async function agencyData(url,ctx){
+ const {status,data}=await read(url,8*1024*1024,ctx);
+ if([401,403,429].includes(status))ctx.blocked=true;
+ if(status!==200)throw Error('Agency unavailable');
+ return data;
+}
 async function loadCpsc(since,day,ctx){
  const url=new URL(cpsc);
- url.search=new URLSearchParams({format:'json',RecallDateStart:since});
- const {data}=await read(url,8*1024*1024,ctx);
+ url.search=new URLSearchParams({format:'json',RecallDateStart:since,RecallDateEnd:day});
+ const data=await agencyData(url,ctx);
  if(!Array.isArray(data)||!data.length)throw Error('Missing CPSC result set');
  const seen=new Set();
  return data.map(r=>{
-  checkDate(r.RecallDate.slice(0,10),since,day);
+  const date=r.RecallDate.slice(0,10);
+  checkDate(date,since,day);
   if(!r.RecallNumber||!r.Title||!Array.isArray(r.Products)||seen.has(r.RecallNumber))
    throw Error('Incomplete CPSC notice');
   seen.add(r.RecallNumber);
@@ -161,7 +198,7 @@ async function loadCpsc(since,day,ctx){
   if(!link)throw Error('Unexpected notice URL');
   const product=[r.Title,...r.Products.map(p=>p.Name)].join(' ');
   return notice([product,...(r.Manufacturers||[]).map(m=>m.Name)].join(' '),product,
-   (r.ProductUPCs||[]).map(u=>u.UPC),link.href);
+   (r.ProductUPCs||[]).map(u=>u.UPC),link.href,date,String(r.RecallNumber));
  });
 }
 async function loadFood(since,day,ctx){
@@ -171,16 +208,18 @@ async function loadFood(since,day,ctx){
  for(let page=0;page<6;page++){
   const url=new URL(fda);
   url.search=new URLSearchParams({search,limit:'1000',skip:String(notices.length)});
-  const {data}=await read(url,8*1024*1024,ctx);
+  const data=await agencyData(url,ctx);
   const meta=data?.meta?.results;
-  if(!Number.isSafeInteger(meta?.total)||meta.total<1||meta.skip!==notices.length||
-   !Array.isArray(data.results)||!data.results.length)throw Error('Incomplete openFDA response');
+  if(!Number.isSafeInteger(meta?.total)||meta.total<1||meta.total>6000||meta.skip!==notices.length||
+   !Array.isArray(data.results)||!data.results.length||data.results.length>1000||
+   notices.length+data.results.length>meta.total)throw Error('Incomplete openFDA response');
   expected??=meta.total;
   if(expected!==meta.total)throw Error('Changed food result set');
   for(const r of data.results){
    // Some newly published FDA entries have an event ID but no recall number.
    // Preserve their distinct product lines and link to the whole event.
-   checkDate(r.report_date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3'),since,day);
+   const date=r.report_date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
+   checkDate(date,since,day);
    const number=/^[A-Z]+-\d+-\d+$/.test(r.recall_number);
    const search=number?'recall_number:"'+r.recall_number+'"':'event_id:'+id(r.event_id);
    const key=number?search:JSON.stringify([search,r.product_description,r.code_info]);
@@ -189,7 +228,10 @@ async function loadFood(since,day,ctx){
    seen.add(key);
    const link=new URL(fda);
    link.search=new URLSearchParams({search,limit:number?'1':'100'});
-   notices.push(notice(r.recalling_firm+' '+r.product_description,r.product_description,[],link.href));
+   // FDA food lines can share an enforcement event. Count it once and
+   // retain the link to a matching product line, not a company-wide query.
+   notices.push(notice(r.recalling_firm+' '+r.product_description,r.product_description,[],link.href,
+    date,id(r.event_id)||r.recall_number));
   }
   if(notices.length===expected)return notices;
   if(ctx.spacingMs)await pause(ctx.spacingMs);
@@ -197,36 +239,90 @@ async function loadFood(since,day,ctx){
  throw Error('Truncated food result set');
 }
 
-export async function checkCatalog(items,{fetcher=globalThis.fetch,timeoutMs=10000,spacingMs=250,
- concurrency=4,now=new Date()}={}){
- const ctx={fetcher,timeoutMs,spacingMs};
- const stamp=now.toISOString(),day=stamp.slice(0,10);
- const since=new Date(now.getTime()-365*86400000).toISOString().slice(0,10);
- const output=Object.create(null),sites=new Map(),buckets={cpsc:[],openfda:[]};
+function blank(items){
+ const result=Object.create(null);
  for(const item of items){
-  if(!item.sku_id||Object.hasOwn(output,item.sku_id))throw Error('Invalid or duplicate sku_id');
-  const agency=item.category==='food'?'openfda':'cpsc';
-  output[item.sku_id]={...unknown,checked_at:stamp,recall:'unknown',recall_source:agency,
-   recall_since:since,recall_checked_at:stamp};
-  buckets[agency].push(item);
+  if(!item.sku_id||Object.hasOwn(result,item.sku_id))throw Error('Invalid or duplicate sku_id');
+  result[item.sku_id]={};
+ }
+ return result;
+}
+
+// The caller schedules independent stock tiers. Within a tier at most one
+// worker touches a given storefront. Partial progress is available per SKU.
+export async function checkStock(items,{fetcher=globalThis.fetch,timeoutMs=10000,spacingMs=250,
+ concurrency=4,now=new Date(),onStatus}={}){
+ const ctx={fetcher,timeoutMs,spacingMs,onStatus};
+ const stamp=new Date(now).toISOString();
+ const output=blank(items),sites=new Map();
+ for(const item of items){
+  output[item.sku_id]={...unknown,checked_at:stamp};
   const url=approved(item.availability_url,item.origins);
-  if(!url)continue;
+  if(!url){await onStatus?.(item.sku_id,output[item.sku_id]);continue}
   if(!sites.has(url.origin))sites.set(url.origin,[]);
   sites.get(url.origin).push([item,url]);
  }
- async function screen(agency,list){
-  if(!list.length)return;
-  const rows=await (agency==='cpsc'?loadCpsc(since,day,ctx):loadFood(since,day,ctx)).catch(()=>null);
-  if(!rows)return;
-  for(const item of list){
-   if(!item.maker||!item.name)continue;
-   const hit=rows.find(matcher(item));
-   Object.assign(output[item.sku_id],hit?{recall:'review',recall_url:hit.url}:{recall:'no_match'});
-  }
- }
  const queue=[...sites.values()];
  const worker=async()=>{while(queue.length)await checkSite(queue.shift(),ctx,output)};
- await Promise.all([...Object.entries(buckets).map(([agency,list])=>screen(agency,list)),
-  ...Array.from({length:Math.min(queue.length,Math.max(1,Math.min(8,concurrency)))},worker)]);
+ await Promise.all(Array.from({length:Math.min(queue.length,Math.max(1,Math.min(8,concurrency)))},worker));
  return output;
+}
+
+// UTC windows use inclusive start and end dates. The current screen preserves
+// the preceding 365-day cut-off. The two earlier years are context only.
+// Incomplete windows stay unknown even if a different window succeeds.
+export async function checkRecalls(items,{fetcher=globalThis.fetch,timeoutMs=10000,spacingMs=250,
+ now=new Date(),includeHistory=true,historyOnly=false}={}){
+ const stamp=new Date(now).toISOString();
+ const ago=days=>new Date(Date.parse(stamp)-days*86400000).toISOString().slice(0,10);
+ const since=ago(365),day=ago(0);
+ const historySince=ago(1095),historyUntil=ago(366);
+ const output=blank(items),buckets={cpsc:[],openfda:[]};
+ for(const item of items){
+  const agency=item.category==='food'?'openfda':'cpsc';
+  if(!historyOnly)Object.assign(output[item.sku_id],{
+   recall:'unknown',recall_source:agency,recall_since:since,recall_until:day,recall_checked_at:stamp
+  });
+  if(includeHistory||historyOnly)Object.assign(output[item.sku_id],{
+   history:'unknown',history_source:agency,history_count:null,
+   history_since:historySince,history_until:historyUntil,history_checked_at:stamp
+  });
+  const matches=matcher(item);
+  if(matches)buckets[agency].push({matches,status:output[item.sku_id]});
+ }
+ async function screen(agency,list){
+  if(!list.length)return;
+  const ctx={fetcher,timeoutMs,spacingMs};
+  const load=agency==='cpsc'?loadCpsc:loadFood;
+  async function inspect(from,to,history){
+   const rows=await load(from,to,ctx).catch(()=>null);
+   if(!rows)return;
+   rows.sort((a,b)=>b.date.localeCompare(a.date));
+   for(const {matches,status} of list){
+    if(history){
+     const events=rows.filter(matches);
+     const first=events[0];
+     Object.assign(status,{history:first?'possible':'no_match',
+      history_count:new Set(events.map(r=>r.event)).size,
+      ...(first&&{history_url:first.url,history_date:first.date})});
+    }else{
+     const first=rows.find(matches);
+     Object.assign(status,first?{recall:'review',recall_url:first.url,recall_date:first.date}:{recall:'no_match'});
+    }
+   }
+  }
+  if(!historyOnly)await inspect(since,day,false);
+  if(!ctx.blocked&&(historyOnly||includeHistory)){
+   if(!historyOnly&&spacingMs)await pause(spacingMs);
+   await inspect(historySince,historyUntil,true);
+  }
+ }
+ await Promise.all(Object.entries(buckets).map(([agency,list])=>screen(agency,list)));
+ return output;
+}
+
+export async function checkCatalog(items,options={}){
+ const [stock,recalls]=await Promise.all([checkStock(items,options),checkRecalls(items,options)]);
+ for(const key of Object.keys(stock))Object.assign(stock[key],recalls[key]);
+ return stock;
 }

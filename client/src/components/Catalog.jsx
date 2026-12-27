@@ -37,18 +37,19 @@ export function CatalogMessage(){
 
 const ofac='https://ofac.treasury.gov/faqs/topic/1591';
 const resultText={
- no_match:'No exact primary organization name found',
+ no_match:'No match found in the names screened',
+ possible:'Similar name. Confirm the identity and identifiers',
  review:'Possible name overlap. Verify identifiers before drawing conclusions',
  unknown:'Current check unavailable'
 };
 export function CompanyScreen({row,policy}){
  const checks=companyScreen(row,policy);
  if(!checks.length)return null;
- const review=checks.some(c=>c.result==='review');
+ const review=checks.some(c=>['review','possible'].includes(c.result));
  return <details className="pr-screen" open={review||undefined}>
   <summary>{review?'Review name overlap':'US Treasury name check'} · {date(policy.treasury.checked_at)}</summary>
   {checks.map(({name,result},i)=><small key={i}>{name} · {resultText[result]}</small>)}
-  <small>Limited to exact name comparisons with the US SDN list. Ownership and other sanctions lists require separate review. <a href={ofac} {...outside}>OFAC guidance ↗</a></small>
+  <small>Checks selected names, aliases and close spellings against US SDN organizations. A similar name can belong to a different entity. Ownership and other sanctions lists require separate review. <a href={ofac} {...outside}>OFAC guidance ↗</a></small>
  </details>;
 }
 
@@ -67,8 +68,12 @@ export function ListingEvidence({product:p}){
    <p><b>Maker · {maker.name}</b> Storefront checked {maker.checked}. {group?'Documented group · '+group+'.':'Corporate group unconfirmed.'} {recordCount?recordCount+' selected record(s).':'No direct match in selected company records.'}</p>
    <p><a href={p.labor_source} {...outside}>{maker.labor_scope} ↗</a> Maker or supplier evidence only. Labor conditions for this item remain unverified.</p>
    {supplier&&<p><b>Production partner</b> The merchant feed names <a href={supplier.source} {...outside}>{supplier.name} ↗</a>. The specific factory remains unconfirmed.</p>}
-   <p><b>US Treasury · exact name check</b> {resultText[p.check.treasury]}{p.check.treasuryDate?' · '+date(p.check.treasuryDate):''}. <a href={ofac} {...outside}>Limits of name checks ↗</a></p>
+   <p><b>US Treasury · name check</b> {resultText[p.check.treasury]}{p.check.treasuryDate?' · '+date(p.check.treasuryDate):''}. <a href={ofac} {...outside}>Limits of name checks ↗</a></p>
    <p><b>US recall screen</b> {screened?'No match found from '+status.recall_since+' through '+date(status.recall_checked_at)+'.':'Current check unavailable.'} Check the exact model or lot with <a href={url} {...outside}>{fda?'FDA food enforcement':'CPSC'} ↗</a></p>
+   {status?.history_since&&<p><b>Earlier US recalls</b> {status.history==='possible'?
+    <><a href={status.history_url} {...outside}>{status.history_count} possible match{status.history_count===1?'':'es'} · {status.history_date} ↗</a>. Confirm the product and lot. </>:
+    status.history==='no_match'?'No match found. ':'Check unavailable. '}{status.history_since} through {status.history_until}. Earlier reports are shown for context.</p>}
+   {p.verification==='feed'&&<p>Matched automatically to the seller’s product ID and available options. The seller supplies the product details. Check your exact selection before purchase.</p>}
    <p>Sources can miss records. Verify the size, variant and stock with the shop.</p>
   </details>
  </div>;

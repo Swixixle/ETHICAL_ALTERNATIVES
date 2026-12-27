@@ -8,7 +8,7 @@ export default function ProductLead({lead,brand}){
  const {item,product:p,example}=lead;
  return <section className="swap-lead">
   <small>{example?'Category example':'One option to compare'} · {item}</small>
-  <strong><a href={p.product} {...outside}>{p.maker} · {p.name} ↗</a></strong>
+  <strong><a href={p.offer_url||p.product} {...outside}>{p.maker} · {p.name} ↗</a></strong>
   <p>{p.detail}</p>
   <div><a href={p.proof} {...outside}>Maker disclosure ↗</a>
     {p.source&&<a href={p.source[1]} {...outside}>{p.source[0]} ↗</a>}

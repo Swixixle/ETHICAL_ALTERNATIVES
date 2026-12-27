@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {inventory,targets} from './inventory.mjs';
 import {projection,mergeSnapshot} from './service.mjs';
 import {candidate,validListing,publishedIndex,checkStatus,receipts} from '../../client/src/utils/productLedger.js';
+import {verifiedBatch} from '../../client/src/utils/verifiedBatch.js';
 import {reviewedProducts} from '../../client/src/utils/reviewedProducts.js';
 import {makers,makerIdentity,supplierFor} from '../../client/src/utils/makerLedger.js';
 import {checkCompanies} from '../../client/src/utils/companyCheck.js';
@@ -29,7 +30,7 @@ const event=(p,update={})=>{
 };
 test('all product cards need dated claims and a known maker. Merchant and SKU IDs remain distinct',()=>{
  assert.ok(makers.length>=25&&inventory.length>=70);
- assert.equal(inventory.length,receipts.length+reviewedProducts.length);
+ assert.equal(inventory.length,receipts.length+reviewedProducts.length+verifiedBatch.length);
  assert.equal(new Set(targets.map(p=>p.sku_id)).size,targets.length);
  assert.equal(targets.length,Object.keys(seed).length);
  for(const item of inventory){

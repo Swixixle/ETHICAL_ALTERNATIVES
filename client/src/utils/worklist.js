@@ -37,7 +37,7 @@ function cell(value){
 export function worklistCsv({rows,shared},time,policy){
  const data=[['Checked UTC','Input','Match','Coverage','Documented group','Related names in list',
   'Question to ask','Group sources','Named party','Role','Action date','Disposition','Status','Reference','Agency or court source',
-  'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Example product ID','Maker ID','Item claim','Item source date','Maker labor source','Online stock','Last stock check','US recall screen','US SDN exact names only','Name check date','Review notes']];
+  'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Example product ID','Maker ID','Item claim','Item source date','Maker labor source','Online stock','Last stock check','US recall screen','US SDN names and aliases','Name check date','Review notes']];
  for(const r of rows){
   const checks=companyScreen(r,policy);
   const notice=r.group?productNotice(r.display):null;
@@ -49,7 +49,7 @@ export function worklistCsv({rows,shared},time,policy){
    data.push([time,r.input,['ambiguous','possible','missing'].includes(r.state)?'':r.display,coverageLabels[r.state],r.group,
     members?.join(' | '),questionsFor(r,shared).join(' '),r.group?urls(r.family.sources):'',f?.entity,
     f?.actor_role,f?.date,f?.disposition,f?.status,f?.reference,f?.url,r.issuer?.name,r.issuer?.docs[0]?.url,
-    lead&&lead.maker+' · '+lead.name,lead?.product,lead?.proof,urls(r.maker?.sources),notice?.detail,notice?.url,
+    lead&&lead.maker+' · '+lead.name,lead?.offer_url||lead?.product,lead?.proof,urls(r.maker?.sources),notice?.detail,notice?.url,
     lead?.sku_id,lead?.maker_id,lead?.material_claims.join(' | '),lead?.last_verified,lead?.labor_source,
     lead?(lead.check.stock?'Online stock reported':'Unconfirmed'):'',lead?.check.status?.checked_at,
     lead?(lead.check.screened?'No match in selected US reports since '+lead.check.status.recall_since:'Unknown'):'',

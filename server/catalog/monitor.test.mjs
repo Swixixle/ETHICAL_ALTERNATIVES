@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkCatalog} from './monitor.mjs';
+import {checkCatalog,checkStock,checkRecalls} from './monitor.mjs';
 
 const now=new Date('2026-12-27T09:00:00Z');
 const origin='https://store.example.org';
@@ -17,7 +17,7 @@ const packets=(results,skip=0,total=results.length)=>({meta:{results:{skip,total
 const html=status=>new Response('<html></html>',{status});
 const redirect=location=>new Response(null,{status:302,headers:{location}});
 const json=data=>Response.json(data);
-const run=(items,store,agency=()=>json([notice]))=>checkCatalog(items,{now,spacingMs:0,
+const run=(items,store,agency=()=>json([notice]))=>checkCatalog(items,{now,spacingMs:0,includeHistory:false,
  fetcher:async (raw,options)=>{
   const url=new URL(raw);
   assert.equal(options.redirect,'manual');
@@ -69,7 +69,7 @@ test('unapproved origins and credentials cannot cause storefront requests',async
  const urls=['http://store.example.org/products/tee','https://user@store.example.org/products/tee',
   'https://store.example.org.bad.example.com/products/tee','https://127.0.0.1/products/tee','bad-url'];
  const result=await checkCatalog(urls.map((availability_url,i)=>({...base,sku_id:String(i),availability_url})),
-  {now,spacingMs:0,fetcher:async url=>{calls.push(new URL(url).hostname);return json([notice])}});
+  {now,spacingMs:0,includeHistory:false,fetcher:async url=>{calls.push(new URL(url).hostname);return json([notice])}});
  assert.deepEqual(calls,['www.saferproducts.gov']);
  assert.ok(Object.values(result).every(x=>x.availability==='unknown'));
  await assert.rejects(checkCatalog([base,base]),/duplicate/);
@@ -129,4 +129,121 @@ test('openFDA reads every page and falls back to event IDs for unnumbered record
   const partial=await run([item],()=>html(404),()=>json(invalid));
   assert.equal(partial.tee.recall,'unknown');
  }
+});
+
+const oldNotice={...notice,RecallDate:'2025-12-26T00:00:00',RecallNumber:'9001',
+ URL:'https://www.cpsc.gov/Recalls/2025/winter-coats'};
+const coat={...base,name:'Winter coat'};
+const bar={...base,category:'food',name:'Chocolate bar'};
+const historyFood={...food,report_date:'20240220',recall_number:'F-1122-2024',
+ event_id:'112233',product_description:'Chocolate bar'};
+
+test('CPSC historical leads are separate from the current blocker and carry the latest matching notice',async()=>{
+ const windows=[];
+ const data=await checkRecalls([coat,{...base,sku_id:'tee-2'}],{now,spacingMs:0,fetcher:async raw=>{
+  const url=new URL(raw);
+  windows.push([url.searchParams.get('RecallDateStart'),url.searchParams.get('RecallDateEnd')]);
+  return windows.length===1?json([{...notice,Title:'Different maker recalls a coat'}]):
+   json([{...oldNotice,RecallDate:'2023-12-28',RecallNumber:'7999',URL:'https://cpsc.gov/Recalls/2023/coat'},oldNotice]);
+ }});
+ assert.deepEqual(windows,[['2025-12-27','2026-12-27'],['2023-12-28','2025-12-26']]);
+ assert.equal(data.tee.recall,'no_match');
+ assert.equal(data.tee.recall_url,undefined);
+ assert.equal(data.tee.history,'possible');
+ assert.equal(data.tee.history_count,2);
+ assert.equal(data.tee.history_url,oldNotice.URL);
+ assert.equal(data.tee.history_date,'2025-12-26');
+ assert.equal(data.tee.history_checked_at,now.toISOString());
+ assert.equal(data.tee.history_source,'cpsc');
+ assert.equal(data['tee-2'].history,'no_match');
+ assert.equal(data['tee-2'].history_count,0);
+ assert.equal(data.tee.availability,undefined);
+ assert.ok(!JSON.stringify(data).includes(notice.Title));
+});
+
+test('bad or incomplete history cannot clear an active blocker, and history-only never touches the active result',async()=>{
+ for(const bad of [[],[notice],[{...oldNotice,RecallDate:'2024-02-31'}],[oldNotice,oldNotice]]){
+  const data=await checkRecalls([coat],{now,spacingMs:0,fetcher:async url=>
+   json(url.includes('RecallDateStart=2025-12-27')?[{...notice,RecallDate:'2025-12-27'}]:bad)});
+  assert.equal(data.tee.recall,'review');
+  assert.equal(data.tee.recall_date,'2025-12-27');
+  assert.equal(data.tee.history,'unknown');
+  assert.equal(data.tee.history_count,null);
+  assert.equal(data.tee.history_url,undefined);
+ }
+ const calls=[];
+ const result=await checkRecalls([coat],{now,historyOnly:true,fetcher:async raw=>{calls.push(raw);return json([oldNotice])}});
+ assert.equal(calls.length,1);
+ assert.equal(result.tee.recall,undefined);
+ assert.equal(result.tee.recall_checked_at,undefined);
+ assert.equal(result.tee.history,'possible');
+});
+
+test('food history deduplicates matching product lines by event and links the newest matching line',async()=>{
+ const calls=[];
+ const data=await checkRecalls([bar],{now,spacingMs:0,fetcher:async raw=>{
+  const url=new URL(raw);
+  const query=url.searchParams.get('search');
+  calls.push([query,url.searchParams.get('skip')]);
+  if(query.includes('20251227'))return html(500);
+  if(url.searchParams.get('skip')==='0')return json(packets([historyFood],0,2));
+  return json(packets([{...historyFood,recall_number:'F-1123-2024',report_date:'20240222'}],1,2));
+ }});
+ assert.deepEqual(calls,[
+  ['report_date:[20251227 TO 20261227]','0'],
+  ['report_date:[20231228 TO 20251226]','0'],
+  ['report_date:[20231228 TO 20251226]','1']
+ ]);
+ assert.equal(data.tee.recall,'unknown');
+ assert.equal(data.tee.history,'possible');
+ assert.equal(data.tee.history_source,'openfda');
+ assert.equal(data.tee.history_date,'2024-02-22');
+ assert.equal(data.tee.history_count,1);
+ assert.equal(new URL(data.tee.history_url).searchParams.get('search'),'recall_number:"F-1123-2024"');
+});
+
+test('truncated food history and missing product identity remain unknown',async()=>{
+ let count=0;
+ const data=await checkRecalls([bar,{...bar,sku_id:'generic',name:'Organic cotton'}],{historyOnly:true,now,spacingMs:0,fetcher:async()=>{
+  count++;
+  return json(packets([{...historyFood,recall_number:'F-11'+count+'-2024'}],count-1,7));
+ }});
+ assert.equal(count,6);
+ assert.equal(data.tee.history,'unknown');
+ assert.equal(data.tee.history_count,null);
+ assert.equal(data.generic.history,'unknown');
+});
+
+test('stock work is agency-independent and emits each SKU once, including failed or skipped checks',async()=>{
+ const seen=[],requests=[];
+ const data=await checkStock([base,{...base,sku_id:'variant',variant_id:'21'},
+  {...base,sku_id:'denied',availability_url:origin+'/products/denied'},
+  {...base,sku_id:'blocked',availability_url:origin+'/products/blocked'},
+  {...base,sku_id:'invalid',availability_url:'http://untrusted.example/'}],
+  {now,spacingMs:0,onStatus:async(id,snapshot)=>seen.push([id,snapshot.availability]),
+   fetcher:async raw=>{
+    requests.push(raw);
+    if(raw.endsWith('/denied'))return html(429);
+    return raw.endsWith('.js')?json(product):html(200);
+   }});
+ assert.deepEqual(requests,[base.availability_url,base.availability_url+'.js',origin+'/products/denied']);
+ assert.deepEqual(seen.sort(),[
+  ['blocked','unknown'],['denied','unknown'],['invalid','unknown'],['tee','available'],['variant','sold_out']
+ ]);
+ assert.ok(Object.values(data).every(s=>s.recall===undefined&&s.checked_at===now.toISOString()));
+});
+
+test('one agency rate limit stops its historical pass without suppressing the other feed',async()=>{
+ const calls=[];
+ const data=await checkRecalls([coat,{...bar,sku_id:'food'},{...bar,sku_id:'code',upc:'012345678901',name:''}],
+  {now,spacingMs:0,fetcher:async raw=>{
+   const url=new URL(raw);
+   calls.push(url.hostname);
+   if(url.hostname==='www.saferproducts.gov')return html(429);
+   return json(packets([url.searchParams.get('search').includes('20251227')?food:historyFood]));
+  }});
+ assert.equal(calls.filter(v=>v==='www.saferproducts.gov').length,1);
+ assert.equal(data.tee.history,'unknown');
+ assert.equal(data.food.history,'possible');
+ assert.equal(data.code.history,'unknown');
 });

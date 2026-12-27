@@ -1,94 +1,162 @@
 import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
 import {makers,supplierFor} from '../../client/src/utils/makerLedger.js';
-import {candidate,checkStatus,fresh,makerCheck} from '../../client/src/utils/productLedger.js';
-import {checkCatalog} from './monitor.mjs';
+import {candidate,checkStatus,fresh,makerCheck,nameScreen} from '../../client/src/utils/productLedger.js';
+import {checkStock,checkRecalls} from './monitor.mjs';
 import {screenTreasury} from './treasury.mjs';
 import {directory} from './directory.mjs';
 import {inventory,targets} from './inventory.mjs';
 
 const seed=JSON.parse(readFileSync(new URL('./seed.json',import.meta.url),'utf8'));
 const treasurySeed=JSON.parse(readFileSync(new URL('./treasury-seed.json',import.meta.url),'utf8'));
-const interval=12*3600000;
-const copy=(out,from,fields)=>{
- for(const key of fields){
-  if(Object.hasOwn(from,key))out[key]=from[key];
-  else delete out[key];
- }
+const hour=3600000;
+const phases={
+ availability:['availability','link','checked_at','available_variants','available_colors','product_id','specification'],
+ recall:['recall','recall_source','recall_since','recall_until','recall_checked_at','recall_url','recall_date'],
+ history:['history','history_source','history_since','history_until','history_checked_at','history_count','history_date','history_url']
 };
-// Partial failures cannot convert a hold into an approval or reset the
-// timestamp on a previous positive. Agency and merchant clocks are separate.
+// Keep independent clocks and never erase a hold on a transient failure.
+// A source can remove its own stock flag, but not a pending identity review.
 export function mergeSnapshot(old={},next={}){
- const out={...next};
- if(next.availability==='unknown'&&old.availability&&old.availability!=='unknown'){
-  copy(out,old,['availability','link','checked_at','available_variants','available_colors','product_id']);
+ const out={...old};
+ for(const [key,fields] of Object.entries(phases)){
+  if(!next[key]||old[key]==='review'||(next[key]==='unknown'&&old[key]&&old[key]!=='unknown'))continue;
+  for(const field of fields){
+   if(Object.hasOwn(next,field))out[field]=next[field];
+   else delete out[field];
+  }
  }
- if(old.recall==='review'||(next.recall==='unknown'&&old.recall)){
-  copy(out,old,['recall','recall_source','recall_since','recall_checked_at','recall_url']);
- }
- // Do not let a recycled storefront URL inherit a prior editorial review.
- if(old.availability==='review'||(old.product_id&&next.product_id&&old.product_id!==next.product_id))
-  out.availability='review';
+ if(old.product_id&&next.product_id&&old.product_id!==next.product_id)out.availability='review';
  return out;
 }
+export function mergeTreasury(previous,next){
+ if(next?.status!=='ok')return previous;
+ const union=k=>[...new Set([...(previous?.[k]||[]),...(next[k]||[])])];
+ const reviews=union('reviews');
+ return {...next,checked_ids:directory.map(e=>e.entity_id),reviews,possible:union('possible').filter(id=>!reviews.includes(id))};
+}
 
-export function projection(states,now=Date.now(),treasury=treasurySeed){
- const items=Object.create(null),active=new Set();
+export function exclusion(p,s,treasury,now=Date.now()){
+ if(!candidate(p,''))return 'attribution_hold';
+ const ids=[p.maker_id,supplierFor(p)?.entity_id].filter(Boolean);
+ const checks=ids.map(id=>nameScreen(treasury,id,now));
+ if(checks.some(x=>x==='review'||x==='possible'))return 'identity_review';
+ if(!s)return 'missing_observation';
+ if(s.recall==='review')return 'recall_review';
+ if(s.availability==='review'||p.merchant_product_id&&s.product_id&&p.merchant_product_id!==s.product_id)return 'listing_review';
+ if(s.availability==='gone'||s.link==='gone')return 'broken_link';
+ if(s.availability==='sold_out')return 'sold_out';
+ if(p.verification==='feed'){
+  if(checks.includes('unknown'))return 'organization_check_due';
+  const flags=checkStatus(s,now);
+  if(!flags?.stock)return 'stock_check_due';
+  if(!flags.screened||s.recall_source!==(p.category==='food'?'openfda':'cpsc'))return 'recall_check_due';
+  if(!s.product_id||p.specification!==s.specification)return 'specification_review';
+  if(!s.available_variants?.some(v=>p.eligible_variants.includes(v)))return 'no_approved_option_in_stock';
+ }
+}
+
+export function projection(states,now=Date.now(),treasury=treasurySeed,onDecision){
+ const items=Object.create(null),active=new Set(),excluded={};
  for(const p of inventory){
-  if(treasury.reviews.includes(p.maker_id)||treasury.reviews.includes(supplierFor(p)?.entity_id))continue;
-  const status=states[p.sku_id];
-  if(!status||!checkStatus(status,now)||!candidate(p,''))continue;
-  if(p.merchant_product_id&&status.product_id&&p.merchant_product_id!==status.product_id)continue;
+  const status=states[p.sku_id],reason=exclusion(p,status,treasury,now);
+  onDecision?.(p.sku_id,reason||'listed');
+  if(reason){excluded[reason]=(excluded[reason]||0)+1;continue}
   const {sku_id,maker_id,merchant_product_id,name,availability_url,material_source,material_claims,category,last_verified,labor_source,review_status}=p;
   const snapshot={...status};
-  // A stale online offer is never exported as current.
+  delete snapshot.specification;
   if(!fresh(snapshot.checked_at,now)){
    snapshot.availability='unknown';snapshot.link='unknown';
    delete snapshot.available_variants;delete snapshot.available_colors;
   }
   if(!fresh(snapshot.recall_checked_at,now))snapshot.recall='unknown';
+  if(!Number.isFinite(Date.parse(snapshot.history_checked_at))||Math.abs(now-Date.parse(snapshot.history_checked_at))>7*24*hour){
+   snapshot.history='unknown';snapshot.history_count=null;
+   delete snapshot.history_date;delete snapshot.history_url;
+  }
+  if(p.verification==='feed'){
+   snapshot.available_variants=snapshot.available_variants.filter(id=>p.eligible_variants.includes(id));
+   delete snapshot.available_colors;
+  }
   items[sku_id]={sku_id,maker_id,merchant_product_id,supplier:supplierFor(p),name,availability_url,material_source,material_claims,
-   category,last_verified,labor_source,review_status,status:snapshot};
+   category,last_verified,labor_source,review_status,status:snapshot,...(p.verification&&{
+    verification:p.verification,specification:p.specification,eligible_variants:p.eligible_variants})};
   active.add(maker_id);
  }
  const activeMakers=makers.filter(m=>active.has(m.entity_id)).map(m=>{
   const {group,actions}=makerCheck(m);
   return {...m,group:group||null,action_keys:actions.map(f=>f.attribution_key)};
  });
- return {version:1,treasury,scope:'Selected listings. Availability is online only. US recall screen covers the preceding 365 days and may miss a notice.',
+ return {version:1,treasury,excluded,scope:'Online listings only. US recall leads from the preceding 365 days are held for review. The previous two years are context. Checks can miss records.',
   makers:activeMakers,items};
 }
 
-export function catalogService(app,{refresh=true,monitor=checkCatalog}={}){
- let state=seed,treasury=treasurySeed,running=false,lastRun=0;
- const tick=async()=>{
-  if(running||!refresh||Date.now()-lastRun<interval)return;
-  running=true;
-  lastRun=Date.now();
-  try{
-   const [result,check]=await Promise.all([monitor(targets),screenTreasury(directory)]);
-   if(check.status==='ok'){
-    treasury={...check,checked_ids:directory.map(e=>e.entity_id),
-     reviews:[...new Set([...treasury.reviews,...check.reviews])]};
-   }
-   const next={...state};
-   for(const [id,s] of Object.entries(result))next[id]=mergeSnapshot(state[id],s);
-   state=next;
-   const counts={};
-   for(const s of Object.values(state)){
-    const k=s.availability+'/'+s.recall;
-    counts[k]=(counts[k]||0)+1;
-   }
-   console.log('Catalog check finished',counts);
-  }catch{console.warn('Catalog check interrupted. Keeping earlier timestamps.')}
-  finally{running=false}
- };
- app.get('/api/v1/catalog',(_,res)=>{
-  void tick();
-  res.set('Cache-Control','no-store');
-  res.json(projection(state,Date.now(),treasury));
+const elapsed=(stamp,now)=>Number.isFinite(Date.parse(stamp))?now-Date.parse(stamp):Infinity;
+// A small per-shop budget prevents a large shop consuming another's turn.
+// Low-stock options get a shorter interval. Failed attempts never renew evidence.
+export function dueStock(list,state,attempts,now=Date.now(),limit=10){
+ const groups=new Map();
+ for(const t of list){
+  const s=state[t.sku_id],age=elapsed(s?.checked_at,now);
+  const period=s?.availability==='unknown'?4:s?.availability==='available'&&s.available_variants?.length<=3?6:12;
+  if(age<period*hour||now-(attempts.get(t.sku_id)??-Infinity)<hour)continue;
+  const site=new URL(t.availability_url).origin;
+  if(!groups.has(site))groups.set(site,[]);
+  groups.get(site).push({t,age});
+ }
+ return [...groups].flatMap(([,entries])=>entries.sort((a,b)=>b.age-a.age).slice(0,limit).map(e=>e.t));
+}
+
+export function catalogService(app,{refresh=true,stock=checkStock,recalls=checkRecalls,screen=screenTreasury}={}){
+ const state={...seed},attempts=new Map(),last=new Map(),running=new Set(),decisions=new Map();
+ let treasury=treasurySeed,cache;
+ function current(){
+  const now=Date.now();
+  if(!cache||now-cache.at>=30000){
+   cache={at:now,data:projection(state,now,treasury,(sku,reason)=>{
+    const before=decisions.get(sku);
+    if(before!==reason&&(before||reason!=='listed'))console.log('Catalog decision',JSON.stringify({sku,reason,at:new Date(now)}));
+    decisions.set(sku,reason);
+   })};
+  }
+  return cache.data;
+ }
+ const update=(id,s)=>{state[id]=mergeSnapshot(state[id],s);cache=null};
+ function schedule(key,wait,job){
+  if(running.has(key)||Date.now()-(last.get(key)??-Infinity)<wait)return;
+  running.add(key);last.set(key,Date.now());
+  void Promise.resolve().then(job).catch(()=>console.warn('Catalog refresh interrupted',key))
+   .finally(()=>{running.delete(key);current()});
+ }
+ function tick(){
+  if(!refresh)return;
+  const now=Date.now();
+  if(elapsed(treasury.checked_at,now)>=12*hour)
+   schedule('treasury',hour,async()=>{treasury=mergeTreasury(treasury,await screen(directory));cache=null});
+  for(const [key,period] of [['recall',12],['history',72]]){
+   if(!targets.some(t=>elapsed(state[t.sku_id]?.[key+'_checked_at'],now)>=period*hour))continue;
+   schedule(key,hour,async()=>{
+    const result=await recalls(targets,key==='history'?{historyOnly:true}:{includeHistory:false});
+    for(const [id,s] of Object.entries(result))update(id,s);
+   });
+  }
+  schedule('stock',60000,async()=>{
+   const batch=dueStock(targets,state,attempts,now);
+   if(!batch.length)return;
+   for(const t of batch)attempts.set(t.sku_id,now);
+   await stock(batch,{spacingMs:500,onStatus:update});
+  });
+ }
+ app.get('/api/v1/catalog',(req,res)=>{
+  const data=current();
+  res.set('Cache-Control','no-store').vary('Accept-Encoding');
+  if(req.acceptsEncodings('gzip','identity')==='gzip'){
+   cache.zip??=gzipSync(JSON.stringify(data),{level:4});
+   res.type('json').set('Content-Encoding','gzip').send(cache.zip);
+  }else res.json(data);
  });
  if(refresh){
-  void tick();
-  setInterval(tick,interval).unref();
+  current();tick();
+  setInterval(tick,5*60000).unref();
  }
 }

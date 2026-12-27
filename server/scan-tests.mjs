@@ -217,14 +217,16 @@ test('full label recognition preserves a unique brand and the actual item over a
  assert.equal(actual.item,'black cotton hoodie');
  assert.equal(actual.product.maker,'KNOWN SUPPLY');assert.ok(!actual.example);
  assert.doesNotMatch(JSON.stringify(actual),/49311119|customer/);
- assert.equal(shoppingLead('Nike socks'),undefined);
+ assert.equal(shoppingLead('Nike socks').product.type,'socks');
  assert.equal(shoppingLead('Tide','Tide',''),undefined);
 });
 test('everyday swaps preserve category and avoid the same maker and misleading flavors',()=>{
  const pairs=[['Tide','Laundry powder'],['Dawn dish soap','Dish soap bar'],['DORITOS Nacho Cheese','tortilla chips'],
   ['Dove soap','Bar Soap'],['Pantene','shampoo'],['Coca-Cola','Cola'],['milk chocolate','Milk Chocolate'],['dark chocolate','Dark Chocolate']];
  for(const [text,part] of pairs)assert.ok(shoppingLead(text)?.product.name.includes(part),text);
- for(const q of ['white chocolate','chocolate chips','dog shampoo','green tea','dishwasher detergent','coffee maker'])
+ assert.equal(shoppingLead('chocolate chips').product.type,'chocolate-chips');
+ assert.ok(shoppingLead('green tea').product.tags.includes('green'));
+ for(const q of ['white chocolate','dog shampoo','dishwasher detergent','coffee maker'])
   assert.equal(shoppingLead(q),undefined,q);
  for(const [term,brand] of [['soap','Dr Bronner'],['laundry detergent','Meliora'],['cola','Olipop']])
   assert.deepEqual(suggestions(term,brand),[]);
@@ -238,7 +240,7 @@ test('a product code only triggers the narrow notice, never a safety verdict or 
 });
 test('coffee maker example uses the public brand and respects explicit roast and ingredient constraints',()=>{
  assert.equal(shoppingLead('Starbucks Corporation','Starbucks Corporation').item,'coffee');
- assert.equal(shoppingLead('Starbucks decaf coffee'),undefined);
+ assert.ok(shoppingLead('Starbucks decaf coffee').product.tags.includes('decaf'));
  assert.equal(shoppingLead('instant coffee'),undefined);
  assert.ok(!shoppingLead('vegan sneakers')?.product.tags.includes('leather'));
 });

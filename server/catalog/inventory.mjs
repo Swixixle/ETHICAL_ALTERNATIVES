@@ -17,5 +17,6 @@ export const inventory=[...products.values()];
 export const targets=inventory.map(p=>({
  sku_id:p.sku_id,maker_id:p.maker_id,maker:p.maker,name:p.name,category:p.category,
  origins:makers.find(m=>m.entity_id===p.maker_id).origins,availability_url:p.availability_url,
+ ...(p.specification&&{specification:p.specification}),
  ...(p.merchant_product_id&&{product_id:p.merchant_product_id})
 }));

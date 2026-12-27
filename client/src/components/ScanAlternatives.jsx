@@ -1,6 +1,6 @@
 import {useCatalog,CatalogMessage,ListingEvidence} from './Catalog.jsx';
 import {checkLink} from './Ownership.jsx';
-import React, {useId,useState} from 'react';
+import React, {useId,useState,useEffect} from 'react';
 import {catalog,suggestions,themes} from '../utils/scanCatalog.js';
 
 const linkAttrs={target:'_blank',rel:'noopener noreferrer',referrerPolicy:'no-referrer'};
@@ -43,6 +43,8 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
     ['Denim jacket','Cotton tee','Black hoodie','Coffee'];
   const active=catalog.filter(p=>policy?.items?.[p.sku_id]);
   const all=ready?suggestions(query,brand||profile?.brand_name,policy):[];
+  const [limit,setLimit]=useState(6);
+  useEffect(()=>setLimit(6),[query,topic,outsideOnly,brand]);
   const makers=all.filter(m=>(!topic||m.focus.includes(topic))&&(!outsideOnly||m.source));
   // URLSearchParams keeps user-entered text inside the intended query parameter.
   const find=(base,q,key='q')=>base+'?'+new URLSearchParams({[key]:q}).toString();
@@ -62,7 +64,8 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
     <label htmlFor={uid}>Describe the item, cut, color or material</label>
     <input type="search" id={uid} autoComplete="off" value={item||''} maxLength={120}
       placeholder="e.g. black varsity jacket" onChange={e=>onChange(e.target.value)} />
-    {!ready && <div className="eaex">{[...new Set([...ideas,'Backpack','Canvas tote bag','Jeans','Sneakers','Water bottle','Coffee mug','Chocolate','Dish soap','Laundry detergent','Sweater','Almonds','Dried mango','Chai tea','Stain remover','All purpose cleaner'])].map(t=>
+    {!ready && <div className="eaex">{[...ideas,'Linen shirt','Kids T-shirt','Dark roast coffee','Organic cotton dress','Stain remover']
+      .filter(t=>!policy?.items||suggestions(t,brand||profile?.brand_name,policy).length).map(t=>
       <button type="button" key={t} onClick={()=>onChange(t)}>{t}</button>)}</div>}
     {ready && <>
       {all.length>0&&<>
@@ -77,19 +80,23 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
       {policy?.items&&<h4 aria-live="polite">{makers.length?makers.length+(makers.length===1?' product to compare':' products to compare'):all.length?'No examples match these filters':'No direct maker match in this collection'}</h4>}
       {!makers.length&&all.length>0&&<div className="eaex"><button onClick={()=>{setTopic('');setOutsideOnly(false)}}>Clear filters</button></div>}
       {!!makers.length&&<p className="eafine">Sorted by matching details, then reported stock. Topics show what the sources discuss. An organization’s certification may not cover this product, its factory or its workers.</p>}
-      {makers.map(m=><div key={m.product} className="eamaker">
+      {makers.slice(0,limit).map(m=><div key={m.product} className="eamaker">
         <strong>{m.maker} · {m.name}</strong>
         {m.hits.length>0&&<small className="eashared">Shared details · {m.hits.join(', ')}</small>}
         <div className="eameta">{m.focus.map(k=><small key={k}>{themes[k]}</small>)}</div>
         <p>{m.detail}</p>
         <ListingEvidence product={m}/>
         <div className="ealinks">
-          <a href={m.product} {...linkAttrs}>View product ↗</a>
+          <a href={m.offer_url||m.product} {...linkAttrs}>View product ↗</a>
           <a href={m.proof} {...linkAttrs}>Maker disclosure ↗</a>
           <a href={checkLink(m.maker)} {...linkAttrs}>Check maker ↗</a>
           {m.source&&<a href={m.source[1]} {...linkAttrs}>{m.source[0]} ↗</a>}
         </div>
       </div>)}
+      {limit<makers.length&&<div className="eaex">
+        <button type="button" onClick={()=>setLimit(n=>n+6)}>Show {Math.min(6,makers.length-limit)} more</button>
+        <small>{limit} of {makers.length} products</small>
+      </div>}
       <h4>Search other shops and ideas</h4>
       <p className="eafine">Opening a search sends the terms above to that site. These links never include your photo. Sellers have no ethical rating here.</p>
       <div className="easites">{sites.map(([name,href])=><a href={href} key={name} {...linkAttrs}>{name} ↗</a>)}</div>

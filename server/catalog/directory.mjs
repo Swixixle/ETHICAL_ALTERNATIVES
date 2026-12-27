@@ -7,8 +7,11 @@ import {inventory} from './inventory.mjs';
 // Only public, reviewed identities are screened locally. Never send uploaded
 // company names or a customer query to a regulator or a shopping site.
 const issuers=JSON.parse(readFileSync(new URL('../filings-seed.json',import.meta.url),'utf8'));
+// Additional merchant labels are screening inputs only. They do not
+// establish legal names or aliases for the attribution ledger.
+const storefrontNames=new Map([['deans-beans',["Dean's Beans Organic Coffee Company"]],['goex-apparel',['GOEXApparel']]]);
 export const directory=[
- ...makers.map(m=>({entity_id:m.entity_id,names:[m.name,...m.aliases]})),
+ ...makers.map(m=>({entity_id:m.entity_id,names:[m.name,...m.aliases,...(storefrontNames.get(m.entity_id)||[])]})),
  ...ownershipEvidence.map(r=>({entity_id:'brand:'+r.brand,names:[r.brand,...r.aliases]})),
  ...Object.entries(issuers).map(([key,r])=>({entity_id:'issuer:'+key,names:[r.name]})),
  ...verifiedFindings.map(f=>({entity_id:'party:'+f.entity_id,names:[f.entity]}))

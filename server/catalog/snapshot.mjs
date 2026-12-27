@@ -1,15 +1,18 @@
 // Explicit operator task. Public records contain no API keys, customer data,
 // agency text or private drafts. Review the diff before committing a new seed.
-import {writeFile} from 'node:fs/promises';
+import {mergeSnapshot,mergeTreasury} from './service.mjs';
+import {readFile,writeFile} from 'node:fs/promises';
 import {screenTreasury} from './treasury.mjs';
 import {directory} from './directory.mjs';
 import {targets} from './inventory.mjs';
 import {checkCatalog} from './monitor.mjs';
-const [snapshots,screen]=await Promise.all([checkCatalog(targets),screenTreasury(directory)]);
-if(screen.status!=='ok')throw Error('Treasury check unavailable. Keep prior snapshot.');
-screen.checked_ids=directory.map(e=>e.entity_id);
+const [snapshots,latest]=await Promise.all([checkCatalog(targets),screenTreasury(directory)]);
+if(latest.status!=='ok')throw Error('Treasury check unavailable. Keep prior snapshot.');
+const prior=JSON.parse(await readFile(new URL('./seed.json',import.meta.url)));
+for(const id of Object.keys(snapshots))snapshots[id]=mergeSnapshot(prior[id],snapshots[id]);
+const screen=mergeTreasury(JSON.parse(await readFile(new URL('./treasury-seed.json',import.meta.url))),latest);
 await writeFile(new URL('./treasury-seed.json',import.meta.url),JSON.stringify(screen,null,2)+'\n');
-console.log('Treasury name checks',screen.checked_ids.length,'review',screen.reviews.length);
+console.log('Treasury name checks',screen.checked_ids.length,'review',screen.reviews.length,'possible',screen.possible.length);
 const counts={};
 for(const p of targets){
  const s=snapshots[p.sku_id];

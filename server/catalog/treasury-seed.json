@@ -1,8 +1,9 @@
 {
-  "checked_at": "2026-12-27T07:29:02.677Z",
+  "checked_at": "2026-12-27T07:51:27.352Z",
   "source": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
   "status": "ok",
   "reviews": [],
+  "possible": [],
   "checked_ids": [
     "known-supply",
     "goex-apparel",

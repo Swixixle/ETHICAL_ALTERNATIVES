@@ -1,11 +1,12 @@
 import {useCatalog,CatalogMessage,ListingEvidence} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
+import ProductLead from './ProductLead.jsx';
 import {labelBrand} from '../utils/shopping.js';
 import Ownership,{checkLink} from './Ownership.jsx';
 import NearbyShops,{useNearby,ProductLocation} from './NearbyShops.jsx';
 import LiveGarment from './LiveGarment.jsx';
-import React,{useState,useRef,useEffect} from 'react';
-import {matches,readBlend,visualMatches,rating} from '../utils/garments.js';
+import React,{useState,useRef,useEffect,useMemo} from 'react';
+import {matches,fabricMatches,readBlend,visualMatches,rating} from '../utils/garments.js';
 import {getCrop,readNames,sampleColor,classifyItem,garmentFeatures} from '../utils/scanVision.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
@@ -88,6 +89,16 @@ export default function Garment({profiles,Report,visible,liveRequest}){
  const closeCount=results.filter(p=>!p.weak).length;
  const review=rating(form.brand);
  const hits=form.brand.trim()?findBrands(profiles,form.brand,true):[];
+ const company=labelBrand(form.brand)?.brand||hits.find(h=>h.level==='exact')?.name;
+ const {kind,color,tag,brand,budget,priority,preference,style}=form;
+ const additional=useMemo(()=>fabricMatches({kind,color,tag,brand,budget,priority,preference,style},policy),
+  [kind,color,tag,brand,budget,priority,preference,style,policy]);
+ const fabricOptions=additional.length>0&&<section>
+  <h2>{blend?'Matches by type and fabric':'Matches by garment type'}</h2>
+  <small>{blend?'Ranked by shared body fibers. ':'A readable fabric label helps narrow these options. '}Check fit, color and price at the shop.</small>
+  {additional.map(({product,overlap})=><ProductLead key={product.sku_id} brand={company}
+   lead={{product,item:kind+(overlap===null?'':' · '+Number(overlap.toFixed(1))+'% fiber overlap')}}/>)}
+ </section>;
  return <section className="garment">
   <div className="lens-topline"><h1>Find a better match</h1>
    <button className="lens-link" onClick={()=>{job.current++;run(false);nearby.clear();reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
@@ -133,9 +144,10 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    <small>A higher B Lab category score helps break close ties. These scores cover the company as a whole.</small>
    <label>Maximum price (USD)<input type="number" min="0" placeholder="Any price" {...field('budget')}/></label>
   </details>}
-  {ready&&<div className="ward-columns"><div>
+  {ready&&!closeCount&&fabricOptions}
+  {ready&&(results.length>0||!additional.length)&&<div className="ward-columns"><div>
    <h2 ref={resultsBox} style={{scrollMarginTop:95}}>{closeCount?'Closest alternatives':'Other options'}</h2>
-   {results.length>0&&!closeCount&&<p className="tradeoff">No close match yet. These are broader options. Check the differences below.</p>}
+   {results.length>0&&!closeCount&&<p className="tradeoff">{!additional.length&&'No close match yet. '}These are broader options. Check the differences below.</p>}
    {results.length>0&&<><button className="lens-link" aria-pressed={pictures} onClick={()=>showPictures(!pictures)}>{pictures?'Hide':'Show'} product photos</button>
    <small>Loads images from Shopify. Your scans stay on this device.</small></>}
    {nearby.point&&<small>Store distances are shown only for matching brands with listings within 100 miles.</small>}
@@ -160,10 +172,11 @@ export default function Garment({profiles,Report,visible,liveRequest}){
     {rating(p.maker)&&<small><a {...external} href={rating(p.maker).url}>Good On You · {rating(p.maker).label} ↗</a> · {rating(p.maker).date} · Outdated assessment</small>}
     <small>B Lab · Workers {p.evidence.workers} · Environment {p.evidence.environment} · Governance {p.evidence.governance}</small>
     <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a>
-     <a href={checkLink([labelBrand(form.brand)?.brand||hits.find(h=>h.level==='exact')?.name,p.maker].filter(Boolean).join('\n'))} {...external}>Check company records ↗</a></div>
+     <a href={checkLink([company,p.maker].filter(Boolean).join('\n'))} {...external}>Check company records ↗</a></div>
    </article>)}
    {results.length>Math.min(3,closeCount||3)&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'+(closeCount<results.length?' including broader options':'')}</button>}
   </div></div>}
+  {closeCount>0&&fabricOptions}
   {report&&<div className="ward-report" ref={reportBox}><a {...external} href={'/black-book/'+encodeURIComponent(report.slug)}>Open {report.name} report ↗</a> · <a {...external} href={'/research/'+encodeURIComponent(report.slug)}>Check sources ↗</a><Report key={report.slug} slug={report.slug} rows={[]} embedded/></div>}
  </section>
 }

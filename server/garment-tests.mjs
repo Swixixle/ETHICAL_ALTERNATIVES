@@ -1,13 +1,73 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readBlend,matches,garments,visualMatches} from '../client/src/utils/garments.js';
+import {readBlend,matches,fabricMatches,garments,visualMatches} from '../client/src/utils/garments.js';
 import index from '../client/src/utils/garmentIndex.js';
+import {catalog} from '../client/src/utils/scanCatalog.js';
+import {supplierFor} from '../client/src/utils/makerLedger.js';
 
 const tee={kind:'T-shirt',color:'black',tag:'95% cotton, 5% elastane'};
 test('separate body, lining, equivalent fibers and sourcing',()=>{
  assert.deepEqual(readBlend('Shell: 95% organic cotton 5% elastane\nLining: 100% polyester').blend,{cotton:95,spandex:5});
  assert.deepEqual(readBlend('50% recycled cotton 50% cotton').blend,{cotton:100});
  assert.deepEqual(readBlend('80% polyamide 20% lycra').blend,{nylon:80,spandex:20});
+ assert.deepEqual(readBlend('48% upcycled cotton, 46% recycled PET, 6% viscose').blend,{cotton:48,polyester:46,viscose:6});
+ assert.deepEqual(readBlend('48% alpaca 30% polyamide 20% wool 2% elastane').blend,{alpaca:48,nylon:30,wool:20,spandex:2});
+});
+
+// Use the actual seller listings with controlled stock, recall and name checks.
+function feedPolicy(){
+ const now=new Date().toISOString(),items={},ids=new Set();
+ for(const p of catalog){
+  if(p.verification!=='feed'||!['t-shirt','hoodie','sweatshirt'].includes(p.type))continue;
+  ids.add(p.maker_id);
+  if(supplierFor(p))ids.add(supplierFor(p).entity_id);
+  items[p.sku_id]={...p,status:{checked_at:now,link:'reachable',availability:'available',
+   recall:'no_match',recall_source:'cpsc',recall_since:'2022-01-01',recall_checked_at:now,
+   product_id:p.merchant_product_id,available_variants:p.eligible_variants.slice(-1)}};
+ }
+ return {items,treasury:{status:'ok',checked_at:now,checked_ids:[...ids]}};
+}
+test('the camera offers additional adult tops by shared body fiber, then color',()=>{
+ const policy=feedPolicy();
+ const options=fabricMatches(tee,policy);
+ assert.equal(options.length,2);
+ for(const {product:p,overlap,exact} of options){
+  assert.equal(p.verification,'feed');
+  assert.equal(p.type,'t-shirt');
+  assert.ok(!p.tags.includes('kids')&&!garments.some(g=>g.sku_id===p.sku_id));
+  assert.equal(overlap,95);
+  assert.ok(exact);
+  assert.equal(new URL(p.offer_url).searchParams.get('variant'),p.eligible_variants.at(-1));
+ }
+ const polyester=fabricMatches({...tee,tag:'95% polyester 5% cotton'},policy);
+ assert.ok(polyester.length&&polyester.every(p=>p.overlap>5));
+ const sleeves=fabricMatches({...tee,kind:'Long sleeve'},policy);
+ assert.ok(sleeves.length&&sleeves.every(p=>/long[- ]sleeve/i.test(p.product.name)));
+ const unparsed=fabricMatches({...tee,tag:'95% cotton'},policy);
+ assert.ok(unparsed.length&&unparsed.every(p=>p.overlap===null));
+});
+test('extra suggestions honor exclusions and abstain when filters cannot be checked',()=>{
+ const policy=feedPolicy();
+ for(const patch of [{kind:''},{budget:'100'},{priority:'workers'},{tag:'100% silk'},{tag:'100% polyester',preference:'plastic'}]){
+  assert.deepEqual(fabricMatches({...tee,...patch},policy),[]);
+ }
+ const recovered=fabricMatches({...tee,preference:'recovered'},policy);
+ assert.ok(recovered.length&&recovered.every(p=>/upcycled|recycled/.test(p.product.material_claims.join(' '))));
+ const organic=fabricMatches({...tee,preference:'organic',brand:'Faherty Brand LLC'},policy);
+ assert.ok(organic.length&&organic.every(p=>p.product.maker!=='Faherty'&&p.product.material_claims.join(' ').includes('organic cotton')));
+});
+test('missing checks, recalled products and unavailable variants stay out of camera offers',()=>{
+ assert.deepEqual(fabricMatches(tee,null),[]);
+ const policy=feedPolicy();
+ const {product}=fabricMatches(tee,policy)[0];
+ const row=policy.items[product.sku_id];
+ policy.items={[product.sku_id]:row};
+ assert.equal(fabricMatches(tee,policy).length,1);
+ row.status.recall='review';
+ assert.deepEqual(fabricMatches(tee,policy),[]);
+ row.status.recall='no_match';
+ row.status.available_variants=[];
+ assert.deepEqual(fabricMatches(tee,policy),[]);
 });
 test('abstain on unusable fiber totals, retain color matches',()=>{
  for(const tag of ['','95% cotton','100% unknown','9S% cotton 5% spandex','100% cotton 5% wool','lining 100% cotton']){

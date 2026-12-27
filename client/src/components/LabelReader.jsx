@@ -7,7 +7,8 @@ import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
-import {findBrands,suggestedItem} from '../utils/scanMatch.js';
+import {scannerItem,shortcut} from '../utils/batchMatch.js';
+import {findBrands} from '../utils/scanMatch.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {readNames,cancelRead,tapBox,widerBox,getCrop,sampleColor,classifyItem} from '../utils/scanVision.js';
 import ScanAlternatives from './ScanAlternatives.jsx';
@@ -21,8 +22,8 @@ const examples=['Doritos','Tide','Black Nike hoodie'];
 const empty={id:0,text:'',item:'',color:'',hints:[],mode:'',custom:false};
 function examplePin(){
  const value=new URLSearchParams(location.hash.slice(1)).get('q');
- const text=examples.find(t=>t.toLowerCase()===value?.toLowerCase());
- return text?{...empty,text,custom:true,item:suggestedItem(text)}:empty;
+ const text=examples.find(t=>t.toLowerCase()===value?.toLowerCase())||shortcut(value);
+ return text?{...empty,text,custom:true,item:scannerItem(text)}:empty;
 }
 const clamp=v=>Math.min(1,Math.max(0,v));
 function Icon({camera}){
@@ -135,8 +136,8 @@ export default function LabelReader({profiles,Report}){
       }:null;
       readNames(c,profiles,expand,status=>mark(key,{status}),hints.length>0).then(({text,wide:found})=>{
         const extended=found?{box:wide,initialBox:box,thumb:getCrop(source,wide,170).toDataURL('image/jpeg',.88),color:sampleColor(getCrop(source,wide,150))}:{};
-        const readable=labelBrand(text)||findBrands(profiles,text).length||suggestedItem(text)||/\b206[- ]?09[- ]?64\d\d\b/.test(text)||/[a-z]{3,}/i.test(text);
-        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:readable?text:''}),...(p.edited||p.custom?{}:{item:suggestedItem(text)})}));
+        const readable=labelBrand(text)||findBrands(profiles,text).length||scannerItem(text)||/\b206[- ]?09[- ]?64\d\d\b/.test(text)||/[a-z]{3,}/i.test(text);
+        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:readable?text:''}),...(p.edited||p.custom?{}:{item:scannerItem(text)})}));
       })
         .catch(()=>mark(key,{busy:false,failed:true}));
     }catch{setError('Unable to read that area. Try a smaller image or type the name.')}
@@ -166,14 +167,15 @@ export default function LabelReader({profiles,Report}){
   const entry=brand?labelBrand(brand.name):textBrand||labelBrand(logo?.name);
   const maker=makerFor(brand?.name||active.text);
   const matched=entry?.brand||maker?.name||brand?.name||logo?.name;
-  const lead=shoppingLead(logo&&!active.item?logo.name:active.text,matched,active.edited?active.item:undefined,policy);
+  const query=active.edited?active.item:scannerItem(active.text);
+  const lead=shoppingLead(logo&&query==null?logo.name:active.text,matched,query,policy);
   const item=active.edited?active.item:active.item||lead?.item||'';
   function show(mode,picked=brand){
     edit({mode,brand:picked});lookAtResults();
   }
   const corrected=text=>{
     if(location.hash.startsWith('#q='))history.replaceState(null,'',location.pathname+location.search);
-    edit({custom:true,text,brand:null,mode:'',edited:false,item:suggestedItem(text)});
+    edit({custom:true,text,brand:null,mode:'',edited:false,item:scannerItem(text)});
   };
   return <main className="lens">
     {clothes&&<div className="lens-actions" style={{marginBottom:20}}>
@@ -231,7 +233,9 @@ export default function LabelReader({profiles,Report}){
           <div role="status" className="lens-note">
             {active.busy&&!hits.length?active.status:active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
             logo?'Possible logo · '+logo.name+'. Check against the label.':entry?'':maker?'We have sourcing information for this maker.':
-            hits.length?'Confirm a company to open its report.':lead?'Possible item match. Check the product details.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo&&!photo.demo?'Tap a label or draw a box around it.':'')}
+            hits.length?'Confirm a company to open its report.':lead?'Possible item match. Check the product details.':
+            item?(policy?.items?'No reviewed alternative matched this description.':''):
+            active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo&&!photo.demo?'Tap a label or draw a box around it.':'')}
           </div>
           {!active.box&&!active.text&&<div className="lens-examples">
            {examples.map(name=><button key={name} className="lens-link" onClick={()=>corrected(name)}>{name}</button>)}

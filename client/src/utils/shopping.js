@@ -1,4 +1,4 @@
-import {suggestedItem} from './scanMatch.js';
+import {scannerItem} from './batchMatch.js';
 import {suggestions} from './scanCatalog.js';
 import {ownershipEvidence} from './ownershipEvidence.js';
 import {isAmbiguous,sourcedBrand} from './companyCheck.js';
@@ -35,10 +35,10 @@ export function shoppingLead(text,brand,chosenItem,policy){
  const entry=labelBrand(text);
  const raw=brand||entry?.brand||'';
  const name=/^starbucks(?: corporation)?$/i.test(raw)||/^starbucks(?: corporation)?$/i.test(text)?'Starbucks':raw;
- const typed=chosenItem??suggestedItem(text);
+ const typed=chosenItem??scannerItem(text);
  const exact=words(text)===words(name)||sourcedBrand(text)?.brand===name||(name==='Starbucks'&&words(text)==='starbucks corporation');
  const recognizable=exact||/\b(doritos (?:nacho|cool ranch)|tide (?:original|pods|laundry)|pantene pro v)\b/.test(words(text));
- const example=!typed&&chosenItem==null&&recognizable&&examples.get(name);
+ const example=typed==null&&recognizable&&examples.get(name);
  const item=typed||example||'';
  if(!item)return;
  // Strip unrelated OCR words from the item. Use the full label only to

@@ -44,13 +44,13 @@ export async function copyBrief({rows,shared},query,policy){
   for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.actor_role.replaceAll('_',' ')+' · '+f.status,f.summary,f.url);
   if(r.maker)lines.push('Maker sources · ownership and performance need separate verification',...r.maker.sources.map(s=>s.url));
   const checks=companyScreen(r,policy);
-  if(checks.length)lines.push('US SDN exact names only · '+policy.treasury.checked_at,
+  if(checks.length)lines.push('US SDN names and aliases · '+policy.treasury.checked_at,
     ...checks.map(c=>c.name+' · '+c.result.replace('_',' ')),'https://ofac.treasury.gov/faqs/topic/1591');
   const notice=r.group&&productNotice(r.display);
   if(notice)lines.push(notice.detail,notice.url);
   lines.push(...questionsFor(r,shared));
   const p=productFor(r,policy)?.product;
-  if(p)lines.push('Product example · '+p.maker+' · '+p.name,p.detail,p.product,
+  if(p)lines.push('Product example · '+p.maker+' · '+p.name,p.detail,p.offer_url||p.product,
    'Item claim · '+p.material_claims.join(' · ')+' · checked '+p.last_verified,
    p.check.stock?'Online stock reported · '+p.check.status.checked_at:'Stock unconfirmed',
    'Maker or supplier context only · '+p.labor_source,p.proof,...(p.source?[p.source[1]]:[]));

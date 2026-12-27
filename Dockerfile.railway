@@ -47,7 +47,7 @@ COPY --from=build /app/db ./db
 COPY --from=build /app/client/package.json ./client/
 COPY --from=build /app/client/src/utils/ownershipEvidence.js /app/client/src/utils/verifiedFindings.js /app/client/src/utils/attribution.js /app/client/src/utils/additionalGroups.js /app/client/src/utils/additionalEvents.js ./client/src/utils/
 COPY --from=build /app/client/src/utils/scanCatalog.js /app/client/src/utils/scanClothing.js /app/client/src/utils/scanGoods.js /app/client/src/utils/everyday.js /app/client/src/utils/garments.js /app/client/src/utils/garmentIndex.js ./client/src/utils/
-COPY --from=build /app/client/src/utils/entityEvidence.js /app/client/src/utils/makerLedger.js /app/client/src/utils/productLedger.js /app/client/src/utils/productReceipts.js /app/client/src/utils/reviewedProducts.js ./client/src/utils/
+COPY --from=build /app/client/src/utils/entityEvidence.js /app/client/src/utils/makerLedger.js /app/client/src/utils/productLedger.js /app/client/src/utils/productReceipts.js /app/client/src/utils/reviewedProducts.js /app/client/src/utils/verifiedBatch.js /app/client/src/utils/batchMatch.js /app/client/src/utils/scanMatch.js ./client/src/utils/
 COPY --from=build /app/client/dist ./client/dist
 USER node
 CMD ["node","server/railway.mjs"]

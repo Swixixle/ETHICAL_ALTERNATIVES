@@ -25,7 +25,7 @@ const extraLabels=new Map([
  ['deans-beans',"Dean's Beans Organic Coffee Company"]
 ]);
 const maxBytes=8*1024*1024;
-function storefront(id){
+export function storefront(id){
  const maker=makers.find(m=>m.entity_id===id);
  const origin=stores.get(id);
  if(!origin||maker?.review_status!=='verified'||!maker.origins.includes(origin))
@@ -43,7 +43,7 @@ function bounded(x,max){
  return x;
 }
 
-async function getPage(url,fetcher){
+export async function getPage(url,fetcher){
  const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(20000),
   headers:{Accept:'application/json','User-Agent':'EthicalAlt/1.0 (catalog review)'}});
  if(response.status!==200||response.redirected||!response.body)throw Error('Unavailable feed (HTTP '+response.status+')');
@@ -61,7 +61,7 @@ async function getPage(url,fetcher){
 function unassign(row,reason){
  return {...row,maker_id:null,sku_id:null,product_id:null,hold:reason};
 }
-function parsePage(store,products,receipt,seen,skipped){
+export function parsePage(store,products,receipt,seen,skipped){
  const {maker,origin}=store;
  const id=maker.entity_id;
  const labels=[maker.name,extraLabels.get(id)].filter(Boolean).map(s=>s.toLowerCase());

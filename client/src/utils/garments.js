@@ -1,4 +1,5 @@
 import {publishedIndex,candidate} from './productLedger.js';
+import {suggestions} from './scanCatalog.js';
 import index from './garmentIndex.js';
 import {clothing} from './scanClothing.js';
 const known=clothing.find(c=>c.maker==='KNOWN SUPPLY');
@@ -49,8 +50,8 @@ export function readBlend(raw){
   if(/^(shell|body|main)\b/.test(line))body=true;
   if(!body)continue;
   const rest=line.replace(/(\d+(?:\.\d+)?)\s*%\s*(?:(?:organic|recycled|upcycled|combed|ringspun|pima)\s+)*([a-z]+)/g,(_,n,key)=>{
-   const fiber=({elastane:'spandex',lycra:'spandex',polyamide:'nylon',poly:'polyester'})[key]||key;
-   if(!/^(cotton|spandex|nylon|polyester|tencel|wool|linen|silk|viscose|rayon|modal|lyocell|acrylic|hemp)$/.test(fiber)||+n<=0)notes.add('Check '+_);
+   const fiber=({elastane:'spandex',lycra:'spandex',polyamide:'nylon',poly:'polyester',pet:'polyester'})[key]||key;
+   if(!/^(cotton|spandex|nylon|polyester|tencel|wool|alpaca|linen|silk|viscose|rayon|modal|lyocell|acrylic|hemp)$/.test(fiber)||+n<=0)notes.add('Check '+_);
    else blend[fiber]=(blend[fiber]||0)+Number(n);
    return '';
   });
@@ -79,6 +80,33 @@ export function similarity(vector,other){
 export function visualMatches(vector){
  return variants.map(v=>({...v,similarity:similarity(vector,v.vector)})).sort((a,b)=>b.similarity-a.similarity);
 }
+const fiberOverlap=(blend,other)=>blend&&other?
+ Object.keys(blend).reduce((n,k)=>n+Math.min(blend[k],other[k]||0),0):null;
+const photoListings=new Set(garments.map(p=>p.sku_id));
+// Additional listings have seller specifications, but no photo vector or price.
+// Only the garment type goes into catalog search. Label text stays local.
+export function fabricMatches({kind,color,tag='',brand='',budget,preference,priority,style=''},policy){
+ if(!policy?.items||budget||priority||!['T-shirt','Long sleeve','Sweatshirt','Hoodie'].includes(kind))return [];
+ const {blend}=readBlend(tag);
+ const terms=new Set(style.toLowerCase().split(/\W+/).filter(t=>t.length>2));
+ const long=kind==='Long sleeve';
+ const ranked=[];
+ for(const p of suggestions(long?'long sleeve t-shirt':kind,brand,policy)){
+  if(p.verification!=='feed'||!p.offer_url||photoListings.has(p.sku_id)||p.tags.includes('kids'))continue;
+  if(p.type==='t-shirt'&&long!==/\blong[- ]?sleeve(?:d|s)?\b/i.test(p.name))continue;
+  const fabric=p.material_claims.join(', ');
+  const other=readBlend(fabric).blend;
+  const overlap=fiberOverlap(blend,other);
+  if(blend&&!overlap)continue;
+  if(preference==='organic'&&!/\borganic cotton\b/i.test(fabric)||
+     preference==='recovered'&&!/\b(?:upcycled|recycled)\b/i.test(fabric)||
+     preference==='plastic'&&(!other||other.polyester))continue;
+  const exact=!!color&&p.tags.some(t=>family(t)===color);
+  const styleHits=p.tags.filter(t=>terms.has(t)).length;
+  ranked.push({product:p,overlap,exact,styleHits});
+ }
+ return ranked.sort((a,b)=>b.overlap-a.overlap||Number(b.exact)-Number(a.exact)||b.styleHits-a.styleHits).slice(0,2);
+}
 export function matches({kind,color,tag,brand='',budget,preference,style='',visual=[],priority=''},policy){
  const {blend}=readBlend(tag);
  const norm=s=>s.toLowerCase().replace(/[^a-z]+/g,' ').trim().replace(/( (inc|apparel|llc|brand|co|company|corp|corporation))+$/,'').replaceAll(' ','');
@@ -90,7 +118,7 @@ export function matches({kind,color,tag,brand='',budget,preference,style='',visu
  (preference!=='recovered'||/upcycled|recycled/.test(p.fabric)))
  .map(p=>candidate(p,brand,policy)).filter(Boolean)
  .map(p=>{
-  const overlap=blend?Object.keys(blend).reduce((n,k)=>n+Math.min(blend[k],p.blend[k]||0),0):null;
+  const overlap=fiberOverlap(blend,p.blend);
   const scored=visual.filter(v=>v.product===p.product);
   const ids=p.check.status?.available_variants;
   const options=(scored.length?scored:variants.filter(v=>v.product===p.product))
