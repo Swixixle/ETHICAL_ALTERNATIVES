@@ -1,3 +1,4 @@
+import {additionalEvents} from './additionalEvents.js';
 import {publicFindings} from './attribution.js';
 
 // Manually checked party-specific receipts. The effective range is the day
@@ -6,6 +7,7 @@ export const reviewedEvents = [
   {
     event_id: 'ftc-182-3012-refunds', review_status: 'verified',
     date: '2026-10-15', topic: 'Money transfers',
+    question: 'How do staff identify possible wire transfer scams before sending funds?',
     parties: [{
       entity_id: 'walmart', entity: 'Walmart Inc.',
       actor_scope: 'parent', actor_role: 'defendant',
@@ -21,6 +23,7 @@ export const reviewedEvents = [
   {
     event_id: 'eeoc-4-26-mc-00128-application', review_status: 'verified',
     date: '2026-02-04', topic: 'Employment practices',
+    question: 'Can you provide the latest court update on the EEOC request and explain how you review hiring decisions?',
     parties: [{
       entity_id: 'nike', entity: 'NIKE, Inc.',
       actor_scope: 'parent', actor_role: 'respondent',
@@ -36,6 +39,7 @@ export const reviewedEvents = [
   {
     event_id: 'dcd-1-20-cv-03010-1462', review_status: 'verified',
     date: '2025-12-05', topic: 'Search competition',
+    question: 'Can we license individual apps without agreeing to preload a search service?',
     parties: [{
       entity_id: 'google', entity: 'Google LLC',
       actor_scope: 'subsidiary', actor_role: 'defendant',
@@ -51,6 +55,7 @@ export const reviewedEvents = [
   {
     event_id: 'wdwa-2-23-cv-00932-535', review_status: 'verified',
     date: '2025-09-25', topic: 'Prime subscriptions',
+    question: 'Where do customers agree to recurring charges, and how can they cancel?',
     parties: [{
       entity_id: 'amazon', entity: 'Amazon.com, Inc.',
       actor_scope: 'parent', actor_role: 'defendant',
@@ -66,6 +71,7 @@ export const reviewedEvents = [
   {
     event_id: 'ftc-221-0158-dismissal', review_status: 'verified',
     date: '2025-05-22', topic: 'Retail competition',
+    question: 'Which discounts and promotional terms are available to retailers of our size?',
     parties: [{
       entity_id: 'pepsico', entity: 'PepsiCo, Inc.',
       actor_scope: 'parent', actor_role: 'defendant',
@@ -81,6 +87,7 @@ export const reviewedEvents = [
   {
     event_id: 'doj-23-1261', review_status: 'verified',
     date: '2023-11-09', topic: 'Hiring practices',
+    question: 'How do you document equal access to job openings and applications?',
     parties: [{
       entity_id: 'apple', entity: 'Apple Inc.',
       actor_scope: 'parent', actor_role: 'settling_party',
@@ -96,6 +103,7 @@ export const reviewedEvents = [
   {
     event_id: 'cpsc-21-111', review_status: 'verified',
     date: '2021-04-14', topic: 'Product recall',
+    question: 'Have you checked the item numbers of any remaining Cat & Jack rompers against recall 21-111?',
     parties: [{
       entity_id: 'target', entity: 'Target Corporation',
       actor_scope: 'parent', actor_role: 'recalling_firm',
@@ -111,6 +119,7 @@ export const reviewedEvents = [
   {
     event_id: 'epa-fremont-2019-03-31', review_status: 'verified',
     date: '2019-03-31', topic: 'Hazardous waste',
+    question: 'Can you share the most recent hazardous waste inspection for the plant making our order?',
     parties: [{
       entity_id: 'tesla', entity: 'Tesla Motors Inc.',
       actor_scope: 'parent', actor_role: 'settling_party',
@@ -123,6 +132,7 @@ export const reviewedEvents = [
       source: 'U.S. Environmental Protection Agency', checked: '2026-12-27'
     }]
   },
+  ...additionalEvents
 ];
 
 export const verifiedFindings = publicFindings(reviewedEvents);

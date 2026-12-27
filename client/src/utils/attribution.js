@@ -50,8 +50,10 @@ export function publicFindings(events) {
     for (const p of event.parties) {
       if (otherRoles.includes(p.actor_role)) continue;
       const key = partyKey(event.event_id,p);
+      const question=p.question || (event.parties.length===1 ? event.question : null);
       const f = {
         event_id:event.event_id, date:event.date, topic:event.topic,
+        ...(text(question) && {question}),
         entity_id:p.entity_id, slug:p.entity_id, entity:p.entity,
         actor_scope:p.actor_scope, actor_role:p.actor_role, attribution_key:key,
         effective_from:p.effective_from, effective_to:p.effective_to,

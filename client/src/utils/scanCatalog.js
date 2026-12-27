@@ -1,3 +1,4 @@
+import {everyday,suitableProduct} from './everyday.js';
 import {clothing} from './scanClothing.js';
 import {goods} from './scanGoods.js';
 
@@ -76,7 +77,7 @@ function words(s) {
 }
 
 
-export const catalog=[...clothing,...goods,...earlier.map(m=>({...m,source:outside[m.maker]}))];
+export const catalog=[...clothing,...goods,...everyday,...earlier.map(m=>({...m,source:outside[m.maker]}))];
 export const themes={materials:'Materials',workers:'Workers',ownership:'Ownership',production:'Production'};
 const differentItem=/\b(makers?|machines?|grinders?|tables?|socks?|laces?|rack|patterns?|posters?|stickers?|pins?|charms?|cases?|shoe polish|dolls?|patches?|accessories|dress shirts?|dress pants|bottle sleeves?|lids?|holders?|replacement|filters?|bottle caps?|jackets? for bottles?|coffee pots?|coffee pods?|coffee capsules?|coffee syrup|coffee ice cream)\b/;
 const container=/\b(mugs?|cups?|tumblers?|bags?|bottles?|backpacks?|totes?|rucksacks?)\b/;
@@ -84,8 +85,13 @@ export function suggestions(terms,brand){
   const text=words(terms);
   if(!text||differentItem.test(text))return [];
   const block=words(brand).replaceAll(' ','');
+  const sameMaker=maker=>{
+    const canonical=words(maker).replaceAll(' ','');
+    return block.includes(canonical)||(canonical==='drbronners'&&block.includes('drbronner'))||
+      (canonical==='melioracleaningproducts'&&block.includes('meliora'));
+  };
   const parts=new Set(text.split(' '));
-  return catalog.filter(p=>p.match.test(text) && !block.includes(words(p.maker).replaceAll(' ','')))
+  return catalog.filter(p=>p.match.test(text) && suitableProduct(text,p) && !sameMaker(p.maker))
     .filter(p=>!container.test(text)||goods.includes(p))
     .filter(p=>!(/\b(vegan|leather free|no leather)\b/.test(text)&&p.tags.some(t=>t==='leather'||t==='wool')))
     .filter(p=>!(/\b(decaf|instant|light roast)\b/.test(text)&&p.tags.includes('french')))

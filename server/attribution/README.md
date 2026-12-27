@@ -29,7 +29,16 @@ the local role checks described below.
 - Internal role receipts live in the ignored private/ directory. The Amazon
   checks are indexed by archived URL within eight exact fingerprints.
   Additional checks use the immutable audit number plus source URL. A missing
-  receipt withholds the checked role. Neither file is part of the app image.
+  receipt withholds the checked role. The app image excludes these files.
+- For the 13 alias source checks, alias-checks.json pins each receipt in
+  private/alias-review.json by audit number and SHA-256 of its sorted fields.
+  Each receipt identifies the archive ID, original digest, event date, party,
+  saved URL, primary document, review date, pinpoint, note and role decision.
+  A changed receipt needs a fresh review before its fingerprint is updated.
+  Absent or altered checks, unconfirmed roles and conflicting parent hints
+  stay in the queue. A confirmed role alone never validates the outcome,
+  sanction, corporate parent or amount. Use the Alias source checks filter
+  in review.html to read the evidence for each decision.
 - The archive ID preserves provenance. Separate entries can describe the
   same action. Only merge event IDs when the source establishes the match,
   as with SEC 2023-4. Never sum figures across entries.

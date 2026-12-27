@@ -13,6 +13,8 @@ const audit = new Map(cohort.map(item=>[item.id,item]));
 const receipt = name => existsSync(new URL('private/'+name,import.meta.url)) ? load('private/'+name) : {};
 const amazon = receipt('amazon-review.json');
 const reviews = receipt('role-review.json');
+const aliasReviews = receipt('alias-review.json');
+const aliasChecks = load('alias-checks.json');
 const extraHolds = new Set([8,33,42,73,83,84,90,95,99,100,102,103,107,108,111,166,175,179,222]);
 const fingerprint = row => createHash('sha256')
   .update(JSON.stringify(row,Object.keys(row).sort())).digest('hex');
@@ -49,6 +51,32 @@ const explicitActors = new Map([
   [45,'express-scripts'],[56,'connecticut-general-life'],[80,'sutherland-management'],
   [81,'amtcr'],[199,'uhg-former-ceo-2007'],[200,'uhg-former-general-counsel-2007'],[210,'umr']
 ]);
+// Hold an alias check if the receipt, archive record or resolved party changes.
+// This pins the saved source separately from the supporting primary document.
+function aliasReview(item,row,entityId,review) {
+  const span=dateSpan(row.date);
+  if(!review || fingerprint(review)!==aliasChecks[item.number] ||
+    review.archive_id!==item.id || review.digest!==item.digest ||
+    review.entity_id!==entityId || review.source_url!==row.source_url ||
+    review.event_date!==row.date || !span ||
+    !dateSpan(review.checked_at) || review.checked_at.length!==10 ||
+    review.checked_at<span[0] || !review.note?.trim() || !review.pinpoint?.trim()) return null;
+  if(review.confirmed===false && review.actor_role===null) return review;
+  if(review.confirmed!==true ||
+    !['defendant','respondent','settling_party','recalling_firm'].includes(review.actor_role)) return null;
+  try {
+    const u=new URL(review.primary_source_url);
+    if(u.protocol==='https:' && u.pathname!=='/' && !u.username && !u.password) return review;
+  } catch { /* Missing or invalid primary document. */ }
+  return null;
+}
+
+// A saved parent can only contradict an independently dated relationship.
+// It cannot fill an ownership gap or assign the parent's role.
+const parentHints=new Map([
+  ['Amazon.com, Inc.','amazon'],['PepsiCo','pepsico'],['PepsiCo, Inc.','pepsico'],
+  ['Philip Morris International','philip-morris-international'],['UnitedHealth Group Inc.','unitedhealth']
+]);
 function sourceReview(item,row) {
   if(item.rule==='amazon-victim') return amazon[row.source_url] ?? null;
   const review=reviews[item.number];
@@ -78,7 +106,7 @@ function heldParties(item,review) {
   }
 }
 
-export function classify({id,row}) {
+export function classify({id,row},{aliasReceipts=aliasReviews}={}) {
   const digest = fingerprint(row);
   const item = audit.get(id);
   const base = {
@@ -88,7 +116,7 @@ export function classify({id,row}) {
   };
   if(!item || item.digest!==digest) return {...base,reasons:['unknown-or-modified']};
   base.rule=item.rule;
-  const review=sourceReview(item,row);
+  const review=item.rule==='alias' ? null : sourceReview(item,row);
   if(review) base.role_review=review;
   // The Wisconsin row records a plea date, not the sentencing date.
   const days=item.number===16 ? null : dateSpan(row.date);
@@ -106,15 +134,23 @@ export function classify({id,row}) {
     return base;
   }
 
-  let entity_id,actor_scope;
+  let entity_id,actor_scope,role=draftRole(row.description);
   if(item.rule==='alias') {
     const link=resolveAlias(row.entity,row.date);
     base.identity=link;
     entity_id=link.entity_id;
     actor_scope=link.actor_scope;
     if(link.reason) base.reasons.push(link.reason);
-    if(link.parent_id && row.parent_attribution && link.parent_id==='altria' &&
-      /Philip Morris International/i.test(row.parent_attribution)) base.reasons.push('conflicting-parent-hint');
+    if(actor_scope && row.parent_attribution &&
+      parentHints.get(row.parent_attribution)!==(link.parent_id??entity_id))
+      base.reasons.push('conflicting-parent-hint');
+    if(Object.hasOwn(aliasChecks,item.number)) {
+      const checked=aliasReview(item,row,entity_id,aliasReceipts[item.number]);
+      if(checked) base.role_review=checked;
+      else base.reasons.push('missing-or-edited-check');
+      // Never let a later wording heuristic override an explicit source hold.
+      role=checked?.confirmed ? checked.actor_role : null;
+    }
   } else {
     actor_scope=item.rule;
     // The parent label is locked to the exact reviewed name and description
@@ -123,7 +159,6 @@ export function classify({id,row}) {
     entity_id=actor_scope==='parent' ? (slug==='philip-morris'?'philip-morris-international':slug) :
       explicitActors.get(item.number)??null;
   }
-  const role=draftRole(row.description);
   const p=party(entity_id,actor_scope,role);
   base.parties.push(p);
   if(!role) base.reasons.push('role-unresolved');
@@ -148,6 +183,8 @@ export function dryRun(entries) {
     role_checks:rows.filter(r=>r.role_review).length,
     primary_role_support:rows.filter(r=>r.role_review?.confirmed).length,
     alias_rows:matches.length, distinct_names:new Set(matches.map(r=>r.entity)).size,
+    alias_checks:matches.filter(r=>r.role_review).length,
+    alias_roles_confirmed:matches.filter(r=>r.role_review?.confirmed).length,
     mapped_names:matches.filter(r=>r.identity.entity_id).length,
     distinct_ids:new Set(matches.map(r=>r.identity.entity_id).filter(Boolean)).size,
     role_candidates:matches.filter(r=>r.parties[0].actor_role).length,

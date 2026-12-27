@@ -1,3 +1,5 @@
+import {productNotice} from './productNotice.js';
+import {worklistCsv,questionsFor,productFor} from './worklist.js';
 import css from '../components/CompanyCheck.css?inline';
 
 // Serialize React's already escaped report. No input form, watch state, scripts,
@@ -10,9 +12,15 @@ export function downloadCheck(element){
  const doc='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><meta name="referrer" content="no-referrer">'+
   '<title>EthicalAlt · Company check</title><style>'+css+'</style></head><body class="portable"><main class="pro">'+copy.outerHTML+'</main></body></html>';
- const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));
+ download(doc,'html','text/html');
+}
+export function downloadCsv(report,query){
+ download('\uFEFF'+worklistCsv(report,query.time),'csv','text/csv');
+}
+function download(content,extension,type){
+ const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
  const link=document.createElement('a');
- link.href=url;link.download='EthicalAlt-check-'+new Date().toISOString().slice(0,10)+'.html';
+ link.href=url;link.download='EthicalAlt-check-'+new Date().toISOString().slice(0,10)+'.'+extension;
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -33,6 +41,12 @@ export async function copyBrief({rows,shared},query){
   }else if(r.profile)lines.push('Archive only for ownership · '+(r.profile.parent||'unknown'));
   else lines.push('Identity or ownership unconfirmed. Ask for the registered name.');
   for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.actor_role.replaceAll('_',' ')+' · '+f.status,f.summary,f.url);
+  if(r.maker)lines.push('Maker sources · ownership and performance need separate verification',...r.maker.sources.map(s=>s.url));
+  const notice=r.group&&productNotice(r.display);
+  if(notice)lines.push(notice.detail,notice.url);
+  lines.push(...questionsFor(r,shared));
+  const p=productFor(r)?.product;
+  if(p)lines.push('Product example · '+p.maker+' · '+p.name,p.detail,p.product,p.proof,...(p.source?[p.source[1]]:[]));
   if(r.issuer){
    const filing=r.issuer.docs[0];
    lines.push(r.issuer.name+' · '+filing.date+' · '+filing.form,filing.url);

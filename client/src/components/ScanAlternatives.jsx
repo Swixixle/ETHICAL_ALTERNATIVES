@@ -1,3 +1,4 @@
+import {checkLink} from './Ownership.jsx';
 import React, {useId,useState} from 'react';
 import {catalog,suggestions,themes} from '../utils/scanCatalog.js';
 
@@ -54,11 +55,11 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
   return <section className="easwap" aria-labelledby={uid+'heading'}>
     <style>{styles}</style>
     <h3 id={uid+'heading'}>Find alternatives</h3>
-    <p className="eafine">{catalog.length} examples from {new Set(catalog.map(m=>m.maker)).size} makers · Reviewed Dec 26, 2026 · Prices and availability can change.</p>
+    <p className="eafine">{catalog.length} examples from {new Set(catalog.map(m=>m.maker)).size} makers · Reviewed Dec 26–27, 2026 · Prices and availability can change.</p>
     <label htmlFor={uid}>Describe the item, cut, color or material</label>
     <input type="search" id={uid} autoComplete="off" value={item||''} maxLength={120}
       placeholder="e.g. black varsity jacket" onChange={e=>onChange(e.target.value)} />
-    {!ready && <div className="eaex">{[...new Set([...ideas,'Backpack','Canvas tote bag','Jeans','Sneakers','Water bottle','Coffee mug'])].map(t=>
+    {!ready && <div className="eaex">{[...new Set([...ideas,'Backpack','Canvas tote bag','Jeans','Sneakers','Water bottle','Coffee mug','Chocolate','Dish soap','Laundry detergent'])].map(t=>
       <button type="button" key={t} onClick={()=>onChange(t)}>{t}</button>)}</div>}
     {ready && <>
       {all.length>0&&<>
@@ -80,6 +81,7 @@ export default function ScanAlternatives({item='',onChange,brand,profile}){
         <div className="ealinks">
           <a href={m.product} {...linkAttrs}>View product ↗</a>
           <a href={m.proof} {...linkAttrs}>Maker disclosure ↗</a>
+          <a href={checkLink(m.maker)} {...linkAttrs}>Check maker ↗</a>
           {m.source&&<a href={m.source[1]} {...linkAttrs}>{m.source[0]} ↗</a>}
         </div>
       </div>)}

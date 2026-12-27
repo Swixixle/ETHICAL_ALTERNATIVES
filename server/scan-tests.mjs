@@ -201,3 +201,44 @@ test('style matching keeps ownership and product terms separate',()=>{
   assert(suggestions('canvas tote bag').length>=2);
   for(const name of ['coffee table','bottle cap','shoe laces','sticker','coffee maker','baby bottle','bagel']) assert.deepEqual(suggestions(name),[],name);
 });
+
+import {labelBrand,shoppingLead} from '../client/src/utils/shopping.js';
+import {productNotice} from '../client/src/utils/productNotice.js';
+
+test('full label recognition preserves a unique brand and the actual item over a category example',()=>{
+ assert.equal(labelBrand('TIDE laundry detergent').brand,'Tide');
+ assert.equal(labelBrand('Cat & Jack\n95% cotton').group,'Target Corporation');
+ assert.equal(labelBrand('PEPSI ZERO SUGAR 12 fl oz').brand,'Pepsi Zero Sugar');
+ for(const words of ['Dove','Nike with Converse','a high tide at noon','A great value','Nikeish','Doritos and Tide detergent'])
+  assert.equal(labelBrand(words),undefined,words);
+ const example=shoppingLead('Nike');
+ assert.equal(example.item,'sneakers');assert.ok(example.example);
+ const actual=shoppingLead('NIKE black cotton hoodie\ncustomer 49311119');
+ assert.equal(actual.item,'black cotton hoodie');
+ assert.equal(actual.product.maker,'KNOWN SUPPLY');assert.ok(!actual.example);
+ assert.doesNotMatch(JSON.stringify(actual),/49311119|customer/);
+ assert.equal(shoppingLead('Nike socks'),undefined);
+ assert.equal(shoppingLead('Tide','Tide',''),undefined);
+});
+test('everyday swaps preserve category and avoid the same maker and misleading flavors',()=>{
+ const pairs=[['Tide','Laundry powder'],['Dawn dish soap','Dish soap bar'],['DORITOS Nacho Cheese','tortilla chips'],
+  ['Dove soap','Bar Soap'],['Pantene','shampoo'],['Coca-Cola','Cola'],['milk chocolate','Milk Chocolate'],['dark chocolate','Dark Chocolate']];
+ for(const [text,part] of pairs)assert.ok(shoppingLead(text)?.product.name.includes(part),text);
+ for(const q of ['white chocolate','chocolate chips','dog shampoo','green tea','dishwasher detergent','coffee maker'])
+  assert.equal(shoppingLead(q),undefined,q);
+ for(const [term,brand] of [['soap','Dr Bronner'],['laundry detergent','Meliora'],['cola','Olipop']])
+  assert.deepEqual(suggestions(term,brand),[]);
+});
+test('a product code only triggers the narrow notice, never a safety verdict or broad recall',()=>{
+ for(const code of ['206-09-6476','206096478','206 09 6482'])assert.match(productNotice('',code).detail,/Possible item number/);
+ for(const code of ['206-09-6475','206096483','1206096476','2060964821'])assert.equal(productNotice('',code),undefined);
+ assert.match(productNotice('Tide').detail,/lot code/);
+ assert.equal(productNotice('Dawn dish soap'),undefined);
+ assert.match(productNotice('Cat & Jack').url,/cpsc.gov/);
+});
+test('coffee maker example uses the public brand and respects explicit roast and ingredient constraints',()=>{
+ assert.equal(shoppingLead('Starbucks Corporation','Starbucks Corporation').item,'coffee');
+ assert.equal(shoppingLead('Starbucks decaf coffee'),undefined);
+ assert.equal(shoppingLead('instant coffee'),undefined);
+ assert.ok(!shoppingLead('vegan sneakers')?.product.tags.includes('leather'));
+});

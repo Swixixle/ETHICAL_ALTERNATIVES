@@ -123,6 +123,7 @@ const itemTypes = [
   ['backpack',/\bbackpacks?\b/],['bag',/\bbags?\b/],['mug',/\bmugs?\b/],
   ['cup',/\bcups?\b/],['water bottle',/\bwater bottles?\b/],
   ['coffee',/\bcoffee\b(?! (?:mug|cup|maker|table|bag))/],['tea',/\btea\b(?! (?:mug|cup|bag))/],
+  ['cola',/\bcola\b/],['tortilla chips',/\b(?:tortilla|corn) chips?\b/],
   ['chocolate',/\bchocolate\b/],['soap',/\bsoap\b/],['shampoo',/\bshampoo\b/],
   ['detergent',/\bdetergent\b/], ['candle',/\bcandles?\b/]
 ];
@@ -132,7 +133,24 @@ export function suggestedItem(text){
   const types=itemTypes.filter(([,rule])=>rule.test(q)).map(([name])=>name);
   if(/\bshirts?\b/.test(q)&&!types.includes('t-shirt'))types.push('shirt');
   if(types.length!==1)return '';
+  // Preserve category distinctions without passing arbitrary label text to shops.
+  if(types[0]==='soap'&&/\bdish(?:washing)? soap\b/.test(q))types[0]='dish soap';
+  if(types[0]==='detergent'&&/\b(?:dish|dishwashing|dishwasher)\b/.test(q))return '';
+  if(types[0]==='detergent'&&/\blaundry\b/.test(q))types[0]='laundry detergent';
+  if(types[0]==='chocolate'){
+    if(/\b(white|cookies?|chips?|syrup|ice cream|powder|hot|spreads?|cakes?|protein|milkshake)\b/.test(q))return '';
+    if(/\bmilk chocolate\b/.test(q))types[0]='milk chocolate';
+    else if(/\bdark chocolate\b/.test(q))types[0]='dark chocolate';
+  }
+  if(types[0]==='tea'&&/\b(green|iced|herbal|decaf|bottled|oil|matcha)\b/.test(q))return '';
+  if(types[0]==='shampoo'&&/\b(dog|pet|dry)\b/.test(q))return '';
   const mods=[];
+  if(/\b(vegan|no leather|leather free)\b/.test(q)&&['sneakers','shoes','boots','coat','jacket'].includes(types[0]))mods.push('vegan');
+  if(types[0]==='coffee'){
+    if(/\b(decaf|instant|pods?|capsules?|syrup|ice cream|grinder|filters?)\b/.test(q))return '';
+    if(/\bfrench roast\b/.test(q))mods.push('french roast');
+    else if(/\blight roast\b/.test(q))mods.push('light roast');
+  }
   for(const vocabulary of ['black white blue navy gray grey brown tan green red yellow orange pink cream purple beige olive charcoal burgundy','striped plaid floral solid graphic oversized cropped fitted vintage running athletic hooded quilted canvas','wool cotton linen silk denim leather fleece recycled ceramic stainless organic']){
     const found=vocabulary.split(' ').filter(x=>(' '+q+' ').includes(' '+x+' '));
     if(found.length>1)return '';

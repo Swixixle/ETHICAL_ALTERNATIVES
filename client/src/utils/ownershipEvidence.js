@@ -1,5 +1,6 @@
 // Portfolio evidence checked against the cited documents. The archive slug belongs
 // to the named record only. Never inherit a group's allegations or legal identity.
+import {additionalGroups} from './additionalGroups.js';
 const asOf = '2026-12-27';
 const source = (title, url) => ({title, url});
 const demerger = source('Unilever · 2025 results, note 6, page 28',
@@ -28,6 +29,7 @@ function record(group, brand, aliases, sources, note, slug = null, events) {
 }
 
 export const ownershipEvidence = [
+  ...additionalGroups,
   record(magnum, 'The Magnum Ice Cream Company',
     ['The Magnum Ice Cream Company N.V.', 'Magnum Ice Cream Company', 'TMICC'],
     [iceCream, demerger], 'Unilever reported that the ice cream group became an independent listed company.', null, [separation]),

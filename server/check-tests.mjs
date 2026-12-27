@@ -72,3 +72,46 @@ test('every ambiguous choice can be resolved by its specific displayed name',()=
   assert.equal(check(row.display).rows[0].state,'sourced');
  }
 });
+
+import {worklistCsv,questionList,productFor} from '../client/src/utils/worklist.js';
+import {catalog} from '../client/src/utils/scanCatalog.js';
+import {garments} from '../client/src/utils/garments.js';
+
+test('brand-level comparisons link to a separate group report without assigning group actions',()=>{
+ assert.ok(relationships.length>=172);
+ assert.ok(new Set(relationships.map(r=>r.group)).size>=17);
+ const {rows,shared}=check('Whole Foods','Amazon','Dawn dish soap','Tide','Cat & Jack','YouTube','Google','Alphabet');
+ assert.equal(shared.length,3);
+ assert.deepEqual(rows.map(r=>r.findings.length),[0,1,0,0,0,0,1,0]);
+ assert.deepEqual(rows.map(r=>r.groupReview?.brand),['Amazon',undefined,'Procter & Gamble','Procter & Gamble','Target',undefined,undefined,undefined]);
+ assert.equal(check('KFC','Taco Bell','Pizza Hut').shared[0].members.length,2);
+ assert.equal(productFor(rows[2]).item,'dish soap');
+ assert.equal(check('Dove').rows[0].groupReview,null);
+});
+test('alternative makers receive sourcing references without assuming group or enforcement clearance',()=>{
+ for(const product of [...catalog,...garments]){
+  const {rows:[r],gaps}=check(product.maker);
+  assert.equal(gaps,1,product.maker);
+  assert.ok(r.maker.sources.some(s=>s.url===product.proof));
+  assert.equal(r.group,'');
+  assert.equal(r.findings.length,0);
+  assert.ok(!productFor(r));
+ }
+});
+test('CSV keeps named parties separate, escapes cells and includes actionable links and questions',()=>{
+ const report=check('Whole Foods','Amazon','Tide','Dawn dish soap','Mi Rancho',' @unknown','Ａ "Quoted" Vendor','＝SUM(A1)');
+ const csv=worklistCsv(report,'2026-12-27');
+ const lines=csv.trim().split('\r\n');
+ assert.equal(lines.length,9);
+ assert.doesNotMatch(lines[1],/ftc.gov|settlement/);
+ assert.match(lines[2],/ftc.gov/);
+ assert.match(lines[3],/meliorameansbetter.com/);
+ assert.match(lines[3],/cpsc.gov/);
+ assert.doesNotMatch(lines[4],/cpsc.gov/);
+ assert.match(lines[5],/mirancho.com/);
+ assert.match(lines[6],/"' @unknown"/);
+ assert.match(lines[7],/""Quoted""/);
+ assert.match(lines[8],/"'＝SUM/);
+ assert.match(questionList(report),/recurring charges/);
+ assert.match(questionList(report),/exclusivity/);
+});

@@ -1,3 +1,4 @@
+import {labelBrand} from './shopping.js';
 import {signCanvas} from './scanLettering.js';
 import {findBrands,suggestedItem} from './scanMatch.js';
 
@@ -116,7 +117,7 @@ export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
       const first=await read(c,tag?'6':'11');
       if(tag)return {text:(first.text||'').trim().slice(0,1500)};
       let text=(first.text||'').trim().slice(0,400);
-      if(hasHint||findBrands(profiles,text).length)return {text};
+      if(hasHint||labelBrand(text)||findBrands(profiles,text).length)return {text};
       let area=null;
       if(expand){
         notify?.('Checking the line under your tap…');
@@ -125,12 +126,12 @@ export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
         if(line){
           const cleaned=await read(line,'7');
           const value=(cleaned.text||'').trim().slice(0,200);
-          if(findBrands(profiles,value).length)return {text:value,wide:true};
+          if(labelBrand(value)||findBrands(profiles,value).length)return {text:value,wide:true};
         }
       }
       const second=await read(strip(c),'7');
       const short=(second.text||'').trim().slice(0,400);
-      if(short&&(findBrands(profiles,short).length||suggestedItem(short)||!text))text=short;
+      if(short&&(labelBrand(short)||findBrands(profiles,short).length||suggestedItem(short)||!text))text=short;
       if(area&&!findBrands(profiles,text).length){
         const data=await read(area.canvas,'11',{text:true,blocks:true});
         const word=wordAtTap(data.blocks,area.x,area.y,profiles);

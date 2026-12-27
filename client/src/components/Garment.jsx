@@ -1,4 +1,6 @@
-import Ownership from './Ownership.jsx';
+import ProductNotice from './ProductNotice.jsx';
+import {labelBrand} from '../utils/shopping.js';
+import Ownership,{checkLink} from './Ownership.jsx';
 import NearbyShops,{useNearby,ProductLocation} from './NearbyShops.jsx';
 import LiveGarment from './LiveGarment.jsx';
 import React,{useState,useRef,useEffect} from 'react';
@@ -66,7 +68,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    }else change({tag:''});
    const {text}=await readNames(canvas,profiles,null,s=>current()&&tell(s),false,slot==='Tag');
    if(!current())return;
-   const brand=findBrands(profiles,text)[0]?.name||text.match(/\b(adidas|puma|reebok|under armour|new balance|known supply|goex|faherty|fila|the north face)\b/i)?.[0];
+   const brand=labelBrand(text)?.brand||findBrands(profiles,text)[0]?.name||text.match(/\b(adidas|puma|reebok|under armour|new balance|known supply|goex|faherty|fila|the north face)\b/i)?.[0];
    if(slot==='Tag')change({tag:text});
    if(brand&&slot==='Tag'&&form.brand&&findBrands(profiles,form.brand,true)[0]?.name!==brand&&brand.toLowerCase()!==form.brand.toLowerCase()){
     tell('Tag suggests '+brand+'. Check the logo and brand before comparing.');return;
@@ -102,6 +104,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    {review&&<a {...external} href={review.url}>Good On You · {review.label} · {review.date} ↗</a>}
   </div>}
   {form.brand&&<Ownership name={form.brand}/>}
+  <ProductNotice brand={labelBrand(form.brand)?.brand} text={form.tag}/>
   <NearbyShops location={nearby}/>
   {ready&&!form.kind&&<p>Comparing all tops until the garment type is clear.</p>}
   {!live&&<details className="ward-options"><summary>Upload photos or adjust details</summary>
@@ -152,7 +155,8 @@ export default function Garment({profiles,Report,visible,liveRequest}){
     <p>{p.maker==='Faherty'?'Faherty lists organic cotton in this blend and publishes its sourcing practices.':p.maker==='GOEX Apparel'?'GOEX reports above-minimum wages at its Haiti sewing facility.':'KNOWN SUPPLY describes its organic cotton sourcing and Fair Trade program.'}</p>
     {rating(p.maker)&&<small><a {...external} href={rating(p.maker).url}>Good On You · {rating(p.maker).label} ↗</a> · {rating(p.maker).date} · Outdated assessment</small>}
     <small>B Lab · Workers {p.evidence.workers} · Environment {p.evidence.environment} · Governance {p.evidence.governance}</small>
-    <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a></div>
+    <div className="lens-actions"><a className="lens-btn gold" href={p.url} {...external}>View product ↗</a><a href={p.source[1]} {...external}>B Lab</a><a href={p.proof} {...external}>Maker claims</a>
+     <a href={checkLink([labelBrand(form.brand)?.brand||hits.find(h=>h.level==='exact')?.name,p.maker].filter(Boolean).join('\n'))} {...external}>Check company records ↗</a></div>
    </article>)}
    {results.length>Math.min(3,closeCount||3)&&<button className="lens-link" onClick={()=>expand(!more)}>{more?'Show fewer':'See all '+results.length+' products'+(closeCount<results.length?' including broader options':'')}</button>}
   </div></div>}

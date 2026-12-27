@@ -71,10 +71,31 @@
  .pro h3{font-size:17pt}
  .pro .pr-case{padding:6pt 0}
 }
-.pro .pr-exports{scroll-margin-top:16px}
+.pro .pr-report{scroll-margin-top:16px}
 .pro .pr-exports button{flex-grow:1}
 .pro .pr-report{overflow-wrap:anywhere}
 @media(max-width:550px){
- .pro .pr-exports{display:grid;grid-template-columns:1fr 1fr}
  .pro .pr-exports button{font-size:13px;padding:9px 5px}
 }
+.pr-case{scroll-margin-top:72px}
+.pro .pr-ask,.pro .pr-delta{border-left:2px solid var(--mint);padding:2px 0 2px 14px;margin:17px 0}
+.pro .pr-ask small,.pro .pr-delta small{font-weight:600;color:var(--mint)}
+.pro .pr-ask p,.pro .pr-delta p{margin:3px 0 7px}
+.pro .pr-parent{font-size:15px;margin-top:14px}
+.pro .pr-parent small{margin-top:4px}
+.pro .pr-exports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
+@media(max-width:600px){.pro .pr-exports{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.swap-lead{padding:14px 0;border-top:1px solid var(--rule,#454539);margin:14px 0 4px;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+.swap-lead strong{font:normal 22px/1.25 Georgia,serif;display:block;margin:4px 0 9px}
+.swap-lead a{color:var(--accent,#ffca70);text-decoration:underline;text-underline-offset:3px}
+.swap-lead p{margin:4px 0;color:inherit}
+.swap-lead small,.pro .swap-lead small{display:block;font:13px/1.45 system-ui,sans-serif;color:var(--dim,#c4c9bf)}
+.swap-lead small:first-child,.pro .swap-lead small:first-child{font-weight:600;color:var(--mint,#a8dbbd)}
+.swap-lead>div{display:flex;gap:2px 14px;flex-wrap:wrap;margin:5px 0}
+.swap-lead>div a{padding:6px 0;font-size:14px}
+@media print{.swap-lead,.pr-ask{break-inside:avoid}}
+.product-notice{background:#2e2618;border-left:3px solid #eeba64;padding:10px 14px;margin:12px 0;font:14px/1.48 system-ui,sans-serif;color:#f4e4c5}
+.product-notice p,.pro .product-notice p{font-size:14px;margin:4px 0 7px;color:inherit}
+.product-notice a{color:var(--accent,#ffca70);text-underline-offset:3px}
+.portable .product-notice{color:inherit;background:#faf3df}
+@media print{.product-notice{color:inherit;background:none;break-inside:avoid}}

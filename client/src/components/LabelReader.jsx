@@ -1,3 +1,7 @@
+import ProductNotice from './ProductNotice.jsx';
+import ProductLead from './ProductLead.jsx';
+import {labelBrand,shoppingLead} from '../utils/shopping.js';
+import {makerFor} from '../utils/companyCheck.js';
 import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
 import React,{useEffect,useRef,useState} from 'react';
@@ -12,7 +16,13 @@ const full={x:0,y:0,w:1,h:1};
 const pct=n=>(n*100)+'%';
 const bounds=b=>({left:pct(b.x),top:pct(b.y),width:pct(b.w),height:pct(b.h)});
 const between=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)});
+const examples=['Doritos','Tide','Black Nike hoodie'];
 const empty={id:0,text:'',item:'',color:'',hints:[],mode:'',custom:false};
+function examplePin(){
+ const value=new URLSearchParams(location.hash.slice(1)).get('q');
+ const text=examples.find(t=>t.toLowerCase()===value?.toLowerCase());
+ return text?{...empty,text,custom:true,item:suggestedItem(text)}:empty;
+}
 const clamp=v=>Math.min(1,Math.max(0,v));
 function Icon({camera}){
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -43,7 +53,7 @@ function Picture({photo,img,pins,active,choose,select,fail}){
     else select(tapBox(a,ratio),a);
   }
   return <div className="lens-photo" style={{maxWidth:ratio?Math.round(ratio*54)+'svh':undefined}}>
-    <img ref={img} draggable={false} src={photo.url} onLoad={e=>setRatio(e.target.naturalWidth/e.target.naturalHeight)}
+    <img ref={img} draggable={false} src={photo.url} onLoad={e=>{setRatio(e.target.naturalWidth/e.target.naturalHeight);if(!photo.demo&&!active.custom&&!active.box)select(full)}}
       onError={fail} alt={photo.demo?'Sample with a folded sweatshirt on the left, coffee cup below and a tote bag on the right':'Your selected photo'}
       onPointerDown={down} onPointerUp={up} onPointerMove={move} onPointerCancel={()=>{start.current=null;setDrag(null)}}/>
     {active.box&&!drag&&<div className="lens-box" style={bounds(active.box)}/>}
@@ -57,11 +67,19 @@ export default function LabelReader({profiles,Report}){
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
   const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
   const [photo,setPhoto]=useState(sample);
-  const [pins,setPins]=useState([empty]),[selected,choose]=useState(0),[error,setError]=useState('');
+  const [pins,setPins]=useState(()=>[examplePin()]),[selected,choose]=useState(0),[error,setError]=useState('');
   const id=useRef(0),img=useRef(null),camera=useRef(null),gallery=useRef(null),results=useRef(null),panel=useRef(null);
   const active=pins.find(p=>p.id===selected)||pins[0]||empty;
   const mark=(key,patch)=>setPins(list=>list.map(p=>p.id===key?{...p,...(typeof patch==='function'?patch(p):patch)}:p));
   const edit=patch=>mark(active.id,patch);
+  useEffect(()=>{
+    function showExample(){
+      // Hash navigation between curated examples should not reset a personal scan.
+      if(photo?.demo&&location.hash.startsWith('#q=')){choose(0);setPins([examplePin()]);setClothes(false)}
+    }
+    window.addEventListener('hashchange',showExample);
+    return ()=>window.removeEventListener('hashchange',showExample);
+  },[photo]);
   useEffect(()=>()=>{cancelRead();if(photo&&!photo.demo)URL.revokeObjectURL(photo.url)},[photo]);
   useEffect(()=>{
     if(!selected||!window.matchMedia('(max-width:830px)').matches)return;
@@ -115,8 +133,8 @@ export default function LabelReader({profiles,Report}){
       }:null;
       readNames(c,profiles,expand,status=>mark(key,{status}),hints.length>0).then(({text,wide:found})=>{
         const extended=found?{box:wide,initialBox:box,thumb:getCrop(source,wide,170).toDataURL('image/jpeg',.88),color:sampleColor(getCrop(source,wide,150))}:{};
-        const readable=findBrands(profiles,text).length||suggestedItem(text)||/[a-z]{3,}/i.test(text);
-        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:readable?text:''}),...(p.edited?{}:{item:suggestedItem(text)})}));
+        const readable=labelBrand(text)||findBrands(profiles,text).length||suggestedItem(text)||/\b206[- ]?09[- ]?64\d\d\b/.test(text)||/[a-z]{3,}/i.test(text);
+        mark(key,p=>({busy:false,...(p.custom?{}:{...extended,text:readable?text:''}),...(p.edited||p.custom?{}:{item:suggestedItem(text)})}));
       })
         .catch(()=>mark(key,{busy:false,failed:true}));
     }catch{setError('Unable to read that area. Try a smaller image or type the name.')}
@@ -141,29 +159,40 @@ export default function LabelReader({profiles,Report}){
     .filter(hit=>hit.slug!=='unilever'||!/(ben\s*(?:&|and)\s*jerry|^magnum$)/i.test(active.text.trim()));
   if(!active.custom)for(const h of active.hints)if(!hits.some(p=>p.slug===h.slug))hits.push(h);
   const brand=active.brand;
+  const textBrand=labelBrand(active.text);
+  const logo=!brand&&!textBrand&&!active.custom&&!active.busy&&active.hints.length===1&&hits.length===1?active.hints[0]:null;
+  const entry=brand?labelBrand(brand.name):textBrand||labelBrand(logo?.name);
+  const maker=makerFor(brand?.name||active.text);
+  const matched=entry?.brand||maker?.name||brand?.name||logo?.name;
+  const lead=shoppingLead(logo&&!active.item?logo.name:active.text,matched,active.edited?active.item:undefined);
+  const item=active.edited?active.item:active.item||lead?.item||'';
   function show(mode,picked=brand){
     edit({mode,brand:picked});lookAtResults();
   }
-  const corrected=text=>edit({custom:true,text,brand:null,mode:''});
+  const corrected=text=>{
+    if(location.hash.startsWith('#q='))history.replaceState(null,'',location.pathname+location.search);
+    edit({custom:true,text,brand:null,mode:'',edited:false,item:suggestedItem(text)});
+  };
   return <main className="lens">
-    <div className="lens-actions" style={{marginBottom:20}}>
-      {!clothes&&<button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}>Start live clothing scan</button>}
-      <button className="lens-btn" aria-pressed={!clothes} onClick={()=>setClothes(false)}>Scan anything</button>
-      <button className="lens-btn" aria-pressed={clothes} onClick={()=>setClothes(true)}>Match clothing</button>
-    </div>
+    {clothes&&<div className="lens-actions" style={{marginBottom:20}}>
+      <button className="lens-btn" onClick={()=>setClothes(false)}>Scan anything</button>
+      <span className="lens-kicker" style={{marginBottom:0}}>Match clothing</span>
+    </div>}
     <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes} profiles={profiles} Report={Report}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
-      <div><h1>Who’s behind the label?</h1><p>Tap a sign, logo or garment. Check the company and find similar items.</p></div>
-      <div className="lens-actions">
+      <div><h1>Who’s behind the label?</h1><p>See the company, check the sources and find a similar product.</p></div>
+      <div className="lens-actions lens-capture">
+        <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}><Icon camera/>Start live clothing scan</button>
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
-        <button className="lens-btn gold" onClick={()=>camera.current.click()}><Icon camera/>Take photo</button>
-        <button className="lens-btn" onClick={()=>gallery.current.click()}><Icon/>Choose photo</button>
+        <button className="lens-btn" onClick={()=>camera.current.click()}>Take photo</button>
+        <button className="lens-btn" onClick={()=>gallery.current.click()}>Choose photo</button>
+        <button className="lens-link" onClick={()=>setClothes(true)}>Match clothing</button>
       </div>
     </div>
     {error&&<p role="alert" className="lens-error">{error}</p>}
-    <div className="lens-grid">
+    <div className={'lens-grid'+(!photo||photo.demo?' lens-demo':'')}>
       <div className="lens-left">
         {photo?<><div className="lens-topline"><span>{photo.demo?'Try the sample':'Your photo'}</span>
           <span>Tap or drag a box</span></div>
@@ -184,29 +213,37 @@ export default function LabelReader({profiles,Report}){
         <p className="lens-note">Your photo stays in this tab. Confirming a company requests its archived report. Clear the photo to start over.</p>
       </div>
       <div className="lens-panel" ref={panel}>
-        <div className="lens-intro">
+        {(active.box||brand)&&<div className="lens-intro">
           {active.thumb&&<img src={active.thumb} alt="Selected area"/>}
           <div><div className="lens-kicker">{brand?'Selected company':active.box?'Selection '+(pins.indexOf(active)+1):'Black Book · '+profiles.length+' organizations'}</div>
           <h2>{brand?.name||(active.box?'Check the match':'Find a company')}</h2></div>
-        </div>
+        </div>}
         {brand?<><p className="lens-note">{brand.reason}. Verify which company made or sold the item.</p>
           <button className="lens-link" onClick={()=>edit({brand:null,mode:''})}>Change company</button>
+          {matched&&<Ownership name={matched} archive/>}
           <button className="lens-btn gold wide" onClick={()=>show('report')}>View company report ↓</button>
         </>:<>
-          <label className="lens-label" htmlFor="brand-read">{active.box?(active.hints.length&&!active.text?'Logo suggestion · type to correct':'Text from selection · edit to correct'):'Type a brand or scan a label'}</label>
+          <label className="lens-label" htmlFor="brand-read">{active.box?(active.hints.length&&!active.text?'Logo suggestion · type to correct':'Text from selection · edit to correct'):'Search by brand or item'}</label>
           <input id="brand-read" className="lens-input" onFocus={e=>{if(!active.custom&&active.text)e.currentTarget.select()}} value={active.text.replace(/\s*\n\s*/g,' ')} maxLength={400} autoComplete="off" spellCheck="false"
             onChange={e=>corrected(e.target.value)} placeholder={active.busy?'Reading…':'e.g. Patagonia or Nike'}/>
           <div role="status" className="lens-note">
             {active.busy&&!hits.length?active.status:active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
-            hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
+            logo?'Possible logo · '+logo.name+'. Check against the label.':entry?'':maker?'We have sourcing information for this maker.':
+            hits.length?'Confirm a company to open its report.':lead?'Possible item match. Check the product details.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo&&!photo.demo?'Tap a label or draw a box around it.':'')}
           </div>
-          {active.text&&<Ownership name={active.text}/>}
+          {!active.box&&!active.text&&<div className="lens-examples">
+           {examples.map(name=><button key={name} className="lens-link" onClick={()=>corrected(name)}>{name}</button>)}
+          </div>}
+          {matched&&<Ownership name={matched} archive={!!logo}/>}
+          <ProductNotice brand={matched} text={active.text}/>
+          <ProductLead lead={lead} brand={matched}/>
           {hits.map(h=><button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
-            <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>Confirm →</b>
+            <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>{entry?'Archive →':'Confirm →'}</b>
           </button>)}
         </>}
+        {brand&&<><ProductNotice brand={matched} text={active.text}/><ProductLead lead={lead} brand={matched}/></>}
         <button className="lens-btn wide" onClick={()=>show('alternatives')}>Find similar items ↓</button>
-        {!brand&&<p className="lens-note">No brand required. Search by color, cut or material.</p>}
+
       </div>
     </div>
     {active.mode&&<section className="lens-results" ref={results} aria-label="Selection details">
@@ -221,11 +258,11 @@ export default function LabelReader({profiles,Report}){
           <div><div className="lens-kicker">From this selection</div>
           <div className="lens-actions">
             <button className="lens-btn" disabled={active.thinking} onClick={suggest}>{active.thinking?'Looking at item…':'Suggest item type'}</button>
-            {active.color&&<button className="lens-btn" onClick={()=>edit({item:(active.color+' '+active.item).trim().slice(0,120),color:'',edited:true})}>+ {active.color}</button>}
+            {active.color&&<button className="lens-btn" onClick={()=>edit({item:(active.color+' '+item).trim().slice(0,120),color:'',edited:true})}>+ {active.color}</button>}
             {active.suggestion&&<button className="lens-btn gold" onClick={()=>edit({item:active.suggestion,suggestion:'',styleNote:'',edited:true})}>Use {active.suggestion}</button>}
           </div><p className="lens-note" role="status">{active.styleNote||'Optional on-device suggestions work best with a box around the entire item.'}</p></div>
         </div>}
-        <ScanAlternatives key={active.id} item={active.item} onChange={item=>edit({item,edited:true})} brand={brand?.name}/>
+        <ScanAlternatives key={active.id} item={item} onChange={item=>edit({item,edited:true})} brand={matched}/>
       </>:brand?<><p className="notice">Saved records may contain AI errors or outdated claims. Check dates and sources. <a href={'/black-book/'+encodeURIComponent(brand.slug)} target="_blank" rel="noreferrer">Open {brand.name} separately ↗</a></p>
         <Report key={brand.slug} slug={brand.slug} rows={[]} research={active.mode==='research'} embedded/></>:null}
     </section>}

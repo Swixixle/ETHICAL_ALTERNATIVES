@@ -19,12 +19,13 @@ const notes={
   'ownership_unverified':'Verify the ownership link.',
   'scope-unresolved':'Confirm the actor scope.',
   'conflicting-parent-hint':'Saved parent conflicts with the dated evidence.',
+  'missing-or-edited-check':'Restore the original source check or review it again.',
   'unknown-or-modified':'New or edited archive record. Recheck its source.'
 };
 function tableRow(r) {
   const evidence=r.role_review;
   const id=r.identity;
-  const tags=[r.review_status,r.rule,...r.reasons].join(' ');
+  const tags=[r.review_status,r.rule,...r.reasons,evidence?'checked':''].join(' ');
   return `<tr data-tags="${esc(tags)}"><td><b>#${r.number||'?'} · ${esc(r.entity)}</b>
     <small>${esc(r.archive_id)} · ${esc(r.date||'Date missing')}</small>
     ${link(r.source_url,'Saved source')}</td><td>
@@ -44,9 +45,9 @@ export function reviewPage({rows,summary:s}) {
   <header>Ethical Alt · Internal review</header><h1>Who was involved?</h1>
   <p>Dry run across ${s.records} archived entries, including repeated accounts. No findings were published. A draft needs a primary document, a confirmed party and a verified outcome before publication.</p>
   <section><article><b>${s.drafts} drafts</b>Identity, date range, scope and role suggested</article><article><b>${s.manual_review} for review</b>Missing evidence or a split between parties</article><article><b>${s.quarantined} quarantined</b>Attribution blocked, even with a role check</article></section>
-  <p><b>Alias check</b> · ${s.mapped_names} of ${s.alias_rows} mapped to ${s.distinct_ids} candidate IDs. ${s.alias_drafts} drafts passed both checks. ${s.role_unresolved} need a role check. Ownership between two SEC filings is a draft inference. The first column shows the original label, which may name the wrong party.</p>
+  <p><b>Alias check</b> · ${s.mapped_names} of ${s.alias_rows} mapped to ${s.distinct_ids} candidate IDs. ${s.alias_drafts} became drafts. ${s.role_unresolved} roles remain unresolved. Primary documents supported ${s.alias_roles_confirmed} roles across ${s.alias_checks} source checks. Conflicting parent information still blocks a draft. Ownership between two SEC filings is a draft inference. The first column shows the original label, which may name the wrong party.</p>
   <nav><label>Search<input id="query" type="search" placeholder="Name, number or ID"></label><label>Queue<select id="queue"><option value="">All entries</option><option value="review">Manual review</option><option value="quarantined">Quarantined</option><option value="draft">Drafts</option></select></label>
-  <label>Check<select id="check"><option value="">All checks</option><option value="alias">Alias pass</option><option value="alias role-unresolved">Alias with unclear role</option><option value="multi">Multiple parties</option><option value="amazon-victim">Amazon victim</option><option value="conflicting-parent-hint">Parent conflicts</option></select></label></nav>
+  <label>Check<select id="check"><option value="">All checks</option><option value="alias">Alias pass</option><option value="alias checked">Alias source checks</option><option value="alias role-unresolved">Alias with unclear role</option><option value="multi">Multiple parties</option><option value="amazon-victim">Amazon victim</option><option value="conflicting-parent-hint">Parent conflicts</option></select></label></nav>
   <small id="count" role="status"></small><table><thead><tr><th>Archive label and date</th><th>Candidate parties</th><th>Decision and sources</th></tr></thead><tbody>${rows.map(tableRow).join('')}</tbody></table>
   <script>
   const query=document.querySelector('#query'),queue=document.querySelector('#queue'),check=document.querySelector('#check'),rows=[...document.querySelectorAll('tbody tr')];

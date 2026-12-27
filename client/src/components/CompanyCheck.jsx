@@ -1,14 +1,18 @@
+import ProductNotice from './ProductNotice.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
 import {screenInput} from '../utils/screenInput.js';
-import {checkCompanies,watchSignature} from '../utils/companyCheck.js';
-import {downloadCheck,printCheck,copyBrief} from '../utils/checkReport.js';
+import {checkCompanies,watchSignature,needsReview} from '../utils/companyCheck.js';
+import {downloadCheck,downloadCsv,printCheck,copyBrief} from '../utils/checkReport.js';
+import {watchDelta} from '../utils/watchDelta.js';
+import {coverageLabels as labels,questionList,questionsFor,productFor} from '../utils/worklist.js';
+import {checkLink} from './Ownership.jsx';
+import ProductLead from './ProductLead.jsx';
 import './CompanyCheck.css';
 
 const outside={target:'_blank',rel:'noreferrer noopener'};
 const watchKey='ethicalalt.follow.v1';
 const demo="Ben & Jerry’s\nTalenti\nDove (personal care)\nAmazon";
 const day=s=>new Date(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const labels={ambiguous:'Confirm the brand',sourced:'Group documented',records:'Public records',archive:'Archive only',possible:'Check the name',missing:'No match'};
 function readWatch(){
  try{
   const saved=JSON.parse(localStorage.getItem(watchKey)||'[]');
@@ -21,10 +25,10 @@ function initialQuery(){
 function citations(sources){
  return sources.map(s=><a className="pr-link" key={s.url} href={s.url} {...outside}>{s.title} ↗</a>);
 }
-function Case({row,select}){
+function Case({row,select,shared,single,index}){
  const {input,display,profile,family,group,issuer,findings,peers,suggestions,state}=row;
  const unclear=state==='ambiguous';
- return <article className="pr-case">
+ return <article id={'pr-case-'+index} className="pr-case">
   <div className="pr-case-name">
    <h3>{display}</h3><span className={'pr-tag '+state}>{labels[state]}</span>
   </div>
@@ -41,7 +45,12 @@ function Case({row,select}){
    <p><b>Archive lists</b> {profile.parent||'no parent information'}.</p>
    <small>Ownership unconfirmed. This field may name the company itself.</small>
   </>}
-  {state==='missing'&&<p>We don’t have a reliable match. Ask for the registered company name and country before proceeding.</p>}
+  {row.maker&&<div className="pr-receipt">
+   <b>What the maker documents</b>
+   <small>These sources cover specific claims. Ownership, working conditions and enforcement history may still need verification.</small>
+   {citations(row.maker.sources)}
+  </div>}
+  {state==='missing'&&<p>We don’t have a reliable match for this name.</p>}
   {state==='possible'&&<p>These archive entries may be related. Verify the identity before using their records.</p>}
   {suggestions.map(s=><a className="pr-link" key={s.slug} {...outside} href={'/black-book/'+s.slug}>{s.name} · archive ↗</a>)}
   {findings.map(f=><section className="pr-action" key={f.attribution_key}>
@@ -51,6 +60,16 @@ function Case({row,select}){
    <a className="pr-link" href={f.url} {...outside}>{f.reference} ↗</a>
    <small>{f.source} · checked {day(f.checked)}</small>
   </section>)}
+  {group&&<ProductNotice brand={display}/>}
+  {row.groupReview&&<p className="pr-parent">
+   Separate record for <a href={checkLink(row.groupReview.brand)} {...outside}>{row.groupReview.brand} · {row.groupReview.topics.join(', ')} ↗</a>
+   <small>This record names the parent company. It is excluded from {display}’s count.</small>
+  </p>}
+  <div className="pr-ask">
+   <small>Ask before you sign</small>
+   {questionsFor(row,shared).map(q=><p key={q}>{q}</p>)}
+  </div>
+  {single&&<ProductLead lead={productFor(row)} brand={display}/>}
   {issuer&&<details className="pr-filings">
    <summary>SEC filings · {issuer.ticker} · {day(issuer.docs[0].date)}</summary>
    <small>{issuer.name} · CIK {issuer.cik} · retrieved {day(issuer.checked)}</small>
@@ -65,7 +84,8 @@ function Case({row,select}){
 }
 function CheckSummary({report}){
  const {shared,rows,gaps}=report;
- const actions=rows.reduce((n,r)=>n+r.findings.length,0);
+ const actions=new Set(rows.flatMap(r=>r.findings.map(f=>f.attribution_key))).size;
+ const jump=i=>document.getElementById('pr-case-'+i)?.scrollIntoView({block:'start'});
  const group=rows[0].group;
  return <section className="pr-summary">
   {shared.length?<>
@@ -79,11 +99,14 @@ function CheckSummary({report}){
    <h2>No shared group documented</h2>
    <p>We could compare {rows.filter(r=>r.group).length} of {rows.length} names using sourced relationships. Other connections may exist.</p>
   </>}
-  {rows.length>1&&gaps>0&&<p>Verify separately · {rows.filter(r=>['missing','ambiguous','possible','archive'].includes(r.state)).map(r=>r.input).join(', ')}</p>}
+  {rows.length>1&&gaps>0&&<p>Verify separately · {rows.filter(needsReview).map(r=>r.input).join(', ')}</p>}
   <div className="pr-metrics">
-   <span>{rows.length} {rows.length===1?'name':'names'}</span><span>{actions} {actions===1?'agency or court record':'agency or court records'}</span>
+   <span>{rows.length} {rows.length===1?'name':'names'}</span><span>{actions} {actions===1?'direct agency or court record':'direct agency or court records'}</span>
    {gaps>0&&<span>{gaps} to verify</span>}
   </div>
+  {rows.length>1&&actions>0&&<div className="pr-inline" data-local>
+   {rows.map((r,i)=>r.findings.length>0&&<button className="pr-quiet" key={i} onClick={()=>jump(i)}>{r.display} · {r.findings.map(f=>f.disposition).join(', ')} ↓</button>)}
+  </div>}
  </section>;
 }
 export default function CompanyCheck({profiles,evidence}){
@@ -92,7 +115,7 @@ export default function CompanyCheck({profiles,evidence}){
  const [watch,setWatch]=useState(readWatch);
  const [notice,notify]=useState('');
  const [error,fail]=useState('');
- const exportsBar=useRef(),file=useRef(),output=useRef(),field=useRef(),pending=useRef(0);
+ const file=useRef(),output=useRef(),field=useRef(),pending=useRef(0);
  const run=(text,displayOnly=false)=>{
   if(location.hash)history.replaceState(null,'',location.pathname);
   pending.current++;
@@ -125,7 +148,9 @@ export default function CompanyCheck({profiles,evidence}){
  },[]);
  const report=useMemo(()=>checkCompanies(query.names,profiles,evidence),[query,profiles,evidence]);
  const watched=useMemo(()=>checkCompanies(watch.map(x=>x.name),profiles,evidence).rows,[watch,profiles,evidence]);
- const changes=watched.filter((r,i)=>watchSignature(r)!==watch[i].signature);
+ const changes=useMemo(()=>watched.map((r,i)=>({
+  ...r,index:i,items:watchDelta(r,watch[i].signature),savedAt:watch[i].savedAt
+ })).filter(c=>c.items.length),[watched,watch]);
  const eligible=report.rows.filter(r=>['sourced','records','archive'].includes(r.state));
  function persist(list){
   try{
@@ -135,14 +160,18 @@ export default function CompanyCheck({profiles,evidence}){
   }catch{notify('This browser blocked local storage. Download a report instead.')}
  }
  function follow(){
-  const map=new Map(watch.map(x=>[x.name,x]));
+  const map=new Map(watch.map((x,i)=>[watched[i].identity,x]));
   for(const row of eligible){
    // Save only public names, never the uploaded file, pasted fields or unmatched names.
    const name=row.family?.brand||row.profile?.slug||row.issuer.name;
-   map.set(name,{name,signature:watchSignature(row)});
+   if(!map.has(row.identity))map.set(row.identity,{name,signature:watchSignature(row),savedAt:new Date().toISOString()});
   }
   if(map.size>50){notify('This device already follows other names. Clear the list before saving more than 50.');return}
   persist([...map.values()]);
+ }
+ function acknowledge(index){
+  persist(watch.map((saved,i)=>i===index?
+   {...saved,signature:watchSignature(watched[i]),savedAt:new Date().toISOString()}:saved));
  }
  function clear(){
   if(location.hash)history.replaceState(null,'',location.pathname);
@@ -152,8 +181,8 @@ export default function CompanyCheck({profiles,evidence}){
  useEffect(()=>{
   if(!results)return;
   const frame=requestAnimationFrame(()=>{
-   if(exportsBar.current?.getBoundingClientRect().top>innerHeight*.40)
-    exportsBar.current.scrollIntoView({block:'start'});
+   if(output.current?.getBoundingClientRect().top>innerHeight*.40)
+    output.current.scrollIntoView({block:'start'});
   });
   return ()=>cancelAnimationFrame(frame);
  },[query]);
@@ -178,10 +207,19 @@ export default function CompanyCheck({profiles,evidence}){
    <small>Up to 50 names. Your list stays in this browser. Shift + Enter adds a line.</small>
    {!results&&!raw&&<div className="pr-examples">
     <button className="pr-quiet" onClick={()=>run(demo)}>Try a sample list →</button>
+    <button onClick={()=>run('Whole Foods Market\nAmazon\nTide\nDawn dish soap')}>Compare store brands</button>
     <button onClick={()=>run('Nike')}>Nike</button><button onClick={()=>run('Amazon')}>Amazon</button>
    </div>}
    {watch.length>0&&<aside className="pr-watch">
     <strong>{changes.length?'Updated records for '+changes.map(r=>r.display).join(', '):'Following '+watch.length+' on this device'}</strong>
+    {changes.map(c=><div className="pr-delta" key={c.index}>
+     <small>{c.display} · {typeof c.savedAt==='string'&&Number.isFinite(Date.parse(c.savedAt))?'Since '+day(c.savedAt):'Since last save'}</small>
+     {c.items.map((item,i)=><p key={i}>{item.url?<a href={item.url} {...outside}>{item.text} ↗</a>:item.text}</p>)}
+     <div className="pr-inline">
+      <button className="pr-quiet" onClick={()=>run(c.input)}>Review {c.display} ↓</button>
+      <button onClick={()=>acknowledge(c.index)}>Mark reviewed</button>
+     </div>
+    </div>)}
     <div className="pr-inline">
      <button className="pr-quiet" onClick={()=>run(watch.map(x=>x.name).join('\n'))}>Review followed names</button>
      <button className="pr-quiet" onClick={()=>persist([])}>Clear followed names</button>
@@ -191,22 +229,27 @@ export default function CompanyCheck({profiles,evidence}){
   </section>
   {query.warnings.length>0&&<p className="pr-warning" role="status">{query.warnings.join(' ')}</p>}
   {results&&<>
-   <div ref={exportsBar} className="pr-tools pr-exports" data-local>
+   <div className="pr-report" ref={output} aria-label="Company check report" role="region">
+    <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
+    <CheckSummary report={report}/>
+   <div className="pr-tools pr-exports" data-local>
     <button className="pr-primary" onClick={()=>downloadCheck(output.current)}>Download report</button>
     <button onClick={async()=>{
       try{await copyBrief(report,query);notify('Brief and source links copied.')}
       catch{notify('Clipboard access is off. Use Download report instead.')}
     }}>Copy brief</button>
     <button onClick={()=>printCheck(output.current)}>Print / PDF</button>
+    <button onClick={()=>downloadCsv(report,query)}>Download CSV</button>
+    <button onClick={async()=>{
+     try{await navigator.clipboard.writeText(questionList(report));notify('Questions copied.')}
+     catch{notify('Clipboard access is off. Download the CSV for a list of questions.')}
+    }}>Copy questions</button>
     {eligible.length>0&&<button onClick={follow}>Follow changes</button>}
    </div>
    <p role="status" data-local>{notice}</p>
-   <div className="pr-report" ref={output} aria-label="Company check report" role="region">
-    <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
-    <CheckSummary report={report}/>
     {query.warnings.length>0&&<small>{query.warnings.join(' ')}</small>}
     <p className="pr-scope">Selected public records only. Missing evidence doesn’t mean a company is clear. Check later developments and the actual contract.</p>
-    {report.rows.map((r,i)=><Case key={r.input} row={r} select={s=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}/>)}
+    {report.rows.map((r,i)=><Case key={r.input} row={r} index={i} shared={report.shared} single={report.rows.length===1} select={s=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}/>)}
    </div>
    <button className="pr-quiet" data-local onClick={clear}>Check another company ↑</button>
   </>}

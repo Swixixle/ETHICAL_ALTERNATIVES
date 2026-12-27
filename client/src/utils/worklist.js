@@ -1,0 +1,54 @@
+import {productNotice} from './productNotice.js';
+import {shoppingLead} from './shopping.js';
+
+export const coverageLabels={
+ ambiguous:'Confirm the brand',sourced:'Group documented',records:'Public records',
+ archive:'Archive only',possible:'Check the name',missing:'No match',maker:'Maker sources only'
+};
+export function questionsFor(r,shared=[]){
+ const questions=[];
+ if(r.group&&shared.some(g=>g.group===r.group)){
+  questions.push('Which entity will sign and pay, and does exclusivity extend to other brands in this group?');
+ }
+ if(r.group&&r.display==='Tide')questions.push('If this order includes U.S. Tide Pods bags, have the lot codes been checked against recall 24-189?');
+ if(r.group&&r.display==='Cat & Jack')questions.push('Have you checked any Baby Heart Ears romper item numbers against recall 21-111?');
+ if(r.maker)questions.push('Who owns the business, and which facilities and products do these sourcing claims cover?');
+ for(const f of r.findings)if(f.question)questions.push(f.question);
+ if(questions.length)return questions;
+ if(r.group)return ['Which legal entity in the group will fulfill this order and take responsibility for the product or service?'];
+ if(r.state==='ambiguous')return ['Which product and country does this name refer to, and who is the registered supplier?'];
+ return ['What is the registered company name, where is it incorporated, and who controls it today?'];
+}
+export function productFor(r){
+ if(!r.group&&!r.profile&&!r.issuer)return;
+ return shoppingLead(r.display,r.family?.brand||r.display);
+}
+export function questionList({rows,shared}){
+ return rows.map(r=>[r.input,...questionsFor(r,shared).map(q=>'• '+q)].join('\n')).join('\n\n');
+}
+// Only the already parsed company column enters an export. Every cell is
+// escaped independently, including cells derived from third-party data.
+function cell(value){
+ let s=String(value??'').replace(/[\r\n\t]/g,' ');
+ if(/^[\s\p{Cf}]*[=+@-]/u.test(s.normalize('NFKC')))s="'"+s;
+ return '"'+s.replaceAll('"','""')+'"';
+}
+export function worklistCsv({rows,shared},time){
+ const data=[['Checked UTC','Input','Match','Coverage','Documented group','Related names in list',
+  'Question to ask','Group sources','Named party','Role','Action date','Disposition','Status','Reference','Agency or court source',
+  'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Review notes']];
+ for(const r of rows){
+  const notice=r.group?productNotice(r.display):null;
+  const members=shared.find(g=>g.group===r.group)?.members.filter(m=>m!==r.display);
+  const lead=productFor(r)?.product;
+  const urls=sources=>sources?.map(s=>s.url).join(' | ');
+  // One row per direct party record. A separate issuer has no action here.
+  for(const f of r.findings.length?r.findings:[null]){
+   data.push([time,r.input,['ambiguous','possible','missing'].includes(r.state)?'':r.display,coverageLabels[r.state],r.group,
+    members?.join(' | '),questionsFor(r,shared).join(' '),r.group?urls(r.family.sources):'',f?.entity,
+    f?.actor_role,f?.date,f?.disposition,f?.status,f?.reference,f?.url,r.issuer?.name,r.issuer?.docs[0]?.url,
+    lead&&lead.maker+' · '+lead.name,lead?.product,lead?.proof,urls(r.maker?.sources),notice?.detail,notice?.url,'']);
+  }
+ }
+ return data.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}

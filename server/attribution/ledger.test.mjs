@@ -12,8 +12,11 @@ const check=(names,findings) => checkCompanies(names,names.map(name=>({
   name,slug:name,aliases:[],versions:1
 })),{findings,relationships:[],filings:{}}).rows;
 
-test('eight existing receipts require source, dates, stage, actor and review at both boundaries',()=>{
-  assert.equal(verifiedFindings.length,8);
+test('reviewed receipts require source, dates, stage, actor and review at both boundaries',()=>{
+  assert.ok(reviewedEvents.length>=20);
+  assert.equal(verifiedFindings.length,reviewedEvents.length);
+  assert.equal(new Set(verifiedFindings.map(f=>f.event_id)).size,verifiedFindings.length);
+  assert.ok(verifiedFindings.every(f=>typeof f.question==='string' && f.question.trim()));
   assert.ok(verifiedFindings.every(isPublished));
   for (const field of ['actor_scope','actor_role','entity_id','effective_from','effective_to','primary_source_url',
     'reference','checked','summary','disposition','review_status']) {
@@ -92,13 +95,13 @@ test('full original 237-row archive replay, alias holds, party inversions and so
   assert.equal(summary.alias_rows,76);
   assert.equal(summary.distinct_names,34);
   assert.equal(summary.mapped_names,76);
-  assert.equal(summary.role_unresolved,20);
-  assert.equal(summary.alias_drafts,31);
+  assert.equal(summary.role_unresolved,15);
+  assert.equal(summary.alias_drafts,34);
   assert.equal(summary.multi_party_holds,51);
   assert.equal(summary.prior_scope_drafts,72);
   assert.equal(summary.drafts+summary.manual_review+summary.quarantined,237);
-  assert.equal(summary.role_checks,27);
-  assert.equal(summary.primary_role_support,25);
+  assert.equal(summary.role_checks,40);
+  assert.equal(summary.primary_role_support,30);
   assert.deepEqual(publicFindings(rows),[]);
   assert.ok(rows.every(r=>!('amount_usd' in r)&&!isPublished(r)));
   assert.ok(rows.filter(r=>r.rule==='alias'&&!r.parties[0]?.actor_role)
@@ -120,8 +123,41 @@ test('full original 237-row archive replay, alias holds, party inversions and so
   assert.equal(new Set(sec.flatMap(r=>r.parties.map(p=>p.attribution_key))).size,2);
   assert.ok([8,107,179].every(n=>rows[n-1].parties[0].actor_role==='plaintiff'));
   assert.ok([111,166].every(n=>!rows[n-1].role_review.confirmed && rows[n-1].review_status==='quarantined'));
-  assert.ok([172,181].every(n=>rows[n-1].reasons.includes('conflicting-parent-hint')));
   const changed=classify({id:entries[8].id,row:{...entries[8].row,description:'Different defendant'}});
   assert.equal(changed.role_review,undefined);
   assert.deepEqual(changed.parties,[]);
+});
+
+test('alias role decisions bind to exact receipts and never override disputed parentage',
+  {skip:!root && 'Supply EA_ATTRIBUTION_ARCHIVE for private archive replay'},()=>{
+  const entries=readArchive(root);
+  const {rows,queue,summary}=dryRun(entries);
+  const checked=rows.filter(r=>r.rule==='alias' && r.role_review);
+  assert.equal(summary.alias_checks,13);
+  assert.equal(summary.alias_roles_confirmed,5);
+  assert.deepEqual(checked.filter(r=>r.review_status==='draft').map(r=>r.number),[105,124,139]);
+  assert.deepEqual(checked.filter(r=>r.role_review.confirmed).map(r=>[r.number,r.parties[0].actor_role]),[
+    [105,'defendant'],[124,'respondent'],[139,'settling_party'],[172,'defendant'],[181,'defendant']
+  ]);
+  const conflicts=rows.filter(r=>r.reasons.includes('conflicting-parent-hint'));
+  assert.deepEqual(conflicts.map(r=>r.number),[172,181]);
+  assert.ok(conflicts.every(r=>queue.includes(r) && r.parties[0].entity_id==='philip-morris-usa'));
+  for(const row of checked) {
+    const {number,role_review:review}=row;
+    const entry=entries.find(e=>e.id===row.archive_id);
+    if(!review.confirmed) {
+      assert.ok(queue.includes(row));
+      assert.equal(row.parties[0].actor_role,null);
+    }
+    for(const patch of [null,{digest:'changed'},{source_url:'https://www.ftc.gov/another'},
+      {event_date:'2000-01-01'},{checked_at:'2026-01-01'},{primary_source_url:'https://www.ftc.gov/swap'},
+      {entity_id:'unrelated'},{confirmed:true,actor_role:'recalling_firm'},{pinpoint:'Another document'}]) {
+      const aliasReceipts=patch ? {[number]:{...review,...patch}} : {};
+      const held=classify(entry,{aliasReceipts});
+      assert.equal(held.review_status,'review');
+      assert.ok(held.reasons.includes('missing-or-edited-check'));
+      assert.equal(held.role_review,undefined);
+      assert.equal(held.parties[0].actor_role,null);
+    }
+  }
 });
