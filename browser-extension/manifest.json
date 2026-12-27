@@ -1,0 +1,8 @@
+{
+  "manifest_version":3,
+  "name":"EthicalAlt Company Check",
+  "version":"1.0.0",
+  "description":"Select a public brand name and right-click to check its corporate group and sources.",
+  "permissions":["contextMenus"],
+  "background":{"service_worker":"worker.js"}
+}

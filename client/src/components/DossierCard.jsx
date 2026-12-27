@@ -216,7 +216,7 @@ export default function DossierCard({ profile, prev, next, onNavigate, compact }
       <header className="bb-dossier__header">
         <div className={concernChipClass(concern)}>{archivedLabel}</div>
         <h1 className="bb-dossier__brand">{brandName}</h1>
-        {parent ? <p className="bb-dossier__parent">Parent: {parent}</p> : null}
+        {parent ? <p className="bb-dossier__parent">Archived parent · {parent}{bookSlugForReset==='ben-jerrys'?' (superseded in 2025)':''}</p> : null}
         <p className="bb-dossier__muted">This archived assessment may be incomplete. Current practices and product safety remain unverified.</p>
         {headline ? <p className="bb-dossier__headline">{headline}</p> : null}
         {execSummary ? <div className="bb-dossier__exec">{execSummary}</div> : null}

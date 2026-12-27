@@ -1,3 +1,4 @@
+import Ownership from './Ownership.jsx';
 import NearbyShops,{useNearby,ProductLocation} from './NearbyShops.jsx';
 import LiveGarment from './LiveGarment.jsx';
 import React,{useState,useRef,useEffect} from 'react';
@@ -100,6 +101,7 @@ export default function Garment({profiles,Report,visible,liveRequest}){
    {hits[0]&&<a {...external} href={'/black-book/'+encodeURIComponent(hits[0].slug)}>Investigate {hits[0].name} ↗</a>}
    {review&&<a {...external} href={review.url}>Good On You · {review.label} · {review.date} ↗</a>}
   </div>}
+  {form.brand&&<Ownership name={form.brand}/>}
   <NearbyShops location={nearby}/>
   {ready&&!form.kind&&<p>Comparing all tops until the garment type is clear.</p>}
   {!live&&<details className="ward-options"><summary>Upload photos or adjust details</summary>

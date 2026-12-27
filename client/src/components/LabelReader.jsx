@@ -1,3 +1,4 @@
+import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
@@ -136,7 +137,8 @@ export default function LabelReader({profiles,Report}){
     }catch{edit({thinking:false,styleNote:'Item recognition unavailable. Enter a description below.'})}
     finally{clearTimeout(timer)}
   }
-  const hits=findBrands(profiles,active.text,active.custom);
+  const hits=findBrands(profiles,active.text,active.custom)
+    .filter(hit=>hit.slug!=='unilever'||!/(ben\s*(?:&|and)\s*jerry|^magnum$)/i.test(active.text.trim()));
   if(!active.custom)for(const h of active.hints)if(!hits.some(p=>p.slug===h.slug))hits.push(h);
   const brand=active.brand;
   function show(mode,picked=brand){
@@ -198,6 +200,7 @@ export default function LabelReader({profiles,Report}){
             {active.busy&&!hits.length?active.status:active.failed&&!active.custom?'Reading interrupted. Tap the area again or type a brand.':
             hits.length?'Confirm a company to open its report.':active.box||active.text.trim()?(active.box?'No clear match. Draw a box around the full name, type it above or search by style.':'No match in this archive. Try another spelling or search by style.'):(photo?.demo?'Try the sample, or use your own photo.':photo?'Tap a label in your photo or drag a box around it.':'Type a name to search the archive.')}
           </div>
+          {active.text&&<Ownership name={active.text}/>}
           {hits.map(h=><button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
             <span><strong>{h.name}</strong><small>{h.reason}</small></span><b>Confirm →</b>
           </button>)}

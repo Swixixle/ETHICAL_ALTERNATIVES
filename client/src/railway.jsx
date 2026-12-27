@@ -1,3 +1,5 @@
+import Ownership from './components/Ownership.jsx';
+import CompanyCheck from './components/CompanyCheck.jsx';
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import DossierCard from './components/DossierCard.jsx';
@@ -61,6 +63,7 @@ function Record({slug,rows,pick,research,embedded=false}){
       <a href={'/research/'+encodeURIComponent(slug)} aria-current={research?'page':undefined}>{r.urls?'Research · '+r.urls+' links':'Research history'}</a>
     </nav>}
     {research?<Research slug={slug} name={data.profile.brand_name} r={r}/>:<>
+    <Ownership name={p.brand_name} archive/>
     <div className="source">
       {data.versions.length>1?<><label>Saved version <select value={version} onChange={e=>setVersion(Number(e.target.value))}>
         {data.versions.map((v,i)=><option key={v.archive_source} value={i}>{i+1} of {data.versions.length} · {(v.archive_source.startsWith('server/')?'Server ':'Root ')+v.archive_source.split('/').at(-2).replace('profiles_','')}</option>)}
@@ -131,14 +134,22 @@ function ScanPage(){
   if(data.error)return <main className="lens" role="alert">Archive unavailable. <a href="/scan">Try again</a></main>;
   return <LabelReader profiles={data.profiles} Report={Record}/>;
 }
+function Professional(){
+  const index=useResource('/api/library');
+  const evidence=useResource('/api/v1/evidence');
+  if(!index||!evidence)return <main className="pro" role="status">Loading public records…</main>;
+  if(index.error||evidence.error)return <main className="pro" role="alert">Couldn’t load the evidence. <a href="/pro">Try again</a></main>;
+  return <CompanyCheck profiles={index.profiles} evidence={evidence}/>;
+}
 function Site(){
+  const pro=location.pathname.replace(/\/$/,'')==='/pro';
   const scan=['','/scan'].includes(location.pathname.replace(/\/$/,''));
   const compare=location.pathname.replace(/\/$/,'')==='/compare';
   const research=/^\/research(?:\/|$)/.test(location.pathname);
   return <div className="bb-page">
     <header className="mast"><a href="/" className="wordmark">Ethical<b>Alt</b></a>
-    <nav><a href="/scan" aria-current={scan?'page':undefined}>Scan</a><a href="/black-book" aria-current={!scan&&!compare&&!research?'page':undefined}>Black Book</a><a href="/research" aria-current={research?'page':undefined}>Research</a><a href="/compare" aria-current={compare?'page':undefined}>Evidence lab</a></nav></header>
-    {scan?<ScanPage/>:compare?<Compare/>:<Book research={research}/>}
+    <nav><a href="/pro" aria-current={pro?'page':undefined}>Company check</a><a href="/scan" aria-current={scan?'page':undefined}>Scan</a><a href="/black-book" aria-current={!pro&&!scan&&!compare&&!research?'page':undefined}>Black Book</a><a href="/research" aria-current={research?'page':undefined}>Research</a><a href="/compare" aria-current={compare?'page':undefined}>Evidence lab</a></nav></header>
+    {pro?<Professional/>:scan?<ScanPage/>:compare?<Compare/>:<Book research={research}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<Site/>);

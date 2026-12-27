@@ -1,3 +1,4 @@
+import {evidenceService} from './evidence.mjs';
 // Single-service, read-only deployment. No database, provider SDK or research jobs.
 import express from 'express';
 import {gunzipSync} from 'node:zlib';
@@ -101,6 +102,7 @@ app.use((_,res,next)=>{
   res.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data: https://cdn.shopify.com; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'");
   next();
 });
+evidenceService(app,{refresh:!process.argv.includes('--check')});
 app.get('/health',(_,res)=>res.json(status));
 app.get('/robots.txt',(_,res)=>res.type('text').send('User-agent: *\nDisallow: /\n'));
 app.get(['/api/library','/api/profiles/index'],(_,res)=>res.json(index));
@@ -113,7 +115,7 @@ app.use('/api',(_,res)=>res.status(404).json({error:'This archive supports read-
 app.use('/vision',express.static(join(dist,'vision'),{maxAge:'7d'}));
 app.use('/ocr',express.static(join(dist,'ocr'),{maxAge:'7d'}));
 app.use(express.static(dist,{index:false,redirect:false}));
-app.get(['/','/scan','/library','/black-book','/black-book/:slug','/research','/research/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
+app.get(['/','/scan','/pro','/library','/black-book','/black-book/:slug','/research','/research/:slug','/library/:slug','/compare'],(_,res)=>res.sendFile(join(dist,'index.html')));
 app.use((_,res)=>res.status(404).type('text').send('Not found'));
 if (process.argv.includes('--check')) {
   if (!groups.has('amazon') || !groups.has('walmart') || !existsSync(join(dist,'index.html'))) throw new Error('Missing required archives or client build');

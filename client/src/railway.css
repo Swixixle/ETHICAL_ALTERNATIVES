@@ -57,3 +57,14 @@ details a{display:block;margin:8px 0}
   .pair label{display:block;margin:10px 0}.intro{margin-top:0}.bb-dossier__tab{letter-spacing:.05em}
   .notice{font-size:13px}
 }
+.ownership-link{background:#1a2520;color:#d8ebdd;border-left:3px solid #85b498;margin:12px 0;padding:11px 14px;font:15px/1.5 system-ui,sans-serif}
+.ownership-link small{display:block;margin:4px 0;color:#c7d4cc;font:14px/1.5 system-ui,sans-serif}
+.ownership-link>a{display:inline-block;padding:4px 0}
+@media(max-width:600px){.mast nav{gap:10px 14px}.mast nav a{padding:4px 0}.mast nav a:first-child{color:#ffc669}}
+@media(max-width:540px){
+ .mast{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;align-items:center;gap:12px 8px}
+ .mast nav{display:contents}
+ .mast a.wordmark{grid-column:1/3}
+ .mast nav a:first-child{grid-column:3/5;justify-self:end;color:#ffcc78}
+ .mast nav a{padding:4px 0}
+}

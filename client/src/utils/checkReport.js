@@ -1,0 +1,43 @@
+import css from '../components/CompanyCheck.css?inline';
+
+// Serialize React's already escaped report. No input form, watch state, scripts,
+// external styles or raw spreadsheet data are included in the portable file.
+export function downloadCheck(element){
+ const copy=element.cloneNode(true);
+ copy.querySelectorAll('[data-local]').forEach(node=>node.remove());
+ copy.querySelectorAll('details').forEach(d=>d.open=true);
+ copy.querySelectorAll('a').forEach(a=>a.setAttribute('href',a.href));
+ const doc='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
+  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><meta name="referrer" content="no-referrer">'+
+  '<title>EthicalAlt · Company check</title><style>'+css+'</style></head><body class="portable"><main class="pro">'+copy.outerHTML+'</main></body></html>';
+ const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));
+ const link=document.createElement('a');
+ link.href=url;link.download='EthicalAlt-check-'+new Date().toISOString().slice(0,10)+'.html';
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+export function printCheck(element){
+ const closed=[...element.querySelectorAll('details:not([open])')];
+ closed.forEach(d=>d.open=true);
+ window.addEventListener('afterprint',()=>closed.forEach(d=>d.open=false),{once:true});
+ window.print();
+}
+
+export async function copyBrief({rows,shared},query){
+ const lines=['EthicalAlt · Company check · '+query.time.slice(0,10),'Selected records only. Check later developments and verify the contracting entity.',...query.warnings];
+ for(const g of shared)lines.push('Shared group · '+g.group+' — '+g.members.join(', '));
+ for(const r of rows){
+  lines.push('',r.input);
+  if(r.group){
+   lines.push('Group · '+r.group,r.family.note,...r.family.sources.map(s=>s.url));
+  }else if(r.profile)lines.push('Archive only for ownership · '+(r.profile.parent||'unknown'));
+  else lines.push('Identity or ownership unconfirmed. Ask for the registered name.');
+  for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.status,f.summary,f.url);
+  if(r.issuer){
+   const filing=r.issuer.docs[0];
+   lines.push(r.issuer.name+' · '+filing.date+' · '+filing.form,filing.url);
+  }
+  if(r.profile)lines.push(location.origin+'/black-book/'+r.profile.slug);
+ }
+ await navigator.clipboard.writeText(lines.join('\n'));
+}
