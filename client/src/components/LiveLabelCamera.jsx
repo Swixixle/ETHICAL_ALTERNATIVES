@@ -35,12 +35,15 @@ export async function readFrame(frame,profiles,notify,lookForMark){
  }finally{clearTimeout(limit)}
 }
 
-export function Camera({update,finish,mode,profiles,onStill,addingTo}){
- const player=useRef(null),current=useRef(mode),capture=useRef(null);
+export function Camera({update,finish,mode,profiles,onStill,addingTo,scanTest,requestedAt,retake}){
+ const player=useRef(null),current=useRef(mode),capture=useRef(null),halt=useRef(null),timing=useRef(null);
  const [ready,enable]=useState(false);
  current.current=mode;
  const [status,say]=useState('Opening camera…');
+ useEffect(()=>{timing.current?.mode(mode)},[mode]);
  useEffect(()=>{
+  const attempt=timing.current=scanTest?.begin({mode,side:addingTo?(addingTo.sides?.length||1)+1:1,
+   add:!!addingTo,retry:retake,requestedAt});
   const video=player.current,next=liveLens(profiles,!!addingTo);
   let closed=false,stream,timer,limit,view='',looking=false,reads=0;
   async function identify(){
@@ -54,23 +57,28 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
    finally{looking=false}
   }
   function release(){stream?.getTracks().forEach(track=>track.stop())}
-  function stop(message,{reading,frame}={}){
+  function stop(message,{reading,frame,outcome='cancelled'}={}){
    if(closed)return;
    closed=true;
    clearTimeout(timer);clearTimeout(limit);
    release();video.srcObject=null;
    cancelRead({keepIdle:!!(reading||frame)});
-   if(frame)onStill(frame);
-   else if(message!==undefined)finish(message,reading);
+   if(frame)onStill(frame,null,attempt);
+   else{
+    if(!reading)attempt?.finish(outcome);
+    if(message!==undefined)finish(message,reading,attempt);
+   }
   }
+  halt.current=()=>stop('Camera stopped.',{outcome:'stopped'});
   capture.current=()=>{
    if(closed||video.readyState<2)return;
    // Freeze the actual frame at tap time, before stopping the tracks or
    // cancelling the lower-resolution read that might still be running.
-   const frame=getCrop(video,whole,2560);
-   stop('',{frame});
+   attempt?.snap();
+   try{stop('',{frame:getCrop(video,whole,2560)})}
+   catch{stop('Couldn’t capture that frame. Please try again.',{outcome:'error'})}
   };
-  const leave=()=>stop('Camera paused. Start again when you’re ready.');
+  const leave=()=>stop('Camera paused. Start again when you’re ready.',{outcome:'paused'});
   const hide=()=>{if(document.hidden)leave()};
   document.addEventListener('visibilitychange',hide);
   window.addEventListener('pagehide',leave);
@@ -81,9 +89,11 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
     const frame=getCrop(video,whole,1440);
     const {text,code,mark}=await readFrame(frame,profiles,line=>{if(!closed)say(line)},current.current==='company');
     if(closed)return;
-    const {result,done}=next(text,current.current,view,code,mark);
+    const {result,done,retry}=next(text,current.current,view,code,mark);
     view='';
-    if(sameSide(addingTo,result)){
+    const duplicate=sameSide(addingTo,result);
+    attempt?.frame(duplicate||retry);
+    if(duplicate){
      say('Already read this side. Turn the item and hold the next panel steady.');
      timer=setTimeout(scan,720);return;
     }
@@ -99,7 +109,7 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
       !text&&!mark&&!code?'Move closer and hold the label steady.':result?.panel||mark||code?
       'Hold still for a second reading…':modes[current.current].guide);
     timer=setTimeout(scan,720);
-   }catch{stop('Couldn’t read this view. Retry in brighter light, choose a photo or paste the label.')}
+   }catch{stop('Couldn’t read this view. Retry in brighter light, choose a photo or paste the label.',{outcome:'error'})}
   }
   async function open(){
    try{
@@ -109,12 +119,12 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
     video.srcObject=stream;
     await video.play();
     if(!closed){
-     enable(true);
-     limit=setTimeout(()=>stop('Camera stopped after a minute. Try a closer photo of the label.'),60000);
+     attempt?.ready();enable(true);
+     limit=setTimeout(()=>stop('Camera stopped after a minute. Try a closer photo of the label.',{outcome:'timeout'}),60000);
      scan();
     }
    }catch(e){
-    stop(e.name==='NotAllowedError'?'Camera access is off. Allow camera access or choose a photo.':'Camera unavailable. Choose a photo or paste a label below.');
+    stop(e.name==='NotAllowedError'?'Camera access is off. Allow camera access or choose a photo.':'Camera unavailable. Choose a photo or paste a label below.',{outcome:e.name==='NotAllowedError'?'denied':'error'});
    }
   }
   if(video.getBoundingClientRect().top<0)video.scrollIntoView({block:'center'});
@@ -127,7 +137,7 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo}){
   </div>
   <div className="vg-shutter">
    <button type="button" className="lens-btn vg-start" disabled={!ready} onClick={()=>capture.current?.()}><span aria-hidden="true"/>Snap still</button>
-   <button type="button" className="lens-link" onClick={()=>finish('Camera stopped.')}>Stop camera</button>
+   <button type="button" className="lens-link" onClick={()=>halt.current?.()}>Stop camera</button>
   </div>
   <p role="status">{status}</p>
  </div>;

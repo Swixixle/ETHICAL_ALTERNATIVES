@@ -19,15 +19,16 @@ const tips=['Fill the frame with the garment.','Get close to the mark.','Flatten
 const external={target:'_blank',rel:'noopener noreferrer'};
 const whole={x:0,y:0,w:1,h:1};
 
-export default function Garment({profiles,Report,visible,liveRequest,onVegan}){
+export default function Garment({profiles,Report,visible,liveRequest,onVegan,scanTest}){
  const policy=useCatalog();
  const [live,run]=useState(false);
+ const requestedAt=useRef();
  useEffect(()=>{if(!visible)run(false)},[visible]);
  const [pictures,showPictures]=useState(false),resultsBox=useRef(null);
  const [form,set]=useState(initial),[photos,save]=useState({}),[report,open]=useState(null);
  const [busy,reading]=useState(''),[message,tell]=useState(''),[more,expand]=useState(false);
  useEffect(()=>{
-  if(liveRequest&&!busy){tell('');run(true)}
+  if(liveRequest&&!busy){requestedAt.current=liveRequest;tell('');run(true)}
  },[liveRequest]);
  const job=useRef(0),reportBox=useRef(null);
  const change=patch=>{set(f=>({...f,...patch}));expand(false)};
@@ -101,10 +102,10 @@ export default function Garment({profiles,Report,visible,liveRequest,onVegan}){
  </section>;
  return <section className="garment">
   <div className="lens-topline"><h1>Find a better match</h1>
-   <button className="lens-link" onClick={()=>{job.current++;run(false);nearby.clear();reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
-  {live&&visible?<LiveGarment profiles={profiles} initial={form} onRead={patch=>{change(patch);if(patch.brand)open(null)}} onStop={msg=>{run(false);tell(msg)}}/>:<>
+   <button className="lens-link" onClick={()=>{scanTest?.newItem();job.current++;run(false);nearby.clear();reading('');tell('');save({});set(initial);showPictures(false);expand(false);open(null)}}>Start over</button></div>
+  {live&&visible?<LiveGarment scanTest={scanTest} requestedAt={requestedAt.current} profiles={profiles} initial={form} onRead={patch=>{change(patch);if(patch.brand)open(null)}} onStop={msg=>{run(false);tell(msg)}}/>:<>
    <p>Point at the garment, logo and fabric label in any order. Hold each view steady. Video stays on your device.</p>
-   <button className="lens-btn gold wide" disabled={!!busy} onClick={()=>{tell('');run(true)}}>Start live scan</button>
+   <button className="lens-btn gold wide" disabled={!!busy} onClick={()=>{requestedAt.current=performance.now();tell('');run(true)}}>Start live scan</button>
    <p role="status">{message}</p>
   </>}
   <div className="ward-signals" aria-live="polite">

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {cancelRead,getCrop} from '../utils/scanVision.js';
 import {ReplyNotebook} from './MakerReplies.jsx';
 import {combinePanels,incompatible,maxPanels,sameSide} from '../utils/scanPanels.js';
@@ -109,7 +109,9 @@ const sources=[...wordSources,...veganSources,...ingredientSources,...materialSo
  {label:'FDA · animal testing claims',url:'https://www.fda.gov/cosmetics/cosmetics-labeling-claims/cruelty-freenot-tested-animals'},
  {label:'CPSC · public recall data',url:'https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information'}];
 
-export default function VeganScan({onExit,start=false,initialText='',mode:initialMode,profiles}){
+export default function VeganScan({onExit,start=false,initialText='',mode:initialMode,profiles,scanTest,requestedAt}){
+ const testing=useSyncExternalStore(scanTest.subscribe,()=>scanTest.getSnapshot().active);
+ const scanStart=useRef(requestedAt),retaking=useRef(false),stillAttempt=useRef(null);
  const [mode,setMode]=useState(initialMode);
  const [prefs,setPrefs]=useState(readRules);
  const [live,setLive]=useState(start),[kept,keep]=useState(null);
@@ -122,8 +124,9 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  const [source,setSource]=useState(initialText?'Selection':!start&&sample?'Sample · '+sample:'');
  const [status,say]=useState(''),[busy,setBusy]=useState(false);
  const panels=result?.sides||(result?[result]:[]);
+ const addingTo=retaking.current&&kept?combinePanels((kept.sides||[kept]).slice(0,-1)):kept;
  const upload=useRef(null),ticket=useRef(0),top=useRef(null);
- useEffect(()=>()=>{ticket.current++;cancelRead()},[]);
+ useEffect(()=>()=>{stillAttempt.current?.finish('cancelled');ticket.current++;cancelRead()},[]);
  useEffect(()=>{
   if(source!=='Edited label'&&top.current.getBoundingClientRect().top<0)
    top.current.scrollIntoView({block:'start'});
@@ -137,36 +140,43 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
   }
  }
  function clear({keepIdle=false}={}){
+  stillAttempt.current?.finish('cancelled');stillAttempt.current=null;
   pending.current=null;keep(null);
   ticket.current++;cancelRead({keepIdle});setResult(null);setBusy(false);setSource('');say('');
   const url=new URL(location.href);
   if(url.searchParams.has('sample')){url.searchParams.delete('sample');history.replaceState(null,'',url)}
  }
- function begin(add=false){
-  const before=add?result:null;
+ function begin(add=false,retry=false){
+  scanStart.current=performance.now();retaking.current=retry;
+  if(!add&&!retry&&result)scanTest.newItem();
+  const before=add||retry?result:null;
   clear({keepIdle:!!before});keep(before);setLive(true);
  }
- function complete(next,from,before){
+ function complete(next,from,before,attempt,original=before){
   keep(null);
   if(sameSide(before,next)){
-   setResult(before);setSource('Saved sides');say('This side is already included. Try another angle.');
+   attempt?.finish('duplicate');
+   setResult(original);setSource('Saved sides');say('This side is already included. Try another angle.');
    return;
   }
   if(before&&incompatible(before,next)){
-   setResult(before);setSource('Saved sides');
+   attempt?.finish('mismatch');
+   setResult(original);setSource('Saved sides');
    say('This looks like a different item. Kept the earlier reading. Use Scan next item for a different product.');
    return;
   }
   const all=before?[...(before.sides||[before]),next]:[next];
   setResult(combinePanels(all));setSource(from);say('');
+  attempt?.finish('saved');
  }
- function finish(message,reading){
+ function finish(message,reading,attempt){
   setLive(false);
-  if(reading){complete(reading,'Camera',kept);return}
-  if(kept)setResult(kept);
+  if(reading){complete(reading,'Camera',addingTo,attempt,kept);return}
+  if(kept||attempt)setResult(kept);
   keep(null);setSource(kept?'Saved sides':'Camera');say(message);
  }
  function removeSide(i){
+  retaking.current=false;
   setResult(combinePanels(panels.filter((_,index)=>index!==i)));
   setSource('Saved sides');say('');
  }
@@ -178,14 +188,17 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
   pending.current=add?result:null;upload.current.click();
  }
  function show(text,from){
+  if(!result)scanTest.newItem();
   const detected=from==='Edited label'&&result?.detectedCode;
   setResult(text.trim()||detected?labelResult(text,profiles,detected||''):null);
   setSource(from);say('');
  }
- async function still(frame,file){
-  const before=file?pending.current:kept;
-  setLive(false);clear({keepIdle:!!before});
-  if(before){setResult(before);setSource('Saved sides')}
+ async function still(frame,file,attempt){
+  if(file)retaking.current=false;
+  const original=file?pending.current:kept;
+  const before=file?original:addingTo;
+  setLive(false);clear({keepIdle:!!original});stillAttempt.current=attempt;
+  if(original){setResult(original);setSource('Saved sides')}
   if(file&&(file.size>32*1024*1024||/svg|html|pdf/i.test(file.type)||/\.(svgz?|html?|pdf)$/i.test(file.name))){
    say('Choose a JPEG, PNG or WebP photo up to 32 MB.');return;
   }
@@ -201,17 +214,26 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
    }
    const {text,code,mark}=await readFrame(frame,profiles,line=>{if(current())say(line)},true);
    if(!current())return;
+   attempt?.frame(false);
    if(text||mark||code){
-    complete(labelResult(text,profiles,code,mark),file?'Photo':'Still',before);
-   }else say('No text or code found. Tilt to reduce glare, move closer and try again.');
-  }catch{if(current())say('Couldn’t read that image. Choose another photo or paste the label.')}
-  finally{if(url)URL.revokeObjectURL(url);if(current())setBusy(false)}
+    if(file&&!original)scanTest.newItem();
+    complete(labelResult(text,profiles,code,mark),file?'Photo':'Still',before,attempt,original);
+   }else{
+    attempt?.finish('unreadable');
+    say('No text or code found. Tilt to reduce glare, move closer and try again.');
+   }
+  }catch{if(current()){attempt?.finish('error');say('Couldn’t read that image. Choose another photo or paste the label.')}}
+  finally{if(url)URL.revokeObjectURL(url);if(current()){stillAttempt.current=null;setBusy(false)}}
  }
  const {title,guide,label}=modes[mode];
  const canAdd=result&&panels.length<maxPanels&&!result.mixed;
- const sideButtons=canAdd&&<div className="vg-side-actions">
-  <button type="button" disabled={busy} onClick={()=>begin(true)} className="lens-btn">+ Add side</button>
-  <button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>
+ // After a failed addition the saved side is still good. Another Add side
+ // retries the missing panel without removing a successful reading.
+ const canRetry=testing&&result&&(source==='Camera'||source==='Still'||source==='Saved sides'&&retaking.current);
+ const sideButtons=(canAdd||canRetry)&&<div className="vg-side-actions">
+  {canAdd&&<button type="button" disabled={busy} onClick={()=>begin(true)} className="lens-btn">+ Add side</button>}
+  {canRetry&&<button type="button" disabled={busy} onClick={()=>begin(false,true)} className="lens-link" title="Rescan the last side">Retry</button>}
+  {canAdd&&<button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>}
  </div>;
  return <section className="vg" aria-label={label+' mode'}>
   <div className="vg-nav" ref={top}>
@@ -232,13 +254,15 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
       <input hidden ref={upload} type="file" aria-label="Choose a label photo" accept="image/*"
        onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)still(null,file)}}/>
       {(result||busy)&&<button type="button" className="lens-link" onClick={()=>{
-        if(busy&&result){ticket.current++;cancelRead();setBusy(false);say('');return}
-        clear();
+        if(busy&&result){stillAttempt.current?.finish('cancelled');stillAttempt.current=null;ticket.current++;cancelRead();setBusy(false);say('');return}
+        scanTest.newItem();clear();
        }}>{busy?'Cancel':'Clear'}</button>}
      </div>
      {status&&!result&&<p role="status" className="vg-status">{status}</p>}
     </>}
-    {live&&<><p>{kept?'Another side of the same item. Overlap the last line if it wraps.':guide}</p><Camera addingTo={kept} mode={mode} profiles={profiles} update={setResult} finish={finish} onStill={still}/></>}
+    {live&&<><p>{retaking.current?'Rescan the last side. Stop to keep the previous reading.':kept?'Another side of the same item. Overlap the last line if it wraps.':guide}</p>
+     <Camera addingTo={addingTo} mode={mode} profiles={profiles} update={setResult} finish={finish} onStill={still}
+      scanTest={scanTest} requestedAt={scanStart.current} retake={retaking.current}/></>}
     {!live&&!busy&&!result&&<div className="vg-examples">
      <div className="lens-kicker">Try a sample label</div>
      <div className="lens-actions">

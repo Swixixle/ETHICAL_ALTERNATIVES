@@ -22,22 +22,25 @@ function readBrand(profiles,text,logo){
  const match=findBrands(profiles,known||text)[0];
  return match&&(known||match.level!=='possible')?match.name:known?.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())||'';
 }
-export default function LiveGarment({profiles,initial,onRead,onStop}){
- const video=useRef(null),[status,say]=useState('Opening camera…');
+export default function LiveGarment({profiles,initial,onRead,onStop,scanTest,requestedAt}){
+ const video=useRef(null),stopCamera=useRef(null),[status,say]=useState('Opening camera…');
  useEffect(()=>{
+  const attempt=scanTest?.begin({mode:'clothing',side:1,requestedAt});
   const player=video.current,merge=liveEvidence(initial);
   player.scrollIntoView({block:'center'});
-  let closed=false,stream,timer,ocrActive=false;
+  let closed=false,stream,timer,ocrActive=false,changed=false,complete=false;
   const found={kind:initial.kind,brand:initial.brand,tag:readBlend(initial.tag).blend};
   const release=()=>stream?.getTracks().forEach(t=>t.stop());
-  function stop(message){
+  function stop(message,outcome='cancelled'){
    if(closed)return;
    closed=true;clearTimeout(timer);release();player.srcObject=null;
    if(ocrActive)cancelRead();
+   if(!complete)attempt?.finish(outcome);
    if(message)onStop(message);
   }
-  const hide=()=>{if(document.hidden)stop('Camera paused. Your results are still here.')};
-  const leave=()=>stop('Camera stopped.');
+  stopCamera.current=()=>stop('Camera stopped. Your matches are saved in this tab.',changed?'partial':'stopped');
+  const hide=()=>{if(document.hidden)stop('Camera paused. Your results are still here.','paused')};
+  const leave=()=>stop('Camera stopped.','paused');
   document.addEventListener('visibilitychange',hide);
   window.addEventListener('pagehide',leave);
   async function tick(){
@@ -67,25 +70,35 @@ export default function LiveGarment({profiles,initial,onRead,onStop}){
     }
     if(closed)return;
     const {patch,conflict}=merge({brand,text,visual,color,kind});
-    if(Object.keys(patch).length){Object.assign(found,patch);onRead(patch)}
+    if(Object.keys(patch).length){changed=true;Object.assign(found,patch);onRead(patch)}
+    // A clear first sighting needs confirmation before it produces a patch.
+    if(!complete)attempt?.frame(!!issue||!!conflict||!(brand||kind||readBlend(text).blend));
     if(found.kind&&found.brand&&found.tag){
+     // Stop timing the first complete reading, but keep the continuous camera.
+     if(changed&&!complete){complete=true;attempt?.finish('saved')}
      say(conflict||'Garment, brand and fabric found. Matches are below.');
      timer=setTimeout(tick,1400);return;
     }
     const next=!found.kind?'Show the whole garment.':!found.tag?'Move closer to the fabric label.':'Show the logo or brand name.';
     say(conflict||issue||(Object.keys(patch).length?'Got it. '+next:'Hold steady. '+next));
-   }catch{if(!closed)say('Couldn’t read that view. Hold steady in good light.')}
+   }catch{
+    if(!closed){
+     if(!complete)attempt?.frame(true);
+     say('Couldn’t read that view. Hold steady in good light.');
+    }
+   }
    if(!closed)timer=setTimeout(tick,500);
   }
   async function start(){
    try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
     if(closed){release();return}
-    stream.getVideoTracks()[0].onended=leave;
+    stream.getVideoTracks()[0].onended=()=>stop('Camera stopped.',changed?'partial':'stopped');
     player.srcObject=stream;await player.play();
-    if(!closed){say('Scanning on this device…');tick()}
+    if(!closed){attempt?.ready();say('Scanning on this device…');tick()}
    }catch(e){
-    stop(e.name==='NotAllowedError'?'Camera access is off. Allow it in your browser or upload a photo below.':'Camera unavailable. Close other camera apps or upload a photo below.');
+    const denied=e.name==='NotAllowedError';
+    stop(denied?'Camera access is off. Allow it in your browser or upload a photo below.':'Camera unavailable. Close other camera apps or upload a photo below.',denied?'denied':'error');
    }
   }
   start();
@@ -93,7 +106,7 @@ export default function LiveGarment({profiles,initial,onRead,onStop}){
  },[]);
  return <div className="live-frame">
   <video ref={video} muted playsInline autoPlay aria-label="Live garment camera"/>
-  <button className="lens-btn" onClick={()=>onStop('Camera stopped. Your matches are saved in this tab.')}>Stop camera</button>
+  <button className="lens-btn" onClick={()=>stopCamera.current?.()}>Stop camera</button>
   <p role="status">{status}</p>
  </div>;
 }

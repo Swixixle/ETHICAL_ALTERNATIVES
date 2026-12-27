@@ -6,6 +6,8 @@ import {makerFor} from '../utils/companyCheck.js';
 import Ownership from './Ownership.jsx';
 import Garment from './Garment.jsx';
 import VeganScan,{Leaf} from './VeganScan.jsx';
+import ScanTestPanel from './ScanTestPanel.jsx';
+import {createScanTest} from '../utils/scanTest.js';
 import {LensBar} from './LabelCards.jsx';
 import {modes} from '../utils/labelLens.js';
 import React,{useEffect,useRef,useState} from 'react';
@@ -69,6 +71,25 @@ function Picture({photo,img,pins,active,choose,select,fail}){
 }
 export default function LabelReader({profiles,Report}){
   const policy=useCatalog();
+  const [scanTest]=useState(()=>createScanTest());
+  useEffect(()=>{
+    const url=new URL(location.href);
+    if(url.searchParams.get('test')==='1'){
+      scanTest.start();
+      url.searchParams.delete('test');
+      history.replaceState(null,'',url);
+    }
+    const leave=()=>scanTest.interrupt();
+    const visible=()=>{if(document.hidden)leave();else scanTest.expire()};
+    document.addEventListener('visibilitychange',visible);
+    window.addEventListener('pagehide',leave);
+    const timer=setInterval(scanTest.expire,60000);
+    return ()=>{
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',visible);
+      window.removeEventListener('pagehide',leave);
+    };
+  },[scanTest]);
   const [lens,setLens]=useState(()=>{
     const mode=new URLSearchParams(location.search).get('mode');
     return Object.hasOwn(modes,mode)?{mode}:null;
@@ -185,8 +206,10 @@ export default function LabelReader({profiles,Report}){
     edit({custom:true,text,brand:null,mode:'',edited:false,item:scannerItem(text)});
   };
   function enterVegan(initialText='',mode='vegan'){
+    const requestedAt=performance.now();
+    if(initialText)scanTest.newItem();
     cancelRead();
-    setLens({mode,start:!initialText,initialText});
+    setLens({mode,start:!initialText,initialText,requestedAt});
   }
   function exitVegan(){
     const url=new URL(location.href);
@@ -194,21 +217,22 @@ export default function LabelReader({profiles,Report}){
       url.searchParams.delete('mode');url.searchParams.delete('sample');
       history.replaceState(null,'',url);
     }
-    setLens(null);
+    scanTest.newItem();setLens(null);
   }
   return <main className="lens">
-    {lens&&<VeganScan {...lens} profiles={profiles} onExit={exitVegan}/>}
+    <ScanTestPanel test={scanTest}/>
+    {lens&&<VeganScan {...lens} scanTest={scanTest} profiles={profiles} onExit={exitVegan}/>}
     <div hidden={!!lens}>
     <LensBar select={mode=>enterVegan('',mode)}/>
     {clothes&&<div className="lens-actions" style={{marginBottom:20}}>
       <button className="lens-btn" onClick={()=>setClothes(false)}>Scan anything</button>
     </div>}
-    <div hidden={!clothes}><Garment liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
+    <div hidden={!clothes}><Garment scanTest={scanTest} liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
       <div><h1>Who’s behind the label?</h1><p>See the company, check the sources and find a similar product.</p></div>
       <div className="lens-actions lens-capture">
-        <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(n=>n+1)}}><Icon camera/>Start live clothing scan</button>
+        <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(performance.now())}}><Icon camera/>Start live clothing scan</button>
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
         <button className="lens-btn" onClick={()=>camera.current.click()}>Take photo</button>

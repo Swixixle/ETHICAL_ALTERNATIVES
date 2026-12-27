@@ -163,6 +163,7 @@ export function liveLabels({protectClaim=true}={}){
    status==='animal'?hits.some(h=>prior.hits.some(p=>p.term===h.term)):
    status==='uncertain'?ambiguous.some(h=>prior.ambiguous.some(p=>p.term===h.term)):
    status==='claimed'?!!next.analysis.claim:next.panel&&previous.panel);
+  const lostCandidate=!!previous&&!same&&(previous.panel||prior.status!=='unknown');
   repeat=same?repeat+1:1;
   previous=next;
   // A positive package slogan must never erase an animal term seen on another side.
@@ -170,7 +171,7 @@ export function liveLabels({protectClaim=true}={}){
   if(protectClaim&&status==='animal')held=next;
   if(held&&status!=='animal')return {result:{...held,conflict:true},conflict:true,done:true};
   const done=status==='unknown'?next.panel&&repeat>=3:repeat>=2;
-  return {result:next,done};
+  return {result:next,done,lostCandidate};
  };
 }
 

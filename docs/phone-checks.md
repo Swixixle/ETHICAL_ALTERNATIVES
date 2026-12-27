@@ -1,11 +1,15 @@
-# Three quick checks on a real phone
+# Scan test on a phone
 
-Open [Scan](https://ethicalalt-production.up.railway.app/scan) in Safari on iPhone or Chrome on Android. Use the rear camera in aisle lighting. Time with a watch or a second device. Switching apps pauses the camera.
+Open [Scan test](https://ethicalalt-production.up.railway.app/scan?test=1) in Safari on iPhone or Chrome on Android. Alternatively, tap **Start scan test** on the scanner. Choose a live mode and shop as usual. You can put your phone away between items. The camera pauses when you leave.
 
-1. **Curved shampoo bottle.** Tap **Ingredients** and center one line. If focus pulses, back away until the letters sharpen, then hold steady. Compare the first and last ingredients with the label. Note any repeated blur or missing words.
-2. **Metallic pouch.** Tap **Scan next item**. Tilt the pouch until glare clears the warning line. Try **Snap still** if the live reading flickers. Check the full wording, especially “may contain.” Record any error before correcting it.
-3. **Four sides of one package.** Pick an item with a printed LOT or BATCH code. Start in **Company** and tap **Scan next item**. Capture the front, then use **+ Add side** three times for the ingredient panel, barcode with digits, and lot code. Time each tap to its saved result and the whole sequence, including turns and retries.
+1. **Focus and glare.** Try **Ingredients** on a curved bottle, then **Scan next item** on a shiny pouch. Use **Snap still** when you naturally would. Check the first and last ingredients and any warning against the print.
+2. **One-handed capture.** Start with **Company** on the front of a package. Tap **+ Add side** for the ingredients, barcode and lot code. Switch views freely. Check that all four sides remain.
+3. **Small care tag.** Try **Materials** on a curled sweatshirt tag. If a percentage is wrong, flatten the tag and tap **Retry** to replace the last side. Stopping a retake preserves the previous reading.
 
-**Pass check.** Switch one-handed through Company, Vegan, Ingredients and Materials. All four sides should remain without reopening the camera. Under **Check or correct the text**, compare the ingredients and lot with the package. Check the displayed barcode digit by digit. Remove the lot side. The other three should remain. A recall match is unnecessary for this check.
+Tap **Finish & review** at the top of the scanner. Reopen **Scan report** later in the same browser, download a CSV or clear the report. No notes needed.
 
-**Record one line per phone.** Phone and browser version · lighting · focus or glare errors · stills and retries · seconds per side and total · any lost side, incorrect digit or awkward tap. Leave out photos and personal details.
+- The timer includes camera startup, permission prompts and reading time. Each side has its own time. The item total includes turns and retakes. A still stays in the same attempt, with the tap time and processing duration shown separately.
+- Normal confirming frames do not count as auto retries. Missed, unstable or duplicate views can count. **Retry** is a retake. Restarting an unsuccessful side in the same mode within two minutes also counts as a retake. **Scan next item** starts a new group.
+- The separate clothing camera measures through the first complete garment, brand and fabric reading. Stopping after only some details records a partial read. Photos, pasted text and sample labels are excluded.
+- A saved result means the scanner accepted a reading. The test cannot verify its accuracy or diagnose glare. Interrupted and failed attempts appear separately and do not affect the saved-time median.
+- Test mode ends after two idle hours. The last 150 attempts stay in this browser until cleared. Resuming appends to the report. When browser storage is unavailable, export before closing the page. The log contains timing, mode, counts and outcomes. It excludes label text, images, barcodes, product identities and location.

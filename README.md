@@ -19,6 +19,8 @@ Take a photo of anything. Tap what you want to know about. EthicalAlt identifies
 
 Choose Company, Vegan, Ingredients or Materials on [the scanner](https://ethicalalt-production.up.railway.app/scan). Switch views on the same result or take a full-frame still when a label is curved or reflective. Camera images and OCR text stay local. My scan profile stores only selected rule keys in the browser. Copying a maker question writes a short prompt to the clipboard and never sends it.
 
+[Start a private scan test](https://ethicalalt-production.up.railway.app/scan?test=1) to time live readings, retakes and Snap still automatically. **Finish & review** shows the report and offers an optional CSV download. The most recent 150 attempts stay in the browser. See [phone checks](docs/phone-checks.md) for timing definitions.
+
 The scanner translates selected English terms, including allergen and trace wording, personal care ingredients, fiber percentages, care instructions and origin statements. Menu, drink and supplement notes suggest questions and public directories. No reading establishes safety, testing, a dosage or certification. Alternative products must pass the existing catalog checks. Personal food and household exclusions also require supporting evidence.
 
 Use **Add side** or **Add photo** for up to four panels of one item. Each panel keeps its own warning scope and can be corrected or removed. English OCR also recognizes a small glossary of French and Spanish words. Include the whole warning in one view. **Log a maker reply** saves an optional note in the current browser profile. Anyone with access to that profile can read it. A shopper can review, export or remove notes. Notes never update public product evidence or automatic decisions.

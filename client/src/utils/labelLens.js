@@ -150,7 +150,7 @@ export function liveLens(profiles,adding=false){
   }
   const decoded=labelWords(text);
   const current=read(decoded.text,view);
-  if(!text.trim()&&!code&&!mark)return {done:false};
+  if(!text.trim()&&!code&&!mark)return {done:false,retry:true};
   const base=mode==='company'?checkLabel(decoded.text):current.result&&text.trim()?current.result:checkLabel('');
   const r=interpret(base,profiles,code,mark);
   if(!r.conflict){
@@ -173,8 +173,13 @@ export function liveLens(profiles,adding=false){
     r.origin.length||r.analysis.status!=='unknown'||r.brand||r.mark)){
    key='added '+(text.trim().replace(/\s+/g,' ').toLowerCase()||mark);
   }
+  // A normal second (or third) confirming frame is part of one read.
+  // A missing signal or discarded candidate causes an extra camera pass.
+  const veganSignal=mode==='vegan'&&(r.panel||r.analysis.status!=='unknown');
+  const doneVegan=mode==='vegan'&&current.done;
+  const retry=!doneVegan&&(veganSignal?!!current.lostCandidate:!key||!!last&&last!==key);
   times=key&&lastMode===mode&&last===key?times+1:1;
   last=key;
-  return {result:r,done:(mode==='vegan'&&current.done)||!!key&&times>=2};
+  return {result:r,retry,done:doneVegan||!!key&&times>=2};
  };
 }
