@@ -62,13 +62,20 @@ export function publishedIndex(products,{additional=false}={}){
  });
 }
 
+// Screen owners and production partners independently. A matching record
+// holds the suggestion without assigning another party’s action to the maker.
+export function screeningIds(p){
+ const maker=byId.get(p.maker_id);
+ return [...new Set([p.maker_id,supplierFor(p)?.entity_id,...(maker?.related||[]).map(r=>r.entity_id),...(maker?.screen_only||[])].filter(Boolean))];
+}
 export function makerCheck(maker,findings=verifiedFindings,relationships=ownershipEvidence){
  const owner=sourcedBrand(maker.name,relationships);
  const same=owner?.slug===maker.entity_id||!owner?.slug;
  const actions=directFindings(maker.entity_id,findings);
  return {entity_id:maker.entity_id,group:same?owner?.group||'':'',actions,
   // A positive match is held for editorial review, never scored as guilt.
-  hold:!same||actions.some(f=>!['dismissed','recall'].includes(f.disposition))};
+  hold:!!maker.publication_hold||!same||(maker.related||[]).some(r=>
+   directFindings(r.entity_id,findings).some(f=>f.disposition!=='dismissed'))||actions.some(f=>!['dismissed','recall'].includes(f.disposition))};
 }
 export const CHECK_TTL=24*60*60*1000;
 export function fresh(iso,now=Date.now()){
@@ -96,8 +103,9 @@ export function candidate(p,brand,policy,now=Date.now()){
  if(check.hold||check.actions.some(f=>f.disposition==='recall'&&f.item_ids?.includes(p.sku_id)))return;
  const supplier=supplierFor(p);
  const treasury=nameScreen(policy?.treasury,maker.entity_id,now);
- const partner=supplier?nameScreen(policy?.treasury,supplier.entity_id,now):'no_match';
- if([treasury,partner].some(v=>v==='review'||v==='possible'))return;
+ if(maker.related?.some(r=>r.name.toLowerCase()===String(brand).trim().toLowerCase()))return;
+ const screens=screeningIds(p).map(id=>nameScreen(policy?.treasury,id,now));
+ if(screens.some(v=>v==='review'||v==='possible'))return;
  if(supplier&&directFindings(supplier.entity_id,policy?.findings||verifiedFindings).some(f=>f.disposition!=='dismissed'))return;
  if(check.group&&!isAmbiguous(brand)&&sourcedBrand(brand,relationships)?.group===check.group)return;
  const item=policy?.items?.[p.sku_id];
@@ -110,7 +118,7 @@ export function candidate(p,brand,policy,now=Date.now()){
  if(!flags)return;
  let offer_url;
  if(p.verification==='feed'&&policy!==undefined){
-  if(!flags.nearby||treasury!=='no_match'||partner!=='no_match'||status.product_id!==p.merchant_product_id||
+  if(!flags.nearby||screens.some(v=>v!=='no_match')||status.product_id!==p.merchant_product_id||
    status.recall_source!==(p.category==='food'?'openfda':'cpsc')||!Array.isArray(status.available_variants))return;
   const id=p.eligible_variants.find(v=>item.eligible_variants.includes(v)&&status.available_variants.includes(v));
   if(!id)return;

@@ -103,11 +103,22 @@ export function suggestions(terms,brand,policy,source=brand){
     return block.includes(canonical)||makerIdentity(maker)?.aliases.some(alias=>block.includes(words(alias).replaceAll(' ','')));
   };
   const pool=reviewed.concat(byType.get(query.type)||[]);
+  // Rotate makers only within an exact tie. A large range of colors
+  // from the first store must not crowd out equally close alternatives.
+  const seen=new Map();
   return pool.filter(p=>relevant(query,p)&&suitableProduct(text,p)&&!sameMaker(p.maker))
     .filter(p=>!query.container||p.category==='other')
     .filter(p=>!(/\bhooded\b/.test(text)&&p.tags.includes('crewneck')))
     .map(p=>candidate(p,source,policy)).filter(Boolean)
-    .map(p=>({...p,hits:p.tags.filter(t=>query.terms.has(t)||t===query.type)}))
-    .sort((a,b)=>b.hits.length-a.hits.length||Number(b.check.stock)-Number(a.check.stock));
+    .map(p=>{
+      const hits=p.tags.filter(t=>query.terms.has(t)||t===query.type);
+      const key=[hits.length,p.check.stock,p.maker_id].join(':');
+      const position=seen.get(key)||0;
+      seen.set(key,position+1);
+      return {listing:{...p,hits},position};
+    })
+    .sort(({listing:a,position:i},{listing:b,position:j})=>
+      b.hits.length-a.hits.length||Number(b.check.stock)-Number(a.check.stock)||i-j)
+    .map(row=>row.listing);
 }
 

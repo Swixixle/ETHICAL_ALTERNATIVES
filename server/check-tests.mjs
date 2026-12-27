@@ -37,7 +37,11 @@ test('every group has source links, dated findings have agency or court receipts
   assert.ok(r.sources.length&&r.sources.every(s=>s.url.startsWith('https://')));
   const record=check(r.brand).rows[0];
   assert.equal(record.group,r.group);
-  assert.ok(record.issuer.docs.length);
+  if(r.group==='Small Shop'){
+   assert.equal(record.display,'Mata Traders');
+   assert.equal(record.issuer,undefined);
+   assert.ok(r.sources.length>=2&&r.note.includes('April 2025'));
+  }else assert.ok(record.issuer.docs.length);
  }
  for(const f of findings){
   assert.match(new URL(f.url).hostname,/\.gov$/);
@@ -91,9 +95,10 @@ test('brand-level comparisons link to a separate group report without assigning 
 test('alternative makers receive sourcing references without assuming group or enforcement clearance',()=>{
  for(const product of [...catalog,...garments]){
   const {rows:[r],gaps}=check(product.maker);
-  assert.equal(gaps,1,product.maker);
+  const expectedGroup=product.maker_id==='mata-traders'?'Small Shop':'';
+  assert.equal(gaps,expectedGroup?0:1,product.maker);
   assert.ok(r.maker.sources.some(s=>s.url===product.proof));
-  assert.equal(r.group,'');
+  assert.equal(r.group,expectedGroup);
   assert.equal(r.findings.length,0);
   assert.ok(!productFor(r));
  }

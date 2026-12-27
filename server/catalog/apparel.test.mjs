@@ -77,3 +77,35 @@ test('composite names preserve the actual type and multi-item packs stay private
  for(const name of ['Black Pack: Jogger Pants + Unisex Tee','Tee/Shorts','Dog Tank','Sample Pack','Gift Card','Unknown'])held(parse(name,material));
  held(parse('Heavyweight T-shirt',material,'Socks'));
 });
+
+test('intake accepts apparel only and reads percentages separately from program claims',()=>{
+ const raw='<li>100% Fairtrade and GOTS certified organic cotton that was grown and harvested close to our factory in India, and dyed with non-toxic dyes.</li>';
+ const tee=parse('Long Sleeve T-Shirt',raw,'T-shirts','conscious-step');
+ assert.deepEqual(tee.material_claims,['100% organic cotton']);
+ assert.ok(!tee.tags.includes('certified')&&!tee.tags.includes('india'));
+ assert.match(tee.evidence,/certified/);
+ held(parse('Long Sleeve T-Shirt',raw+'<li>5% spandex</li>','T-shirts','conscious-step'));
+ held(parse('Long Sleeve T-Shirt',raw.replace('100%','90%'),'T-shirts','conscious-step'));
+ held(parse('Tee','100% cotton','','pachamama-coffee'));
+ assert.equal(parse('Cap Sleeve Dress','100% cotton','','mata-traders').type,'dress');
+ assert.equal(parse('Vintage Tee','100% cotton','Shirt','mata-traders').type,'t-shirt');
+ assert.equal(parse('Striped Tee','100% cotton','Top','mata-traders').type,'t-shirt');
+ assert.equal(parse('Sleeve Cardi','100% cotton','Top','mata-traders').type,'cardigan');
+ held(parse('Striped Tee','100% cotton','Dress Shirt','mata-traders'));
+ held(parse('Striped Tee','100% cotton','Socks','mata-traders'));
+});
+
+test('cause names, grippers and underwear styles cannot masquerade as sizing evidence',()=>{
+ const spec='<li>80% organic cotton, 20% nylon</li>';
+ for(const title of ['Socks that Support Youth Sports','Socks that Support Women’s Equality','Socks that Protect Red Pandas']){
+  const item=parse(title,spec,'Socks','conscious-step');
+  assert.equal(item.type,'socks');
+  assert.ok(!item.tags.some(tag=>['kids','women','red'].includes(tag)));
+ }
+ assert.ok(parse('Kids Socks that Support Youth Sports',spec,'Socks','conscious-step').tags.includes('kids'));
+ held(parse('Kids Socks',spec+'<li>Toddler size has silicone grippers.</li>','Socks','conscious-step'));
+ held(parse('Boy Short',spec,'','bgreen'));
+ const item=apparelEvidence({title:'BOY SHORT',body_html:spec,tags:['underwear','women']},'bgreen');
+ assert.equal(item.type,'underwear');
+ assert.ok(item.tags.includes('women')&&!item.tags.includes('kids'));
+});

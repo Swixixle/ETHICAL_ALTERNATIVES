@@ -247,3 +247,14 @@ test('one agency rate limit stops its historical pass without suppressing the ot
  assert.equal(data.food.history,'possible');
  assert.equal(data.code.history,'unknown');
 });
+
+test('a short two-word product name needs both syllables and a matching organization or known alias',async()=>{
+ const item={...bar,maker:'Little Red Cup Tea Co.',aliases:['Little Red Cup Tea'],name:'Organic Yu Lu Green'};
+ const request=async(recalling_firm,product_description)=>{
+  const result=await run([item],()=>html(200),()=>json(packets([{...food,recalling_firm,product_description}])));
+  return result.tee.recall;
+ };
+ assert.equal(await request('Little Red Cup Tea','Organic Yu Lu Green'),'review');
+ assert.equal(await request('Little Red Cup Tea','Yu Long'),'no_match');
+ assert.equal(await request('Other seller','Organic Yu Lu Green'),'no_match');
+});

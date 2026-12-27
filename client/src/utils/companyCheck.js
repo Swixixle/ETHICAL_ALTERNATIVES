@@ -21,8 +21,9 @@ export function makerFor(name){
  if(!identity)return;
  const matches=makers.filter(p=>p.maker_id===identity.entity_id);
  const sources=new Map([[identity.labor_url,identity.labor_scope]]);
+ if(identity.ownership_url)sources.set(identity.ownership_url,'Ownership and company background');
  for(const m of matches){
-  sources.set(m.proof,'Maker disclosure');
+  if(!sources.has(m.proof))sources.set(m.proof,'Maker disclosure');
   if(m.source)sources.set(m.source[1],m.source[0]);
  }
  return {name:identity.name,entity_id:identity.entity_id,sources:[...sources].map(([url,title])=>({url,title}))};

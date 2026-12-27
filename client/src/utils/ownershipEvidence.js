@@ -30,6 +30,10 @@ function record(group, brand, aliases, sources, note, slug = null, events) {
 
 export const ownershipEvidence = [
   ...additionalGroups,
+  record('Small Shop','Mata Traders',[],[
+    source('Chicago Sun-Times · Small Shop acquisition','https://chicago.suntimes.com/small-business/2026/01/10/small-shop-mata-traders-tariffs-ravenswood'),
+    source('Mata Traders · team','https://matatraders.com/pages/who-we-are')
+  ],'Small Shop acquired Mata Traders in April 2025. The two companies operate separately.','mata-traders'),
   record(magnum, 'The Magnum Ice Cream Company',
     ['The Magnum Ice Cream Company N.V.', 'Magnum Ice Cream Company', 'TMICC'],
     [iceCream, demerger], 'Unilever reported that the ice cream group became an independent listed company.', null, [separation]),

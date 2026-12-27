@@ -1,3 +1,4 @@
+import {makerIntake} from './makerIntake.js';
 // Allow only an identified maker's actual storefront. This verifies the storefront
 // relationship alone. Ownership and enforcement are resolved separately by entity_id.
 const directory=[
@@ -65,6 +66,9 @@ export const makers=directory.map(([entity_id,name,origins])=>({
  entity_id,name,origins,aliases:aliases[entity_id]||[],review_status:'verified',checked:'2026-12-27',
  labor_url:sources[entity_id][1],labor_scope:sources[entity_id][0]
 }));
+for(const {origin,...m} of makerIntake){
+ makers.push({aliases:[],...m,origins:[origin],review_status:'verified',checked:'2026-12-27'});
+}
 const key=s=>String(s||'').toLowerCase().replaceAll('&','and').replace(/[^a-z0-9]/g,'');
 const identities=new Map();
 for(const maker of makers){

@@ -16,6 +16,7 @@ function nextStep(reason,verdict){
  if(reason==='broken_link')return 'Locate the current listing on the maker’s storefront. Check the product ID before linking a replacement page.';
  if(/recall|safety/.test(reason))return 'Open the notice and compare the exact product, model, dates and lot numbers. A possible match requires review.';
  if(/sanction|treasury|sdn|organization_identity/.test(reason))return 'Compare the named party, address and identifiers in the official record. A similar name alone cannot establish identity.';
+ if(reason==='maker_review')return 'Review the linked company record once for this maker. Confirm the party and disposition before releasing any products. A settlement does not establish fault.';
  if(reason==='confirm_partner_identity')return 'Check the named partner’s role. The storefront alone cannot establish who makes, licenses or owns this product.';
  if(/vendor|supplier|maker|identity/.test(reason))return 'Confirm the seller and manufacturer separately. Check the legal name and storefront against the maker record.';
  if(/stock|sold_out|unavailable/.test(reason))return 'Recheck the selected variants on the product page. Only include variants with a current stock signal.';
@@ -50,6 +51,7 @@ function rowHtml({row,maker,verdict}){
  return '<article data-maker="'+esc(maker)+'" data-status="'+verdict+'">'+
   '<div class="line"><span class="badge">'+states.get(verdict)[0]+'</span><strong>'+esc(row.maker||maker)+'</strong><small>'+stock+'</small></div>'+
   '<h3>'+esc(row.title||'Untitled listing')+'</h3>'+
+  (row.review_source?'<p>'+link(row.review_source.url,row.review_source.title)+' · '+esc(row.review_source.note)+'</p>':'')+
   (claims?'<p><b>Item claims</b> · '+esc(claims)+'</p>':'')+
   (row.evidence?'<blockquote>'+esc(row.evidence)+'</blockquote>':'')+
   '<div class="line">'+(link(row.url,'Product page')||'<small>Product link unavailable</small>')+notice+history+link(source.url,'Feed')+'</div>'+

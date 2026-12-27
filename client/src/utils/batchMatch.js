@@ -22,7 +22,7 @@ const food={
  'olive-oil':/\bolive oil\b/,nuts:/\b(?:nuts|almonds|cashews|walnuts|pecans)\b/
 };
 const household={
- 'oxygen-boost':/\b(?:laundry booster|oxygen (?:boost(?:er)?|brightener|bleach)|bleach alternative)\b/,
+ 'oxygen-boost':/\b(?:laundry booster|oxygen (?:boost(?:er)?|brightener|bleach|powder)|bleach alternative)\b/,
  'stain-remover':/\bstain (?:stick|remover)\b/,
  'surface-cleaner':/\b(?:all purpose|multi ?purpose|multi surface|surface)(?: home)? cleaner\b/
 };
@@ -36,8 +36,8 @@ const modifiers=new Set(('black white blue navy gray grey brown tan green red ye
  'striped plaid floral solid graphic oversized cropped fitted vintage running athletic hooded quilted canvas jersey zip zippered heavyweight lightweight long short sleeve relaxed wide crewneck '+
  'wool cotton linen silk denim leather fleece recycled upcycled organic polyester nylon cashmere alpaca acrylic spandex elastane polyamide polyurethane synthetic synthetics plastic vegan hemp viscose rayon lyocell modal '+
  'men mens women womens unisex kids kid junior children childrens youth boys girls baby toddler infant '+
- 'hot light medium dark milk white espresso ethiopian decaf ground whole bean french roast green black chai herbal rooibos ginger jasmine mint coconut caramel baking unsweetened '+
- 'dried almonds cashews walnuts pecans mango pineapple raisins plain unflavored nacho corn salted unsalted roasted unroasted extra virgin unscented refill dairy').split(' '));
+ 'hot light medium dark milk white espresso ethiopian decaf ground whole bean french roast green black chai herbal rooibos ginger jasmine oolong puer matcha mint coconut caramel baking unsweetened '+
+ 'dried almonds cashews walnuts pecans mango pineapple raisins plain unflavored nacho corn salted unsalted roasted unroasted extra virgin unscented refill spray concentrate tablets tablet dairy').split(' '));
 const differentItem=/\b(makers?|machines?|grinders?|tables?|laces?|rack|patterns?|posters?|stickers?|pins?|charms?|cases?|shoe polish|dolls?|patches?|accessories|dress shirts?|dress pants|bottle sleeves?|lids?|holders?|replacement|filters?|bottle caps?|jackets? for bottles?|coffee pots?|coffee pods?|coffee capsules?|coffee syrup|coffee ice cream)\b/;
 const excluded=/\b(?:dog|pet|doll|costume|patterns?|patches?|fabric by the yard|rack|hanger|suitcases?|disinfectant|sanitizer|antibacterial)\b/;
 const noFood=/\b(?:white chocolate|cookies?|ice cream|syrup|protein|milkshake|cakes?|instant|pods?|capsules?|grinders?|filters?|makers?|creamers?|iced|bottled|butter|flour|extract|allerg(?:y|ies)|vegan|spreads?|sliced|towels?|matcha|latte|cold brew|concentrate|tea tree|soap|shampoo|candles?|scrub|lotion)\b/;
@@ -89,7 +89,7 @@ export function feedCard(product,source){
  if(/ownership/i.test(maker.labor_scope))focus.push('ownership');
  else if(/wage|worker|employment|pay|labor|fair trade/i.test(maker.labor_scope))focus.push('workers');
  else focus.push('production');
- return {...product,focus,proof:product.labor_source,source,match:family[product.type],
+ return {...product,focus,proof:product.labor_source,source:source||maker.outside,match:family[product.type],
   detail:'Listed by '+maker.name+' · '+product.material_claims.join(' · ')};
 }
 
@@ -116,18 +116,22 @@ export function relevant(query,p){
  if(terms.has('vegan')&&animal.test(facts))return false;
  if(p.category==='apparel'&&fibers.some(t=>terms.has(t)&&!includes(t)))return false;
  if(pure&&['cotton','linen','wool','silk','hemp','cashmere'].some(t=>terms.has(t)&&!words(p.material_claims[0]).split(' ').includes(t)))return false;
- if(type==='surface-cleaner'&&terms.has('refill')&&!includes('refill'))return false;
+ if(category==='household'&&terms.has('unscented')&&!includes('unscented'))return false;
+ if(type==='surface-cleaner'&&['refill','spray','concentrate','tablet','tablets'].some(t=>terms.has(t)&&
+    !includes(t)&&!(t==='tablet'&&includes('tablets'))))return false;
  if(category==='food'){
   if(type==='coffee'&&terms.has('decaf')!==includes('decaf'))return false;
   if(type==='chocolate-chips'&&p.type!=='chocolate-chips')return false;
   if(type==='cocoa'&&(p.type!=='cocoa'||terms.has('hot')&&!includes('hot')))return false;
   if(type==='chocolate'&&terms.has('milk')&&!terms.has('coconut')&&includes('coconut'))return false;
   const strict=type==='coffee'?['light','dark','medium','ground','ethiopian','french','whole','espresso']:
-   type==='tea'?['green','black','chai','herbal','decaf','rooibos','ginger','jasmine']:
+   type==='tea'?['green','black','white','yellow','oolong','puer','matcha','chai','herbal','decaf','rooibos','ginger','jasmine']:
    type==='tortilla-chips'?['plain','nacho','unflavored']:
    type==='chocolate'||type==='chocolate-chips'?['milk','dark','mint','coconut','caramel']:
    type==='nuts'?['almonds','cashews','pecans','walnuts','roasted','salted','unsalted','unroasted']:[];
-  if(strict.some(t=>terms.has(t)&&!includes(t)))return false;
+  // Some tea names describe a cultivar or style rather than the leaf.
+  const evidence=type==='tea'?words([...p.tags,...p.material_claims].join(' ')).split(' '):null;
+  if(strict.some(t=>terms.has(t)&&!(evidence?evidence.includes(t):includes(t))))return false;
  }
  return true;
 }

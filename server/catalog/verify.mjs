@@ -1,3 +1,4 @@
+import {makerIntake} from '../../client/src/utils/makerIntake.js';
 // Offline promotion gate. No storefront, SKU, URL or claim supplied by a
 // client can reach this code. The import and its independent replay must agree.
 import {parsePage,storefront} from './import.mjs';
@@ -5,11 +6,10 @@ import {specification} from './monitor.mjs';
 import {inventory} from './inventory.mjs';
 import {apparelEvidence} from './apparel.mjs';
 import {goodsEvidence} from './goods.mjs';
-import {fresh,checkStatus,nameScreen,candidate,publishedIndex} from '../../client/src/utils/productLedger.js';
-import {supplierFor} from '../../client/src/utils/makerLedger.js';
+import {fresh,screeningIds,checkStatus,nameScreen,candidate,publishedIndex} from '../../client/src/utils/productLedger.js';
 
-const apparel=new Set(['known-supply','goex-apparel','harvest-and-mill','faherty']);
-const category=m=>apparel.has(m)?'apparel':m==='meliora-cleaning-products'?'household':'food';
+const apparel=new Set([...makerIntake.filter(m=>m.category==='apparel').map(m=>m.entity_id),'known-supply','goex-apparel','harvest-and-mill','faherty']);
+const category=m=>apparel.has(m)?'apparel':m==='meliora-cleaning-products'?'household':makerIntake.find(x=>x.entity_id===m)?.category||'food';
 const decide=(verdict,reason)=>({verdict,reason});
 const human=reason=>decide('review',reason);
 const retry=reason=>decide('retry',reason);
@@ -25,7 +25,8 @@ export function simpleApparelOptions(product){
   const name=names[i];
   if(!o.values?.length||o.position!==i+1||product.variants.some(v=>!o.values.includes(v['option'+o.position])))return false;
   if(name==='title')return product.variants.length===1&&o.values.length===1&&o.values[0]==='Default Title';
-  if(name==='size'||name==='inseam')return o.values.every(v=>/^(?:\d{1,2}(?:["t]|x{1,2}l?)?|x{0,4}[sml]t?|m[et]|lg|sm|os|o\/s|(?:x-)?(?:small|medium|large))(?:\/(?:\d{1,2}|\d?x{0,3}[sml]))?$/i.test(v));
+  if((name==='size'||name==='bra size')&&/\bbra\b/i.test(product.title)&&o.values.every(v=>/^3[2468](?:ab|bc|cd)$/i.test(v)))return true;
+  if(name==='size'||name==='inseam')return o.values.every(v=>/^(?:\d{1,2}(?:["t]|x{1,2}l?)?|x{0,4}[sml]t?|m[et]|lg|sm|os|o\/s|(?:x{1,3}-?)?(?:small|medium|large))(?:\/(?:\d{1,2}|\d?x{0,3}[sml]))?$/i.test(v));
   return /^colou?r$/.test(name)&&o.values.every(v=>typeof v==='string'&&v.length<=100&&v.trim()&&
    !/%|\b(?:fabric|blend|cotton|wool|linen|nylon|polyester|silk|organic|certified|gots|recycled|made in|fair trade|hemp|leather)\b/i.test(v));
  });
@@ -81,8 +82,12 @@ export function prepare(queue,{feeds,sources},existing=inventory){
    continue
   }
   job.target={sku_id:product_id,maker_id,maker:maker.name,category:category(maker_id),name:raw.title,
-   origins:maker.origins,availability_url:url,product_id:merchant_product_id,track_specification:true};
+   origins:maker.origins,aliases:maker.aliases,availability_url:url,product_id:merchant_product_id,track_specification:true};
   if(previous&&previous.verification!=='feed')continue;
+  if(/^(?:earrings|bracelets|necklaces|rings|gifts|jewelry gift bag|bookmarks|candle|box|merch)$/i.test(raw.product_type)||
+     /\b(?:sample|sampler|gift box|mugs?|matcha bowl|hats?|tea tumblers?|cold brew filter)\b/i.test(raw.title)&&!apparel.has(maker_id)){
+   job.stop=exclude('unsupported_goods');continue
+  }
   if(apparel.has(maker_id)&&/\b(?:tote|notebook|swatch card|dog tank|sample pack|blanket|slipper)\b/i.test(raw.title)){
    job.stop=exclude('unsupported_goods');continue
   }
@@ -105,8 +110,7 @@ export function evaluate(job,status,treasury,now=Date.now()){
  const {row,stop,previous,claim,raw,maker,target}=job;
  if(stop)return stop;
  if(!fresh(row.source.checked_at,now))return retry('new_feed_required');
- const supplier=supplierFor(row);
- const names=[maker.entity_id,...(supplier?[supplier.entity_id]:[])].map(id=>nameScreen(treasury,id,now));
+ const names=screeningIds(row).map(id=>nameScreen(treasury,id,now));
  if(names.includes('review')||names.includes('possible'))return human('verify_organization_identity');
  if(status?.recall==='review')return human('possible_active_recall');
  if(status?.availability==='review'||(status?.product_id&&status.product_id!==row.merchant_product_id))return human('changed_listing_id');
@@ -118,6 +122,7 @@ export function evaluate(job,status,treasury,now=Date.now()){
   return human(claim.reason);
  }
  if(target.category==='apparel'&&claim&&!simpleApparelOptions(raw))return human('variant_dependent');
+ if(maker.publication_hold)return human('maker_review');
  if(names.includes('unknown'))return retry('organization_check_due');
  const flags=checkStatus(status,now);
  if(!flags?.stock||!status?.product_id||!status.available_variants?.length)return retry('stock_check_due');

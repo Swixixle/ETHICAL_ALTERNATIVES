@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-27T07:51:27.352Z",
+  "checked_at": "2026-12-27T08:05:39.370Z",
   "source": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
   "status": "ok",
   "reviews": [],
@@ -30,6 +30,16 @@
     "opie-way",
     "magiclinen",
     "faherty",
+    "mamasuds",
+    "la-relaxed",
+    "brook-there",
+    "little-red-cup-tea",
+    "mata-traders",
+    "conscious-step",
+    "bgreen",
+    "pachamama-coffee",
+    "just-coffee-cooperative",
+    "the-tea-spot",
     "brand:Procter & Gamble",
     "brand:Pampers",
     "brand:Luvs",
@@ -159,6 +169,7 @@
     "brand:WhatsApp",
     "brand:Meta Quest",
     "brand:Threads by Meta",
+    "brand:Mata Traders",
     "brand:The Magnum Ice Cream Company",
     "brand:Ben & Jerry’s",
     "brand:Talenti",
@@ -291,6 +302,9 @@
     "party:microsoft",
     "party:3m",
     "party:chipotle",
+    "screen:vector-apparel-projects",
+    "small-shop-chicago",
+    "nature-usa",
     "rajlakshmi-cotton-mills"
   ]
 }

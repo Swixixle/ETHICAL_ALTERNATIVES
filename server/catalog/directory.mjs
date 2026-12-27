@@ -16,6 +16,18 @@ export const directory=[
  ...Object.entries(issuers).map(([key,r])=>({entity_id:'issuer:'+key,names:[r.name]})),
  ...verifiedFindings.map(f=>({entity_id:'party:'+f.entity_id,names:[f.entity]}))
 ];
+// Additional identity check only. The LA registry and merchant share a
+// contact address, which by itself cannot establish a parent or DBA.
+// https://data.lacity.org/resource/6rrh-rzua.json?location_account=0002899649-0001-9
+directory.push({entity_id:'screen:vector-apparel-projects',names:['Vector Apparel Projects LLC']});
+// Related organizations have their own IDs. A lead can trigger review,
+// never an allegation against the storefront.
+for(const maker of makers){
+ for(const party of maker.related||[]){
+  if(!directory.some(d=>d.entity_id===party.entity_id))
+   directory.push({entity_id:party.entity_id,names:[party.name]});
+ }
+}
 for(const p of inventory){
  const supplier=supplierFor(p);
  if(supplier&&!directory.some(e=>e.entity_id===supplier.entity_id))

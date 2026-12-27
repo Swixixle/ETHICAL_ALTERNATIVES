@@ -65,7 +65,8 @@ export function ListingEvidence({product:p}){
   <details>
    <summary>Item and maker evidence</summary>
    <p><b>Item · seller claim</b> {p.material_claims.join(' · ')}. <a href={p.material_source} {...outside}>Listing checked {p.last_verified} ↗</a></p>
-   <p><b>Maker · {maker.name}</b> Storefront checked {maker.checked}. {group?'Documented group · '+group+'.':'Corporate group unconfirmed.'} {recordCount?recordCount+' selected record(s).':'No direct match in selected company records.'}</p>
+   <p><b>Maker · {maker.name}</b> Storefront checked {maker.checked}. {group?'Documented group · '+group+'.':maker.ownership_note?'':'Corporate group unconfirmed.'} {recordCount?recordCount+' selected record(s).':'No direct match in selected company records.'}</p>
+   {maker.ownership_note&&<p><b>Ownership</b> {maker.ownership_note} <a href={maker.ownership_url} {...outside}>Source ↗</a></p>}
    <p><a href={p.labor_source} {...outside}>{maker.labor_scope} ↗</a> Maker or supplier evidence only. Labor conditions for this item remain unverified.</p>
    {supplier&&<p><b>Production partner</b> The merchant feed names <a href={supplier.source} {...outside}>{supplier.name} ↗</a>. The specific factory remains unconfirmed.</p>}
    <p><b>US Treasury · name check</b> {resultText[p.check.treasury]}{p.check.treasuryDate?' · '+date(p.check.treasuryDate):''}. <a href={ofac} {...outside}>Limits of name checks ↗</a></p>

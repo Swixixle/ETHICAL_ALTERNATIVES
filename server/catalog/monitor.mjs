@@ -158,19 +158,25 @@ const tokens=s=>norm(s).split(' ').map(w=>w.length>4?w.replace(/s$/,''):w);
 const contains=(hay,word)=>word&&(' '+hay+' ').includes(' '+word+' ');
 const generic=new Set(('and the with for organic recycled natural white black grey gray green blue red navy womens mens unisex classic original cotton wool fleece leather polyester canvas unscented organic fair trade pack set dark milk').split(' '));
 function notice(names,product,upcs,url,date,event){
- return {names:norm(names),terms:new Set(tokens(product)),upcs:new Set(upcs.map(String)),url,date,event};
+ return {names:norm(names),description:norm(product),terms:new Set(tokens(product)),upcs:new Set(upcs.map(String)),url,date,event};
 }
 function matcher(item){
  // The food enforcement data used here has no structured UPC field.
  const upc=item.category!=='food'&&/^\d{8,14}$/.test(item.upc)?String(item.upc):null;
  const maker=norm(item.maker);
+ const names=[maker,...(item.aliases||[]).map(norm)].filter(s=>s.length>=3);
  // Co-occurrence with a shop or distributor isn't enough. A product term
  // must also match. This routes to review, never an automatic recall claim.
  const terms=tokens(item.name).filter(word=>word.length>=3&&/[a-z]/.test(word)&&
   !generic.has(word)&&!contains(maker,word));
- if(!upc&&(maker.length<3||!terms.length))return null;
+ // Preserve a two-part product name such as Yu Lu. Neither syllable
+ // on its own, nor a pair taken from the maker name, is a match.
+ const pair=norm(item.name).match(/\b[a-z]{2} [a-z]{2}\b/)?.[0];
+ const phrase=pair&&!names.some(n=>contains(n,pair))&&!/\b(?:of|on|in|to|or|it|is|by|at|an|as|no|oz|lb|ml)\b/.test(pair)?pair:null;
+ if(!upc&&(maker.length<3||(!terms.length&&!phrase)))return null;
  return row=>(upc&&row.upcs.has(upc))||
-  (maker.length>=3&&contains(row.names,maker)&&terms.some(word=>row.terms.has(word)));
+  (names.some(n=>contains(row.names,n))&&
+   (terms.some(word=>row.terms.has(word))||!!phrase&&contains(row.description,phrase)));
 }
 function checkDate(date,since,day){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<since||date>day||

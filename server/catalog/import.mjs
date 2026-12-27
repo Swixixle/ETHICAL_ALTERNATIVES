@@ -1,3 +1,4 @@
+import {makerIntake} from '../../client/src/utils/makerIntake.js';
 // Offline only. No application route reads this queue. A storefront observation
 // (including a positive stock signal) never changes a reviewed public listing.
 import {createHash} from 'node:crypto';
@@ -11,6 +12,7 @@ import {makers} from '../../client/src/utils/makerLedger.js';
 // reviewed directory must agree. Feed vendor labels are leads, not aliases
 // usable for legal findings. Never infer a manufacturer from the host.
 const stores=new Map([
+ ...makerIntake.map(m=>[m.entity_id,m.origin]),
  ['known-supply','https://knownsupply.com'],
  ['goex-apparel','https://goexapparel.com'],
  ['harvest-and-mill','https://harvestandmill.com'],
@@ -21,6 +23,7 @@ const stores=new Map([
  ['meliora-cleaning-products','https://meliorameansbetter.com']
 ]);
 const extraLabels=new Map([
+ ['little-red-cup-tea','Little Red Cup Tea'],
  ['goex-apparel','GOEXApparel'],
  ['deans-beans',"Dean's Beans Organic Coffee Company"]
 ]);

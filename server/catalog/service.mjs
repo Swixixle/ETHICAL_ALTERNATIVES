@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {makers,supplierFor} from '../../client/src/utils/makerLedger.js';
-import {candidate,checkStatus,fresh,makerCheck,nameScreen} from '../../client/src/utils/productLedger.js';
+import {candidate,screeningIds,checkStatus,fresh,makerCheck,nameScreen} from '../../client/src/utils/productLedger.js';
 import {checkStock,checkRecalls} from './monitor.mjs';
 import {screenTreasury} from './treasury.mjs';
 import {directory} from './directory.mjs';
@@ -38,7 +38,7 @@ export function mergeTreasury(previous,next){
 
 export function exclusion(p,s,treasury,now=Date.now()){
  if(!candidate(p,''))return 'attribution_hold';
- const ids=[p.maker_id,supplierFor(p)?.entity_id].filter(Boolean);
+ const ids=screeningIds(p);
  const checks=ids.map(id=>nameScreen(treasury,id,now));
  if(checks.some(x=>x==='review'||x==='possible'))return 'identity_review';
  if(!s)return 'missing_observation';
