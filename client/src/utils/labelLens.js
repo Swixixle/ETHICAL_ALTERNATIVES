@@ -1,4 +1,4 @@
-import {foodSignal} from './foodIdentity.js';
+import {foodSignal,priceCue} from './foodIdentity.js';
 import {checkLabel,liveLabels,sampleLabels} from './veganScan.js';
 import {ingredientNotes} from './labelIngredients.js';
 import {materialNotes,originNotes,printedCodes} from './labelMaterials.js';
@@ -20,7 +20,7 @@ export const samples={
  'Co-op coffee':"DEAN'S BEANS\nOrganic coffee",
  'Coffee record':'STARBUCKS\nGround coffee',
  'Oats':'QUAKER OATS\nOld fashioned oats',
- 'Store brand':'GREAT VALUE\nWhole milk',
+ 'Store brand':'GREAT VALUE\nWhole milk\nDistributed by Walmart Inc.',
  'Organic eggs':'Organic eggs',
  'Ice cream':'BLUE BELL ICE CREAM',
  Cookies:'OAT COOKIES\nIngredients: oats, wheat flour, palm oil, sodium caseinate, soy lecithin. May contain peanuts and sesame.',
@@ -149,7 +149,7 @@ export function profileOption({product,proof},prefs){
 }
 // Different lenses need different stopping signals. Switching lenses keeps the
 // camera alive but starts a fresh evidence count for the selected lens.
-export function liveLens(profiles,adding=false){
+export function liveLens(profiles,adding=false,before){
  let read;
  let last='',times=0,lastMode='';
  return (text,mode,view='',code='',mark='')=>{
@@ -167,18 +167,21 @@ export function liveLens(profiles,adding=false){
    r.glosses=decoded.glosses;
   }
   const panel=mode==='materials'?r.materials:mode==='ingredients'?[...r.ingredients,...r.additional,...r.supplement,...r.menu]:[];
-  let key=mode==='food'?foodSignal(r,adding):mode==='company'?(r.brand||r.mark):panel.map(n=>[n.key,n.term,n.trace].join(' ')).join('|');
+  let key=mode==='food'?foodSignal(r,adding,before):mode==='company'?(r.brand||r.mark):panel.map(n=>[n.key,n.term,n.trace].join(' ')).join('|');
+  // A partial shelf price must not confirm on the brand alone. Keep the
+  // camera open for another frame, while still allowing a notice code.
+  const unclearPrice=mode==='food'&&adding&&priceCue(text)&&!key;
   if(!key){
    const {plants,lots}=packageIds(text);
    key=[...plants,...lots].join('|');
   }
-  if(!key&&mode!=='vegan')key=r.origin.map(n=>n.key+n.term).join('|');
+  if(!key&&!unclearPrice&&mode!=='vegan')key=r.origin.map(n=>n.key+n.term).join('|');
   if(!key&&r.codes.length)key=r.codes.join(',');
   if(!key&&mode==='ingredients'&&r.panel)key='unrecognized panel '+text.replace(/\s+/g,' ').trim().toLowerCase();
   if(!key&&mode==='vegan'&&r.menu.length)key=r.menu.map(n=>n.key).join('|');
   // On another side the most useful evidence can belong to a different
   // view. Keep the shopper's current view and accept repeated panel text.
-  if(!key&&adding&&(r.panel||r.ingredients.length||r.materials.length||r.supplement.length||
+  if(!key&&adding&&!unclearPrice&&(r.panel||r.ingredients.length||r.materials.length||r.supplement.length||
     r.origin.length||r.analysis.status!=='unknown'||r.brand||r.mark)){
    key='added '+(text.trim().replace(/\s+/g,' ').toLowerCase()||mark);
   }

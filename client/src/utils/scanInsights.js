@@ -1,5 +1,6 @@
 // Summarize a single timing report. Only fixed names and measured counts or
 // durations can appear here, even when a restored row has extra fields.
+import {priceTagStatus} from './scanReport.js';
 const modes={company:'Company',food:'Food',vegan:'Vegan',materials:'Materials',ingredients:'Ingredients',clothing:'Clothing'};
 const issues={
  denied:['blocked camera request','blocked camera requests'],
@@ -17,6 +18,19 @@ function median(numbers){
  return (sorted[i]+sorted[Math.floor((sorted.length-1)/2)])/2;
 }
 const duration=ms=>ms<100?Math.round(ms)+' ms':Number((ms/1000).toFixed(1))+' s';
+
+function priceFinding(rows){
+ const food=rows.filter(r=>r.mode==='food'&&valid(r.retries)&&
+  (r.snapMs===null||(valid(r.snapMs)&&r.snapMs>=r.readyMs&&r.snapMs<=r.elapsedMs)));
+ const tagged=food.filter(priceTagStatus);
+ if(!tagged.length)return;
+ const other=food.filter(r=>!Object.hasOwn(r,'priceTag'));
+ const read=tagged.filter(r=>r.priceTag==='read').length;
+ const usage=list=>list.filter(r=>r.retries>0).length+'/'+list.length+' retried automatically, '+
+  list.filter(r=>r.snapMs!==null).length+'/'+list.length+' used Snap still.';
+ return 'Food · '+count(read,'unit price')+' read, '+(tagged.length-read)+' unclear. With a price cue, '+usage(tagged)+
+  (other.length?' With no cue recorded, '+usage(other):'');
+}
 
 // Compare whole items only when their first side is present. A restored
 // report can start halfway through a scan when the row limit was reached.
@@ -80,6 +94,8 @@ export function scanInsights(rows){
  // interruptions out of the comparison of still and automatic readings.
  const ready=scans.filter(r=>valid(r.readyMs)&&r.readyMs<=r.elapsedMs);
  const comparable=ready.filter(r=>r.mode!=='clothing'&&!['paused','stopped','cancelled','denied'].includes(r.outcome));
+ const price=priceFinding(comparable);
+ if(price)findings.push(price);
  const still=comparable.filter(r=>valid(r.snapMs)&&r.snapMs>=r.readyMs&&r.snapMs<=r.elapsedMs);
  if(still.length){
   const auto=comparable.filter(r=>r.snapMs===null);

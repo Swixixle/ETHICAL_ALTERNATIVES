@@ -1,6 +1,6 @@
-// Timing only. Neither camera results nor product identifiers enter this API.
+// Timing and scan events only. No label content or product identifiers.
 // Elapsed times use a monotonic clock. Wall time is for labels and expiry.
-import {modes,outcomes,rowLimit,makeReport,validReport,deliver} from './scanReport.js';
+import {modes,outcomes,rowLimit,makeReport,validReport,deliver,priceTagStatus} from './scanReport.js';
 export {outcomes,rowLimit};
 const key='ethicalalt.scan-timing.v1';
 const idle=2*60*60*1000;
@@ -11,9 +11,11 @@ function clean(row){
  if(!row||!validMode(row.mode)||!validMode(row.firstMode)||typeof row.outcome!=='string'||
   !Object.hasOwn(outcomes,row.outcome)||![row.at,row.item,row.side,row.elapsedMs,row.itemMs,row.frames,row.retries].every(number)||
   row.at>8640000000000000||row.item<1||row.side<1||row.side>4||row.retries>row.frames||
+  (Object.hasOwn(row,'priceTag')&&!priceTagStatus(row))||
   ![row.readyMs,row.snapMs].every(n=>n===null||number(n)&&n<=row.elapsedMs))return null;
  const {at,item,side,mode,firstMode,elapsedMs,itemMs,readyMs,snapMs,frames,retries,outcome}=row;
- return {at,item,side,mode,firstMode,elapsedMs,itemMs,readyMs,snapMs,frames,retries,retake:row.retake===true,outcome};
+ return {at,item,side,mode,firstMode,elapsedMs,itemMs,readyMs,snapMs,frames,retries,retake:row.retake===true,outcome,
+  ...(priceTagStatus(row)?{priceTag:row.priceTag}:{})};
 }
 
 export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),storage,send,uuid=()=>crypto.randomUUID()}={}){
@@ -133,7 +135,14 @@ export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),
   const row={at,item,side,firstMode:mode,mode,readyMs:null,snapMs:null,frames:0,retries:0,retake:!!again};
   const attempt={
    ready(){if(current===attempt)row.readyMs??=elapsed()},
-   mode(next){if(current===attempt&&validMode(next))row.mode=next},
+   mode(next){
+    if(current!==attempt||!validMode(next))return;
+    row.mode=next;
+    if(next!=='food')delete row.priceTag;
+   },
+   priceTag(accepted){
+    if(current===attempt&&row.mode==='food'&&typeof accepted==='boolean')row.priceTag=accepted?'read':'unclear';
+   },
    frame(retry){
     if(current!==attempt)return;
     row.frames++;
@@ -146,6 +155,7 @@ export function createScanTest({clock=()=>performance.now(),wall=()=>Date.now(),
     row.elapsedMs=elapsed();
     row.itemMs=Math.max(row.elapsedMs,Math.round(clock()-groupStart));
     row.outcome=typeof outcome==='string'&&Object.hasOwn(outcomes,outcome)?outcome:'error';
+    if(row.priceTag==='read'&&row.outcome!=='saved')row.priceTag='unclear';
     trimmed||=rows.length>=rowLimit;
     rows=[...rows.slice(1-rowLimit),row];
     if(token&&active)batch++;
@@ -171,9 +181,13 @@ export function testSummary(rows){
 export function timingCsv(rows){
  const columns=['started_utc','item','side','start_mode','end_mode','outcome','elapsed_ms','camera_ready_ms',
   'frames','auto_retries','retake','snap_still','snap_at_ms','still_processing_ms','item_elapsed_ms'];
- const lines=rows.map(clean).filter(Boolean).map(r=>[
+ const cleaned=rows.map(clean).filter(Boolean);
+ const tagged=cleaned.some(priceTagStatus);
+ if(tagged)columns.push('price_tag');
+ const lines=cleaned.map(r=>[
   new Date(r.at).toISOString(),r.item,r.side,r.firstMode,r.mode,r.outcome,r.elapsedMs,r.readyMs,
-  r.frames,r.retries,+r.retake,+(r.snapMs!==null),r.snapMs,r.snapMs===null?null:r.elapsedMs-r.snapMs,r.itemMs
+  r.frames,r.retries,+r.retake,+(r.snapMs!==null),r.snapMs,r.snapMs===null?null:r.elapsedMs-r.snapMs,r.itemMs,
+  ...(tagged?[r.priceTag]:[])
  ]);
  return [columns,...lines].map(line=>line.join(',')).join('\r\n')+'\r\n';
 }

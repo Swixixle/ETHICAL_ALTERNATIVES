@@ -3,6 +3,7 @@ import {cancelRead,getCrop} from '../utils/scanVision.js';
 import {ReplyNotebook} from './MakerReplies.jsx';
 import {combinePanels,incompatible,maxPanels,sameSide} from '../utils/scanPanels.js';
 import {foodGuide} from '../utils/foodGuide.js';
+import {priceCue} from '../utils/foodIdentity.js';
 import {recallResults} from '../utils/recallLens.js';
 import {wordSources} from '../utils/labelWords.js';
 import {Camera,readFrame} from './LiveLabelCamera.jsx';
@@ -163,6 +164,8 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  }
  function complete(next,from,before,attempt,original=before){
   keep(null);
+  const priceAttempt=attempt&&mode==='food'&&priceCue(next.text);
+  if(priceAttempt)attempt.priceTag(false);
   if(sameSide(before,next)){
    attempt?.finish('duplicate');
    setResult(original);setSource('Saved sides');say('This side is already included. Try another angle.');
@@ -175,7 +178,9 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
    return;
   }
   const all=before?[...(before.sides||[before]),next]:[next];
-  setResult(combinePanels(all));setSource(from);say('');
+  const combined=combinePanels(all);
+  if(priceAttempt&&foodGuide(combined,catalog,{includeSwap:false}).price)attempt.priceTag(true);
+  setResult(combined);setSource(from);say('');
   attempt?.finish('saved');
  }
  function finish(message,reading,attempt){
@@ -238,7 +243,8 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
  const canAdd=result&&panels.length<maxPanels&&!result.mixed;
  // After a failed addition the saved side is still good. Another Add side
  // retries the missing panel without removing a successful reading.
- const canRetry=testing&&result&&(source==='Camera'||source==='Still'||source==='Saved sides'&&retaking.current);
+ const priceRetry=mode==='food'&&grocery?.info?.priceSeen&&!grocery.price&&priceCue(panels.at(-1).text);
+ const canRetry=priceRetry||testing&&result&&(source==='Camera'||source==='Still'||source==='Saved sides'&&retaking.current);
  const nextGrocery=!!grocery&&mode!=='ingredients';
  const sideButtons=(canAdd||canRetry||nextGrocery)&&<div className="vg-side-actions">
   {canAdd&&<button type="button" disabled={busy} onClick={()=>begin(true)} className="lens-btn">+ Add side</button>}

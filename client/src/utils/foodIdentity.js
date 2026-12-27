@@ -1,13 +1,13 @@
 import {sourcedBrand,key,groupIds} from './entityEvidence.js';
 import {labelBrand} from './shopping.js';
 import {makers,makerIdentity} from './makerLedger.js';
-import {readFoodPrice} from './foodPrice.js';
+import {readShelfPrice} from './foodPrice.js';
 
 const brands=new Map([
  ['pepsico','PepsiCo'],['coca-cola','Coca-Cola'],['mondelez-international','Mondelēz International'],
  ['tyson-foods','Tyson Foods'],['magnum-ice-cream','The Magnum Ice Cream Company']
 ]);
-const retailers=['Great Value','Marketside','Sam’s Choice','bettergoods','Favorite Day','Good & Gather'];
+const retailers=['Great Value','Marketside','Sam’s Choice','Member’s Mark','bettergoods','Favorite Day','Good & Gather'];
 // Extra exact grocery labels, kept separate from verified corporate findings.
 const extra=[
  ['Quaker Oats',/\bquaker(?: oats?)?\b/i,'PepsiCo','https://www.pepsico.com/brands/quaker'],
@@ -47,8 +47,9 @@ const categories=[
  ['apples',/apples/],['bananas',/bananas/],['tomatoes',/tomatoes/],['spinach',/spinach/]
 ].map(([name,re])=>[name,new RegExp('\\b(?:'+re.source+')\\b','i')]);
 const exclude=/\b(?:cleaning|cleanser|milk of magnesia|cosmetics?|shampoo|conditioner|soap|cream rinse|body wash|cleaner|toothpaste|lotion|body butter|fabric|cotton|polyester|leggings|shirts?|hoodies?|supplement facts|capsules?|prescription|pet food|dog|cat food|baby formula|infant formula|coffee maker|mugs?|ice cream scoop|tea tree)\b/i;
-const role=/\b(?:distributed by|sold by|marketed by|(?:made|packed|manufactured|produced) for)\b/i;
-const producer=/\b(?:made|manufactured|produced|roasted|processed) by\b/i;
+const role=/\b(?:(?:distributed|dist\.?|sold|marketed|imported|packed|packaged|bottled)\s+(?:exclusively\s+)?by|(?:made|packed|packaged|manufactured|produced|distributed|bottled|roasted|exclusively)\s+(?:exclusively\s+)?for|distribu[ií]d[oa]\s+por|distribu[eé]e?\s+par|(?:fabricado|producido)\s+para|fabriqu[eé]\s+pour)\b/i;
+const producer=/\b(?:made|manufactured|produced|roasted|processed)\s+by\b\s*:?\s*/i;
+export const priceCue=text=>/[$¢]|\bunit\s+price\b/i.test(text);
 const groceryMakers=makers.filter(m=>['deans-beans','equal-exchange','pachamama-coffee','little-red-cup-tea','olipop','mi-rancho','zacks-mighty'].includes(m.entity_id));
 const heading=t=>t.split(/\b(?:ingredients?|may contain|contains|nutrition facts|allergens?|ingredientes|ingrédients)\b/i)[0].slice(0,300);
 const normalize=t=>t.replaceAll('&',' and ').replace(/[^\p{L}0-9]+/gu,' ').trim().toLowerCase();
@@ -62,6 +63,39 @@ function classify(title){
  return kind;
 }
 const compatibleKind=k=>k.replace(/^(?:nacho|milk|dark|decaf|diet) /,'');
+function storeLabel(panel){
+ const head=normalize(heading(panel.text||'').split(role)[0].split(producer)[0]);
+ const store=retailers.find(b=>head===normalize(b)||head.startsWith(normalize(b)+' '));
+ return store?sourcedBrand(store):null;
+}
+
+// A private-label front, its own retailer's distribution line and one
+// explicit producer can be different names on the same grocery package.
+export function differentBrands(a,b,panels){
+ const first=storeLabel(a),second=storeLabel(b);
+ if(!first&&!second&&(!a.brand||!b.brand||a.brand===b.brand))return false;
+ const left=first?.brand||a.brand||(second&&foodIdentity(a)?.name);
+ const right=second?.brand||b.brand||(first&&foodIdentity(b)?.name);
+ if(!left||!right||left===right)return false;
+ return !compatibleStorePanels(panels||[...(a.sides||[a]),b]);
+}
+function compatibleStorePanels(panels){
+ const store=panels.map(storeLabel).find(Boolean);
+ if(!store||!panels.some(p=>classify(normalize(heading(p.text)))))return false;
+ let makers=0;
+ for(const p of panels){
+  if(exclude.test(p.text))return false;
+  const label=storeLabel(p);
+  if(label&&label!==store)return false;
+  const brand=p.brand||foodIdentity(p)?.name;
+  if(!brand||brand===store.brand)continue;
+  const line=p.text.trim();
+  if(producer.exec(line)?.index===0&&++makers===1&&foodIdentity(p)?.name)continue;
+  if((label||role.exec(line)?.index===0)&&role.test(line)&&sourcedBrand(brand)?.group===store.group)continue;
+  return false;
+ }
+ return true;
+}
 export function foodIdentity(result){
  const panels=result.sides||[result];
  const heads=panels.map(r=>heading(r.text||''));
@@ -70,25 +104,26 @@ export function foodIdentity(result){
  const title=normalize(header);
  // A company mentioned after "distributed by" is not the producer. Match
  // a printed manufacturing clause independently of the front or ingredients.
- const producers=panels.flatMap(s=>s.text.split(producer).slice(1).map(t=>t.split(role)[0].trim().split(/\n/)[0]));
+ const producers=panels.flatMap(s=>s.text.split(producer).slice(1).map(t=>t.split(role)[0].trim().split(/\n|\bfor\b/i)[0]));
+ const stores=[...new Set(panels.map(storeLabel).filter(Boolean))];
+ const store=stores[0];
  const isDistributor=!producers.length&&panels.some(s=>role.test(s.text));
- const subject=producers[0]||header;
+ const subject=producers.length?producers[0]:header;
  const text=' '+normalize(subject)+' ';
- const listed=groceryMakers.filter(m=>[m.name,...m.aliases].some(a=>text.includes(' '+normalize(a)+' ')));
- const namedFood=named.filter(([,re])=>re.test(subject)).filter(r=>r[0]!=='Nestlé'||!/nestl[eé] usa/i.test(subject));
- const products=extra.filter(([,re])=>re.test(subject));
+ // A name later in the clause could be a partner or customer.
+ const matchesName=a=>producers.length?text.startsWith(' '+normalize(a)+' '):text.includes(' '+normalize(a)+' ');
+ const matchesPattern=([,re])=>producers.length?re.exec(subject)?.index===0:re.test(subject);
+ const listed=groceryMakers.filter(m=>[m.name,...m.aliases].some(matchesName));
+ const namedFood=named.filter(matchesPattern).filter(r=>r[0]!=='Nestlé'||!/nestl[eé] usa/i.test(subject));
+ const products=extra.filter(matchesPattern);
  let name='',owner='',source,slug='';
- let family=producers.length?labelBrand(subject):sourcedBrand(result.brand);
- if(!family){
-  const store=retailers.find(b=>text.trim()===normalize(b)||text.trim().startsWith(normalize(b)+' '));
-  if(store)family=sourcedBrand(store);
- }
+ const family=producers.length?labelBrand(subject):store||sourcedBrand(result.brand);
  const id=family&&groupIds[family.group];
  const retail=family&&retailers.includes(family.brand);
- const known=family&&(brands.has(id)||retail);
+ const known=family&&(brands.has(id)||retail)&&(!producers.length||[family.brand,...family.aliases].some(matchesName));
  if(known&&products.length===1&&products[0][2]===family.brand)products.length=0;
  const kinds=[...new Set(heads.map(t=>compatibleKind(classify(normalize(t)))).filter(Boolean))];
- const conflict=producers.length>1||kinds.length>1||listed.length+namedFood.length+products.length+Number(!!known)>1;
+ const conflict=producers.length>1||stores.length>1||kinds.length>1||listed.length+namedFood.length+products.length+Number(!!known)>1;
  if(conflict)return {conflict:true};
  if(known){
   name=family.brand;owner=family.group;slug=id||'';source=family.sources[0];
@@ -102,27 +137,31 @@ export function foodIdentity(result){
  const maker=makerIdentity(name);
  if(maker)source={title:maker.labor_scope,url:maker.labor_url};
  if(producers.length&&result.brand&&name&&key(result.brand)!==key(name)&&
+    !(store&&sourcedBrand(result.brand)?.group===store.group)&&
+    !(name==='Starbucks'&&result.brand==='Starbucks Corporation')&&
     key(result.brand)!==key(owner)&&key(sourcedBrand(result.brand)?.group)!==key(name))
   return {conflict:true};
  let kind=classify(title)||fallback[name]||'';
  if(kind==='beans'&&name==="Dean's Beans")kind='coffee';
  if(!kind&&(!name||retail))return null;
  // Never combine dollar figures, nutrition facts or portions into package size.
- const price=readFoodPrice(panels.map(s=>s.text.includes('$')?s.text:heading(s.text)).join('\n'));
+ const price=readShelfPrice(panels.map(s=>s.text));
  const claim=/\b(?:not organic|non organic|no organic)\b/.test(title)?'':
   /\bmade with organic\b/.test(title)?'Made with organic ingredients':/\borganic\b/.test(title)?'Organic wording':'';
  const farm=/\bfarm raised\b/.test(title)&&!/\b(?:not|non) farm raised\b/.test(title);
  return {name,owner:key(owner)===key(name)?'':owner,source,slug,maker,kind,claim,farm,price,
-  retail,distributor:isDistributor,printedProducer:panels.some(s=>producer.test(s.text)),header};
+  retail,distributor:isDistributor&&!retail,printedProducer:!!producers.length,header,
+  priceSeen:panels.some(p=>priceCue(p.text))};
 }
 
-export function foodSignal(r,adding){
+export function foodSignal(r,adding,before){
  const info=foodIdentity(r);
- const price=info?.price||readFoodPrice(r.text);
+ const price=before&&priceCue(r.text)?
+  readShelfPrice([...(before.sides||[before]).map(s=>s.text),r.text]):info?.price||readShelfPrice([r.text]);
  if(info?.conflict)return '';
+ if(adding&&priceCue(r.text)&&!price)return !before&&/^\s*\$\s*\d{1,3}\.\d{2}\s*$/.test(r.text)?r.text.trim():'';
  if(r.mark&&!info)return 'logo '+r.mark;
- if(!price&&adding&&/^\s*\$\s*\d{1,3}\.\d{2}\s*$/.test(r.text))return r.text.trim();
- if(info||price&&adding)return JSON.stringify([info?.name,info?.kind,price?.label,info?.claim,info?.farm]);
+ if(info||price&&adding)return JSON.stringify([info?.name,info?.kind,price?.label,info?.claim,info?.farm,info?.distributor,info?.printedProducer]);
  if(adding&&(producer.test(r.text)||role.test(r.text)))return r.text.trim();
  if(r.panel||/\bnutrition facts\b/i.test(r.text))return r.text.trim().toLowerCase().replace(/\s+/g,' ');
  return '';

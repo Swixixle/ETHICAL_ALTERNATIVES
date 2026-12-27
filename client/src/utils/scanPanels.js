@@ -1,4 +1,5 @@
 import {kind} from './veganScan.js';
+import {differentBrands} from './foodIdentity.js';
 
 // Keep the scope of claims, free-from wording, lot codes and precautionary
 // warnings within each angle. Never manufacture a sentence by joining OCR.
@@ -14,9 +15,9 @@ export function sameSide(before,reading){
  const key=x=>[normalize(x),...canonical(x.codes).sort(),x.mark||''].join('|');
  return (before.sides||[before]).some(side=>key(side)===key(reading));
 }
-export function incompatible(a,b){
+export function incompatible(a,b,panels){
  if(!a||!b)return false;
- if(a.brand&&b.brand&&a.brand!==b.brand)return true;
+ if(differentBrands(a,b,panels))return true;
  if(a.item&&b.item&&!a.visual&&!b.visual&&kind(a.item)!==kind(b.item))return true;
  const before=canonical(a.codes);
  return !!(before.length&&b.codes.length&&distinct([...before,...canonical(b.codes)]).length>1);
@@ -40,7 +41,7 @@ export function combinePanels(panels){
   materials=materials.filter(m=>!['blend','blend-incomplete','synthetic'].includes(m.key));
   materials.unshift({key:'blend-incomplete',term:'Check the fiber panels',reason:'Separate views may describe different parts. Scan the full body composition together for a percentage.'});
  }
- const conflicting=all.some((p,i)=>all.slice(i+1).some(q=>incompatible(p,q)));
+ const conflicting=all.some((p,i)=>all.slice(i+1).some(q=>incompatible(p,q,all)));
  return {...all[0],sides:all,brand:conflicting?'':brand,mark:brand||conflicting?'':all.find(p=>p.mark)?.mark||'',
   item:conflicting?'':item?.item||'',visual:!!item?.visual,
   // Use a single heading for the maker question. Each transcript remains independently editable.

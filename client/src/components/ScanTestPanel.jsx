@@ -51,11 +51,12 @@ function Report({rows,trimmed,clear,paired,pending,inFlight,disconnect,recent}){
       <div className="st-line"><span>Side {row.side} · {row.firstMode!==row.mode&&row.firstMode+' → '}{row.mode}{row.retake?' · retake':''}</span><b>{duration(row.elapsedMs)}</b></div>
       <div>{outcomes[row.outcome]} · {row.retries} auto {row.retries===1?'retry':'retries'}
        {row.readyMs!==null&&' · Camera ready in '+duration(row.readyMs)}</div>
+      {row.mode==='food'&&<div>{row.priceTag==='read'?'Unit price read':row.priceTag==='unclear'?'Unit price unclear':'No price cue recorded'}</div>}
       {row.snapMs!==null&&<strong>Snap still at {duration(row.snapMs)} · {duration(row.elapsedMs-row.snapMs)} processing</strong>}
      </div>)}
     </article>)}</div>
    <p>Auto retries count missed or repeated views that need another pass. Normal confirmation frames are excluded. Retakes include Retry and restarting a failed side in the same mode within two minutes.</p>
-   <p>A saved reading can still contain mistakes. The report excludes images, label text, barcodes and location.</p>
+   <p>A saved reading can still contain mistakes. The report excludes prices, images, label text, barcodes and location.</p>
   </>:<p>No scans recorded. Start a test and use a live camera mode.</p>}
   {paired&&!pending&&<button className="lens-link" onClick={disconnect}>Unpair this browser</button>}
  </section>;
@@ -88,9 +89,9 @@ export default function ScanTestPanel({test}){
      {last||open||paired?<button className="lens-link" aria-expanded={open} onClick={()=>show(!open)}>{open?'Close report':'Scan report'}</button>:<small>Private · On device</small>}</>}
   </div>
   {active&&!busy&&(paired?<div className="st-share">
-   <span>{batch?'Only this test’s timing and scan events go to Ethical Alt for analysis.':'Finish & send shares new timings and scan events with Ethical Alt for analysis. No photos or label text.'}</span>
+   <span>Finish &amp; send shares this test’s timings and scan events with Ethical Alt, including whether Food could read a unit price. No amounts, photos or label text.</span>
    {batch>0&&<button className="lens-link" onClick={()=>finish(false)}>Keep private</button>}
-  </div>:!last&&<p>Scan as usual. Times, retries and Snap still are logged here. Stops after 2 hours idle.</p>)}
+  </div>:!last&&<p>Times, retries, Snap still and unit price read status stay here. No amounts recorded. Stops after 2 hours idle.</p>)}
   {delivery&&(!active||pending>0)&&<div className="st-receipt" role="status">
    <span>{receipt[delivery]}</span>
    {delivery==='pending'&&<button className="lens-link" onClick={test.flush}>Retry send</button>}

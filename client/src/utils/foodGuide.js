@@ -21,11 +21,11 @@ const label={
 export const recordLabel=s=>label[s]||s;
 const matches=(r,name)=>!!name&&r.terms.some(t=>key(t)===key(name));
 function history(info){
- const {name,owner,slug,distributor}=info;
+ const {name,owner,slug}=info;
  const rows=[];
  for(const r of foodHistory){
   const direct=matches(r,name);
-  if(direct||matches(r,owner))rows.push({...r,scope:distributor?'Distributor':direct?'Named company':'Group context'});
+  if(direct||matches(r,owner))rows.push({...r,scope:direct?'Named company':'Group context'});
  }
  // Match only published actions tied to the reviewed party. A group link
  // never moves a parent's liability to a brand, factory or private label.
@@ -34,11 +34,13 @@ function history(info){
   if(!['starbucks','pepsico','kroger'].includes(f.entity_id))continue;
   rows.push({actor:f.entity,date:f.date,summary:f.summary,topic:'conduct',url:f.primary_source_url,
    brief:f.event_id==='nyc-dcwp-032-25-starbucks'?'New York City announced a settlement over scheduling and lost hours for hourly workers.':'',
-   source:f.source,status:f.disposition,scope:distributor?'Distributor':id===slug?'Named company':'Group context'});
+   source:f.source,status:f.disposition,scope:id===slug?'Named company':'Group context'});
  }
  return rows.sort((a,b)=>b.date.localeCompare(a.date));
 }
 function score(info,records,policy,now){
+ if(info.retail)return {tier:'?',title:'Maker unconfirmed',
+  reason:'The store owns the brand. Look for “manufactured by” or “made by” to identify the producer.'};
  if(!info?.name||info.distributor)return {tier:'?',title:info?.distributor?'Distributor only':'Maker unclear',
   reason:'Add the front or a “made by” line. A store or distributor may use another producer.'};
  // The grade is a shopping prompt. Coverage, news, untested allegations,
@@ -57,7 +59,6 @@ function score(info,records,policy,now){
  const past=records.find(r=>r.status==='recall'&&r.scope==='Named company');
  return {tier:'B',title:'Company traced',reason:past?
   'A '+past.date.slice(0,4)+' recall covered specific products. Add the barcode to check this package.':
-  info.retail?'Store brand. The actual producer may vary. Look for a maker or plant code.':
   info.owner?'This identifies the brand group. The plant and working conditions are unconfirmed.':
   'The company is documented. Working conditions for this product are unconfirmed.'};
 }
@@ -91,7 +92,7 @@ export function foodGuide(result,policy,{prefs=[],previous,now=Date.now(),includ
  if(unsafe)return {likely,tier:'?',title:'Check the sides',reason:'Scan one item at a time and include the complete warning line.',records:[]};
  if(!info&&result.mark)return {likely:false,tier:'?',title:'Possible logo',reason:'This could be '+result.mark+'. Add the printed name to check the company.',records:[]};
  if(!info)return {likely:false,tier:'?',title:'Show the food label',reason:'Try the brand, product name or producer line. A barcode alone may be enough to check a notice.',records:[]};
- const records=info.distributor?[]:history(info),grade=score(info,records,policy,now);
+ const records=info.distributor||info.retail?[]:history(info),grade=score(info,records,policy,now);
  const price=info.kind&&info.price;
  const comparison=price&&previous?.kind===info.kind?compareFoodPrices(price,previous.price):'';
  return {...grade,likely,info,records,price,comparison,

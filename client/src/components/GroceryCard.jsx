@@ -25,7 +25,7 @@ function useLibrary(){
 
 function Evidence({guide,library}){
  const {info,records}=guide;
- const links=(info?.distributor?[]:library?.[info?.slug]||[]).filter(piece=>!records.some(r=>r.url===piece.url));
+ const links=(info?.distributor||info?.retail?[]:library?.[info?.slug]||[]).filter(piece=>!records.some(r=>r.url===piece.url));
  const count=records.length+links.length;
  return <details className="gro-evidence">
   <summary>Why this grade?{count?' · '+count+(count===1?' record':' records'):''}</summary>
@@ -34,11 +34,11 @@ function Evidence({guide,library}){
    <span><b>A</b> Documented worker or grower ownership with a current maker screen.</span>
    <span><b>B</b> Company or owner traced. Important sourcing details are still unknown.</span>
    <span><b>C</b> A reviewed settlement, judgment or guilty plea directly names the company within seven years.</span>
-   <span><b>?</b> Too little evidence to grade.</span>
+   <span><b>?</b> Insufficient evidence. A store brand or distributor alone can’t identify the producer.</span>
   </div>
   <p>Price and package claims don’t change the grade. Neither do headlines, allegations, dismissed cases or a parent’s record. Settlements may involve no admission.</p>
   {!info?.distributor&&info?.source&&<a href={info.source.url} {...outside}>{info.source.title} ↗</a>}
-  {!info?.distributor&&info?.name&&<a className="gro-company" {...outside} href={checkLink(info.owner||info.name)}>Open company research ↗</a>}
+  {!info?.distributor&&info?.name&&<a className="gro-company" {...outside} href={checkLink(info.owner||info.name)}>{info.retail?'Research the retailer':'Open company research'} ↗</a>}
   {records.map(r=><article key={r.url}>
    <b>{recordLabel(r.topic)} · {recordLabel(r.status)}</b>
    <small>{r.scope} · {r.actor}</small>
@@ -87,6 +87,7 @@ export default function GroceryCard({guide,compact}){
   {!compact&&info?.kind&&<div className="gro-price">
    {price?<><b>{price.label}</b><span>{comparison||'Scan another item of the same type to compare.'}</span>
     <small>From the label. Check the price and size.</small></>:
+    info.priceSeen?<span><b>Price unclear</b> · Check the size and try Snap still on one shelf tag.</span>:
     <span><b>Compare cost</b> · Add a shelf tag showing the dollar price and size.</span>}
   </div>}
   {lead&&<Swap lead={lead} brand={info.name}/>}

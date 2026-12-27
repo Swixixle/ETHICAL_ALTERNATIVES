@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {foodGuide} from '../client/src/utils/foodGuide.js';
 import {labelResult,liveLens,samples,examplesByMode} from '../client/src/utils/labelLens.js';
-import {combinePanels} from '../client/src/utils/scanPanels.js';
+import {combinePanels,incompatible} from '../client/src/utils/scanPanels.js';
 import {catalog} from '../client/src/utils/scanCatalog.js';
 import {screeningIds} from '../client/src/utils/productLedger.js';
 import {makeReport,validReport} from '../client/src/utils/scanReport.js';
@@ -32,10 +32,70 @@ test('ownership and the maker screen, not premium claims, determine cooperative 
  }
  assert.equal(grade('Organic eggs').tier,'?');
  assert.equal(grade('Farm-raised salmon').tier,'?');
- assert.equal(grade('Good & Gather Organic Whole Milk').tier,'B');
+ assert.equal(grade('Good & Gather Organic Whole Milk').tier,'?');
  assert.equal(grade('Great Value Milk').info.owner,'Walmart Inc.');
  assert.equal(grade('Non-organic eggs').info.claim,'');
  assert.equal(grade('Milk Ingredients: organic cream').info.claim,'');
+});
+test('private labels show retailer context without inheriting a company grade or record',()=>{
+ for(const label of [samples['Store brand'],'Great Value Oats','Good & Gather Organic Whole Milk',
+   'Marketside Organic Eggs',"Member's Mark Coffee","SAM'S CHOICE Coffee",'Favorite Day Chocolate','bettergoods oats']){
+  const r=grade(label);
+  assert.equal(r.tier,'?',label);
+  assert.equal(r.title,'Maker unconfirmed',label);
+  assert.ok(r.info.owner&&r.info.source.url.startsWith('https://'),label);
+  assert.deepEqual(r.records,[],label);
+ }
+ for(const wording of ['Distributed\nby','Dist. by:','Manufactured exclusively for','PACKAGED BY',
+   'Imported by','Bottled by','Distribuido por','Distribué par']){
+  const r=grade('Coffee\n'+wording+' Starbucks');
+  assert.equal(r.tier,'?',wording);
+  assert.ok(!r.records.length&&!r.lead,wording);
+ }
+});
+test('an explicit producer is distinct from a matching retailer on another side',()=>{
+ const front='Good & Gather Coffee 12 oz',store='DISTRIBUTED BY TARGET CORPORATION';
+ const r=panels(front,store,'12 oz $6.00');
+ assert.equal(r.tier,'?');
+ assert.equal(r.info.owner,'Target Corporation');
+ assert.equal(r.price.perUnit,0.5);
+ assert.equal(panels(front,store,'Manufactured by: Example Roasters').tier,'?');
+ assert.equal(panels(front,store,'Manufactured by: Example Roasters, a partner of Starbucks').tier,'?');
+ const maker=panels(front,store,'Roasted by:\nEqual Exchange');
+ assert.equal(maker.info.name,'Equal Exchange');
+ assert.equal(maker.tier,'A');
+ assert.equal(panels(front,'Manufactured by Equal Exchange','Made by Starbucks').tier,'?');
+ assert.equal(incompatible(read(front),read('Distributed by Walmart Inc.')),true);
+ assert.equal(incompatible(read(front),read('Starbucks Coffee 12 oz $6.00')),true);
+ assert.equal(incompatible(read('Great Value Coffee 12 oz'),read('PepsiCo Coffee 12 oz $6.00')),true);
+ assert.equal(incompatible(read(front+'\nUPC 036000291452'),read(store+'\nUPC 840035231242')),true);
+});
+test('one grocery retains a unit price across all four views',()=>{
+ const r=panels('GREAT VALUE\nOats 16 oz','DISTRIBUTED BY WALMART INC.',
+  'Nutrition facts. Serving size 40 g. Ingredients oats.','16 oz $4.00 Unit price $0.25/oz');
+ assert.equal(r.tier,'?');
+ assert.equal(r.info.kind,'oats');
+ assert.equal(r.price.perUnit,0.25);
+ const other=grade('Quaker Oats 20 oz $3.00',{previous:r.info});
+ assert.match(other.comparison,/40% less per oz/);
+ assert.equal(other.tier,'B');
+ assert.ok(!panels('Oats 16 oz','$4.00 18 oz').price);
+ assert.ok(!panels('Oats 16 oz','$4.00 16 oz $0.75/oz').price);
+});
+test('live price capture needs two consistent complete readings and uses earlier size and egg context',()=>{
+ const next=liveLens([],true,read('Organic eggs 1 dozen'));
+ for(const tag of ['12 ct $3.','12 ct $3.','12 ct $3.60','12 ct $3.90']){
+  assert.equal(next(tag,'food').done,false,tag);
+ }
+ assert.equal(next('12 ct $3.90','food').done,true);
+ const coffee=liveLens([],true,read('Starbucks Coffee 12 oz'));
+ for(const tag of ['Starbucks Coffee 16 oz $3.99','Starbucks Coffee 12 oz $3.9','Starbucks Coffee 12 oz $3.9']){
+  const frame=coffee(tag,'food');
+  assert.equal(frame.done,false,tag);
+  assert.ok(frame.retry,tag);
+ }
+ assert.equal(coffee('$4.00','food').done,false);
+ assert.equal(coffee('$4.00','food').done,true);
 });
 test('recent direct outcomes surface with attribution and expire, older history stays accessible',()=>{
  for(const name of ['Starbucks Coffee','Blue Bell Ice Cream','Kraft Heinz']){

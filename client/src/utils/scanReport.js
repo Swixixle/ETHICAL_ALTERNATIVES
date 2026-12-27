@@ -11,8 +11,15 @@ const exact=(obj,fields)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
  Object.keys(obj).length===fields.length&&fields.every(k=>Object.hasOwn(obj,k));
 const count=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 const columns=['item','side','firstMode','mode','elapsedMs','itemMs','readyMs','snapMs','frames','retries','retake','outcome'];
+const priceColumns=[...columns,'priceTag'];
+// Missing means no cue was recorded, including reports from older clients.
+export function priceTagStatus(r){
+ if(r?.mode!=='food'||!Object.hasOwn(r,'priceTag'))return;
+ if(r.priceTag==='unclear'||(r.priceTag==='read'&&r.outcome==='saved'))return r.priceTag;
+}
 function valid(r){
- return exact(r,columns)&&count(r.item,rowLimit)&&r.item>0&&count(r.side,4)&&r.side>0&&
+ return (exact(r,columns)||(exact(r,priceColumns)&&!!priceTagStatus(r)))&&
+  count(r.item,rowLimit)&&r.item>0&&count(r.side,4)&&r.side>0&&
   modes.includes(r.mode)&&modes.includes(r.firstMode)&&typeof r.outcome==='string'&&Object.hasOwn(outcomes,r.outcome)&&
   typeof r.retake==='boolean'&&count(r.frames,100000)&&count(r.retries,r.frames)&&
   count(r.itemMs,86400000)&&count(r.elapsedMs,r.itemMs)&&
@@ -27,7 +34,8 @@ export function makeReport(rows,trimmed,id){
  const items=new Map();
  return {id,trimmed,rows:rows.map(row=>{
   if(!items.has(row.item))items.set(row.item,items.size+1);
-  return {...Object.fromEntries(columns.map(k=>[k,row[k]])),item:items.get(row.item)};
+  const fields=priceTagStatus(row)?priceColumns:columns;
+  return {...Object.fromEntries(fields.map(k=>[k,row[k]])),item:items.get(row.item)};
  })};
 }
 export async function deliver(report,token,send=globalThis.fetch){

@@ -4,6 +4,7 @@ import {scanSymbols} from '../utils/scanSymbols.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
 import {sameSide} from '../utils/scanPanels.js';
 import {liveLens,modes} from '../utils/labelLens.js';
+import {priceCue} from '../utils/foodIdentity.js';
 
 const whole={x:0,y:0,w:1,h:1};
 let barcodeReader;
@@ -44,7 +45,7 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo,scanTest,re
  useEffect(()=>{
   const attempt=timing.current=scanTest?.begin({mode,side:addingTo?(addingTo.sides?.length||1)+1:1,
    add:!!addingTo,retry:retake,requestedAt});
-  const video=player.current,next=liveLens(profiles,!!addingTo);
+  const video=player.current,next=liveLens(profiles,!!addingTo,addingTo);
   let closed=false,stream,timer,limit,view='',looking=false,reads=0;
   async function identify(){
    if(looking||!video.videoWidth||!video.videoHeight)return;
@@ -89,6 +90,8 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo,scanTest,re
     const frame=getCrop(video,whole,1440);
     const {text,code,mark}=await readFrame(frame,profiles,line=>{if(!closed)say(line)},['company','food'].includes(current.current));
     if(closed)return;
+    const price=current.current==='food'&&priceCue(text);
+    if(price)attempt?.priceTag(false);
     const {result,done,retry}=next(text,current.current,view,code,mark);
     view='';
     const duplicate=sameSide(addingTo,result);
@@ -104,7 +107,9 @@ export function Camera({update,finish,mode,profiles,onStill,addingTo,scanTest,re
     }
     if(!result?.item&&!result?.panel&&['vegan','materials'].includes(current.current))void identify();
     reads++;
-    say(reads%4===0?'Glare or curved label? Tilt it slightly and tap Snap still.':
+    say(price&&retry?'Tilt away from glare. Show one tag with the full price and matching size, or tap Snap still.':
+      reads%4===0?'Glare or curved label? Tilt it slightly and tap Snap still.':
+      price?'Hold steady to confirm the price…':
       result?.visual&&!result.panel?'Possible '+result.item+'. Show the material tag.':
       !text&&!mark&&!code?'Move closer and hold the label steady.':result?.panel||mark||code?
       'Hold still for a second reading…':modes[current.current].guide);
