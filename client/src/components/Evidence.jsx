@@ -1,7 +1,7 @@
 import React from 'react';
-import {canonicalRecord,companyEvidence,evidenceLink,evidenceCounts} from '../utils/evidenceScope.js';
-import {historyFor,companyRecord,archiveMatches} from '../utils/reviewLedger.js';
-import {verifiedFindings} from '../utils/verifiedFindings.js';
+import {canonicalRecord,evidenceLink,evidenceCounts} from '../utils/evidenceScope.js';
+import {historyFor,archiveMatches} from '../utils/reviewLedger.js';
+import {profileEvidence} from '../utils/companyCheck.js';
 import './Evidence.css';
 
 const newTab={target:'_blank',rel:'noopener noreferrer'};
@@ -69,9 +69,8 @@ export function EvidenceSummary({direct=[],food=[],context=[],ownership,group=[]
 }
 
 export function ProfileEvidence({slug,items,name}){
-  const rows=verifiedFindings.filter(f=>f.entity_id===slug).map(companyRecord);
+  const {direct:rows,food,context}=profileEvidence(name,slug);
   const count=archiveMatches(slug,items).size;
-  const {food,context}=companyEvidence(name,slug);
   return <div className="ea-profile-proof">
     <EvidenceSummary direct={rows} food={food} context={context}/>
     {rows.map(item=><CheckedNote item={item} key={item.url}/>)}
