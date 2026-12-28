@@ -39,3 +39,15 @@ The source collection groups related documents by an explicit update link. The t
 5. Run `npm run test:attribution` and `npm run test:vegan`, including a wrong-passage test. Check the company report, downloaded brief, grocery guide, Research and archive view. Revise coverage expectations when new documents are actually checked.
 
 Reviews are snapshots. No automatic model inference, continuous source monitoring or independent legal review is implied. Source substitutions in a feed cannot change a reviewed passage. Changes to the review files themselves require editorial review.
+
+## One evidence review across the app
+
+Food scans, Company Check, the Black Book, product listings and the research archive link to the same Evidence Lab record. Earlier links in a paired history open the later outcome with both passages. The address contains only the published source key. The browser resolves it against the local collection. An unknown key shows an unavailable record. The page does not fetch the supplied URL or send a company list.
+
+A grocery scan can identify a brand, a group, or a producer. The report separates those roles. When the label only compares itself with a brand, names an unrecognized producer or gives conflicting identities, the scanner asks for clarification and withholds the company grade and suggested swap. A matching barcode notice still takes priority. Text rules can miss unfamiliar wording, so check the physical label.
+
+The evidence summary separates named records, group records and archive context. Document totals include the original and the follow-up. Neither the number of records nor the number of documents measures reliability. A reviewed passage from a franchisee, a subsidiary or a related supplier remains background in the parent’s folder. Company Check shows food history separately from the direct agency and court index.
+
+CSV, clipboard and portable reports preserve these distinctions. A watchlist can flag changes to reviewed text or its scope. Older saved names may show a one-time change when this information first becomes available. Local comparison data never supplies the links in the report.
+
+Run the company and attribution tests and the food identity tests before release. Check a real brand and a comparison label, then open a linked timeline and a case involving a franchisee. In the exported report, verify the party, outcome, passage and limits before sharing.

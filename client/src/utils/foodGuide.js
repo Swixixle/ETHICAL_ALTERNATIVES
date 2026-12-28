@@ -83,6 +83,8 @@ export function foodGuide(result,policy,{prefs=[],previous,now=Date.now(),includ
  const likely=!!info||notices.some(n=>n.agency==='USDA');
  if(!policy&&result.codes.length)return {likely,tier:'!',records:[]};
  if(notices.length)return {likely,tier:'!',title:'Check the notice first',reason:'A code matches a US notice. Compare the package, lot and dates with the original notice.',records:[],notices};
+ if(info?.identityUnclear&&!result.mixed&&!result.boundary&&!result.conflict)
+  return {likely,tier:'?',title:'Confirm the maker',reason:'A name on the label may refer to a different company. Check the full manufacturer line and the brand on the front.',records:[]};
  if(unsafe)return {likely,tier:'?',title:'Check the sides',reason:'Scan one item at a time and include the complete warning line.',records:[]};
  if(!info&&result.mark)return {likely:false,tier:'?',title:'Possible logo',reason:'This could be '+result.mark+'. Add the printed name to check the company.',records:[]};
  if(!info)return {likely:false,tier:'?',title:'Show the food label',reason:'Try the brand, product name or producer line. A barcode alone may be enough to check a notice.',records:[]};

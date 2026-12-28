@@ -1,6 +1,5 @@
-import {Proof,CheckedNote} from './Evidence.jsx';
-import {companyRecord,ownershipProof} from '../utils/reviewLedger.js';
-import {makerIdentity} from '../utils/makerLedger.js';
+import {Proof,CheckedNote,RelatedEvidence,EvidenceSummary} from './Evidence.jsx';
+import {companyRecord} from '../utils/reviewLedger.js';
 import {useCatalog,CatalogMessage,CompanyScreen} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
@@ -32,7 +31,7 @@ function citations(sources){
 function Case({row,select,shared,single,index,policy}){
  const {input,display,profile,family,group,issuer,findings,peers,suggestions,state}=row;
  const unclear=state==='ambiguous';
- const ownership=row.maker&&ownershipProof(makerIdentity(row.maker.name));
+ const {food,context,ownership}=row.evidence;
  return <article id={'pr-case-'+index} className="pr-case">
   <div className="pr-case-name">
    <h3>{display}</h3><span className={'pr-tag '+state}>{labels[state]}</span>
@@ -50,6 +49,7 @@ function Case({row,select,shared,single,index,policy}){
    <p><b>Archive lists</b> {profile.parent||'no parent information'}.</p>
    <small>Ownership unconfirmed. This field may name the company itself.</small>
   </>}
+  <EvidenceSummary direct={findings.map(companyRecord)} food={food} context={context} ownership={ownership}/>
   {row.maker&&<div className="pr-receipt">
    <b>What the maker documents</b>
    <small>These sources cover specific claims. Ownership, working conditions and enforcement history may still need verification.</small>
@@ -67,6 +67,12 @@ function Case({row,select,shared,single,index,policy}){
    <small>{f.source} · checked {day(f.checked)}</small>
    <Proof item={companyRecord(f)}/>
   </section>)}
+  {food.length>0&&<div className="ea-food">
+    <b>Food and company history</b>
+    <small>Check the named party, product and dates. A past recall cannot identify a package on its own.</small>
+    {food.map(r=><CheckedNote key={r.url} item={r}/>)}
+  </div>}
+  <RelatedEvidence items={context}/>
   {group&&<ProductNotice brand={display}/>}
   {row.groupReview&&<p className="pr-parent">
    Separate record for <a href={checkLink(row.groupReview.brand)} {...outside}>{row.groupReview.brand} · {row.groupReview.topics.join(', ')} ↗</a>
@@ -93,6 +99,7 @@ function Case({row,select,shared,single,index,policy}){
 function CheckSummary({report}){
  const {shared,rows,gaps}=report;
  const actions=new Set(rows.flatMap(r=>r.findings.map(f=>f.attribution_key))).size;
+ const foods=new Set(rows.flatMap(r=>r.evidence.food.map(f=>f.url))).size;
  const jump=i=>document.getElementById('pr-case-'+i)?.scrollIntoView({block:'start'});
  const group=rows[0].group;
  return <section className="pr-summary">
@@ -109,7 +116,8 @@ function CheckSummary({report}){
   </>}
   {rows.length>1&&gaps>0&&<p>Verify separately · {rows.filter(needsReview).map(r=>r.input).join(', ')}</p>}
   <div className="pr-metrics">
-   <span>{rows.length} {rows.length===1?'name':'names'}</span><span>{actions} {actions===1?'direct agency or court record':'direct agency or court records'}</span>
+   <span>{rows.length} {rows.length===1?'name':'names'}</span>{actions>0&&<span>{actions} direct {actions===1?'agency or court record':'agency or court records'}</span>}
+   {foods>0&&<span>{foods} food {foods===1?'record':'records'}</span>}
    {gaps>0&&<span>{gaps} to verify</span>}
   </div>
   {rows.length>1&&actions>0&&<div className="pr-inline" data-local>
@@ -161,7 +169,7 @@ export default function CompanyCheck({profiles,evidence}){
  const changes=useMemo(()=>watched.map((r,i)=>({
   ...r,index:i,items:watchDelta(r,watch[i].signature),savedAt:watch[i].savedAt
  })).filter(c=>c.items.length),[watched,watch]);
- const eligible=report.rows.filter(r=>['sourced','records','archive'].includes(r.state));
+ const eligible=report.rows.filter(r=>['sourced','records','archive','passage','maker'].includes(r.state));
  function persist(list){
   try{
    if(list.length)localStorage.setItem(watchKey,JSON.stringify(list));
@@ -173,7 +181,7 @@ export default function CompanyCheck({profiles,evidence}){
   const map=new Map(watch.map((x,i)=>[watched[i].identity,x]));
   for(const row of eligible){
    // Save only public names, never the uploaded file, pasted fields or unmatched names.
-   const name=row.family?.brand||row.profile?.slug||row.findings[0]?.entity||row.issuer?.name||row.maker?.name;
+   const name=row.family?.brand||row.evidence.food[0]?.terms[0]||row.profile?.slug||row.findings[0]?.entity||row.issuer?.name||row.maker?.name;
    if(!name)continue;
    if(!map.has(row.identity))map.set(row.identity,{name,signature:watchSignature(row),savedAt:new Date().toISOString()});
   }

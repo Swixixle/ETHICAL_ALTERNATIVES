@@ -18,13 +18,13 @@ const extra=[
  ['Tyson',/\btyson\b(?=.{0,32}\b(?:chicken|nuggets?|wings?|breasts?|tenders?|strips?)\b)/i,'Tyson Foods','https://www.tysonfoods.com/']
 ];
 const named=[
- ['The Kraft Heinz Company',/\b(?:the )?kraft heinz\b/i,'kraft-heinz'],
- ['Starbucks',/\bstarbucks\b/i,'starbucks'],
- ['Nestlé USA',/\bnestl[eé] usa\b/i,''],
- ['Nestlé',/\bnestl[eé]\b/i,'nestle'],
- ['Blue Bell Creameries',/\bblue bell(?: creameries| ice cream)\b/i,''],
- ['The J. M. Smucker Co.',/\bj\.? ?m\.? smucker\b/i,''],
- ['ConAgra Grocery Products',/\bconagra grocery products\b/i,'']
+ ['The Kraft Heinz Company',/\b(?:the )?kraft heinz\b/i,'kraft-heinz',['Kraft Heinz','Kraft Heinz Company']],
+ ['Starbucks',/\bstarbucks\b/i,'starbucks',['Starbucks Corporation','Starbucks Coffee']],
+ ['Nestlé USA',/\bnestl[eé] usa\b/i,'',['Nestlé USA Inc.']],
+ ['Nestlé',/\bnestl[eé]\b/i,'nestle',['Nestlé S.A.']],
+ ['Blue Bell Creameries',/\bblue bell(?: creameries| ice cream)\b/i,'',['Blue Bell Creameries L.P.','Blue Bell Ice Cream']],
+ ['The J. M. Smucker Co.',/\b(?:the )?j\.? ?m\.? smucker\b/i,'',['J.M. Smucker','J.M. Smucker Co.','J.M. Smucker Company']],
+ ['ConAgra Grocery Products',/\bconagra grocery products\b/i,'',['ConAgra Grocery Products LLC']]
 ];
 const fallback={
  Doritos:'tortilla chips','Lay’s':'potato chips',Oreo:'cookies','Coca-Cola':'cola',Pepsi:'cola',
@@ -34,7 +34,7 @@ const fallback={
 };
 const categories=[
  ['mac and cheese',/mac(?:aroni)? (?:and |n )?cheese/],['ice cream',/ice cream/],
- ['tortilla chips',/(?:corn|tortilla|nacho) chips?|doritos/],['potato chips',/potato chips?/],
+ ['tortilla chips',/(?:corn|tortilla|nacho) chips?|doritos/],['potato chips',/potato chips?/],['chips',/^frito lay (?:inc )?chips\b/],
  ['cookies',/cookies?|biscuits?/],['crackers',/crackers?/],['peanut butter',/peanut butter/],
  ['chocolate milk',/chocolate milk/],['hot cocoa',/hot (?:chocolate|cocoa)/],['chocolate spread',/chocolate (?:hazelnut )?spread/],['chocolate',/(?:dark |milk )?chocolate(?: bars?)?/],
  ['oat milk',/oat (?:milk|drink|beverage)/],['plant milk',/(?:almond|coconut|soy|rice) (?:milk|drink|beverage)/],
@@ -49,6 +49,23 @@ const categories=[
 const exclude=/\b(?:cleaning|cleanser|milk of magnesia|cosmetics?|shampoo|conditioner|soap|cream rinse|body wash|cleaner|toothpaste|lotion|body butter|fabric|cotton|polyester|leggings|shirts?|hoodies?|supplement facts|capsules?|prescription|pet food|dog|cat food|baby formula|infant formula|coffee maker|mugs?|ice cream scoop|tea tree)\b/i;
 const role=/\b(?:(?:distributed|dist\.?|sold|marketed|imported|packed|packaged|bottled)\s+(?:exclusively\s+)?by|(?:made|packed|packaged|manufactured|produced|distributed|bottled|roasted|exclusively)\s+(?:exclusively\s+)?for|distribu[ií]d[oa]\s+por|distribu[eé]e?\s+par|(?:fabricado|producido)\s+para|fabriqu[eé]\s+pour)\b/i;
 const producer=/\b(?:made|manufactured|produced|roasted|processed)\s+by\b\s*:?\s*/i;
+// A comparison or denial can name a real brand without identifying this item.
+// Keep ordinary label statements such as “not organic” and “milk alternative”.
+const comparison=/\b(?:compar(?:e|ed|able) (?:to|with)|alternatives? to|substitute for|inspired by|similar to|like|copy of|imitates?|imitation of|dupe for|instead of|under licen[cs]e from|versus|vs|(?:we sell|we offer) .{0,80} alternatives?)\b/;
+const disclaimer=/\b(?:unaffiliated with|no (?:affiliation|connection|relation) (?:to|with)|not (?:affiliated|associated|related|connected|endorsed|sponsored|from|by|(?:made|manufactured|produced|roasted|processed|distributed|owned|sold|marketed) by))\b/;
+const otherEntity=/\b(?:partners|associates|enterprises?|foundation|holdings|llc|ltd|solutions|ventures|collective|trading|distributors?|coffee house|roasting company|bakery|roasters inc)\b/;
+const unclearIdentity=()=>({conflict:true,identityUnclear:true});
+function referenceOnly(text,name){
+ const words=' '+normalize(text)+' ';
+ if(comparison.test(words)||disclaimer.test(words))return true;
+ if(!name)return false;
+ const aliases=named.find(([company])=>company===name)?.[3]||sourcedBrand(name)?.aliases||[];
+ return [name,...aliases].some(alias=>{
+  const label=' '+normalize(alias)+' ';
+  return words.includes(' not'+label)||words.includes(' not a'+label)||
+   words.includes(label+'style ')||words.includes(label+'alternative ');
+ });
+}
 export const priceCue=text=>/[$¢]|\bunit\s+price\b/i.test(text);
 const groceryMakers=makers.filter(m=>['deans-beans','equal-exchange','pachamama-coffee','little-red-cup-tea','olipop','mi-rancho','zacks-mighty'].includes(m.entity_id));
 const heading=t=>t.split(/\b(?:ingredients?|may contain|contains|nutrition facts|allergens?|ingredientes|ingrédients)\b/i)[0].slice(0,300);
@@ -96,6 +113,34 @@ function compatibleStorePanels(panels){
  }
  return true;
 }
+// A heading may include product descriptors. In a “made by” clause the
+// entire name must match. A matching prefix cannot establish the same entity.
+function identify(subject,printed,family){
+ const text=' '+normalize(subject)+' ';
+ const matchesName=a=>printed?key(subject)===key(a):text.includes(' '+normalize(a)+' ');
+ const listed=groceryMakers.filter(m=>[m.name,...m.aliases].some(matchesName));
+ const namedFood=named.filter(([company,re,,aliases])=>printed?
+  [company,...aliases].some(matchesName):re.test(subject)&&(company!=='Nestlé'||!/nestl[eé] usa/i.test(subject)));
+ const products=extra.filter(([brand,re])=>printed?matchesName(brand):re.test(subject));
+ const id=family&&groupIds[family.group];
+ const retail=family&&retailers.includes(family.brand);
+ const known=family&&(brands.has(id)||retail)&&(!printed||[family.brand,...family.aliases].some(matchesName));
+ if(known&&products.length===1&&products[0][2]===family.brand)products.length=0;
+ if(listed.length+namedFood.length+products.length+Number(!!known)>1)return unclearIdentity();
+ let name='',owner='',source,slug='';
+ if(known){
+  name=family.brand;owner=family.group;slug=id||'';source=family.sources[0];
+ }else if(products.length){
+  const [brand,,parent,url]=products[0];
+  name=brand;owner=parent;slug=groupIds[sourcedBrand(owner)?.group]||named.find(n=>n[0]===owner)?.[2]||'';
+  source={title:'Brand portfolio',url};
+ }else if(namedFood.length){
+  [name,,slug]=namedFood[0];
+ }else if(listed.length)name=listed[0].name;
+ const maker=makerIdentity(name);
+ if(maker)source={title:maker.labor_scope,url:maker.labor_url};
+ return {name,owner,source,slug,maker,retail};
+}
 export function foodIdentity(result){
  const panels=result.sides||[result];
  const heads=panels.map(r=>heading(r.text||''));
@@ -109,34 +154,39 @@ export function foodIdentity(result){
  const store=stores[0];
  const isDistributor=!producers.length&&panels.some(s=>role.test(s.text));
  const subject=producers.length?producers[0]:header;
- const text=' '+normalize(subject)+' ';
- // A name later in the clause could be a partner or customer.
- const matchesName=a=>producers.length?text.startsWith(' '+normalize(a)+' '):text.includes(' '+normalize(a)+' ');
- const matchesPattern=([,re])=>producers.length?re.exec(subject)?.index===0:re.test(subject);
- const listed=groceryMakers.filter(m=>[m.name,...m.aliases].some(matchesName));
- const namedFood=named.filter(matchesPattern).filter(r=>r[0]!=='Nestlé'||!/nestl[eé] usa/i.test(subject));
- const products=extra.filter(matchesPattern);
- let name='',owner='',source,slug='';
- const family=producers.length?labelBrand(subject):store||sourcedBrand(result.brand);
- const id=family&&groupIds[family.group];
- const retail=family&&retailers.includes(family.brand);
- const known=family&&(brands.has(id)||retail)&&(!producers.length||[family.brand,...family.aliases].some(matchesName));
- if(known&&products.length===1&&products[0][2]===family.brand)products.length=0;
+ const printed=producers.length>0;
+ const family=printed?labelBrand(subject):store||sourcedBrand(result.brand);
+ const identity=identify(subject,printed,family);
+ if(identity.conflict)return identity;
+ const {name,owner,source,slug,maker,retail}=identity;
  const kinds=[...new Set(heads.map(t=>compatibleKind(classify(normalize(t)))).filter(Boolean))];
- const conflict=producers.length>1||stores.length>1||kinds.length>1||listed.length+namedFood.length+products.length+Number(!!known)>1;
- if(conflict)return {conflict:true};
- if(known){
-  name=family.brand;owner=family.group;slug=id||'';source=family.sources[0];
- }else if(products.length){
-  const [brand,,parent,url]=products[0];
-  name=brand;owner=parent;slug=groupIds[sourcedBrand(owner)?.group]||named.find(n=>n[0]===owner)?.[2]||'';
-  source={title:'Brand portfolio',url};
- }else if(namedFood.length){
-  [name,,slug]=namedFood[0];
- }else if(listed.length)name=listed[0].name;
- const maker=makerIdentity(name);
- if(maker)source={title:maker.labor_scope,url:maker.labor_url};
- if(producers.length&&result.brand&&name&&key(result.brand)!==key(name)&&
+ if(stores.length>1||kinds.length>1)return {conflict:true};
+ if(!name&&!kinds.length&&!(printed&&brands.has(groupIds[family?.group])))return null;
+ if(producers.length>1||panels.some(p=>referenceOnly(p.text,name)))return unclearIdentity();
+ if(printed){
+  // A suffix on the next line can belong to the maker’s name.
+  if(!name||panels.some(p=>{
+   const clause=p.text.split(producer)[1]?.trim().split(role)[0];
+   const continuation=clause?.split('\n')[1];
+   return continuation&&otherEntity.test(normalize(continuation));
+  }))return unclearIdentity();
+  // A separate recognized front can be absent from the generic OCR match.
+  // Compare it with the producer even if a different panel won that match.
+  for(const head of heads){
+   const face=head.split(role)[0].split(producer)[0].trim();
+   if(!face)continue;
+   const front=identify(face,false,labelBrand(face));
+   if(front.conflict)return unclearIdentity();
+   if(!front.name||front.retail||front.name===name)continue;
+   if(front.owner&&[name,sourcedBrand(name)?.group].some(n=>key(n)===key(front.owner)))continue;
+   return unclearIdentity();
+  }
+ }else if(name&&!isDistributor&&!retail&&(!kinds.length||otherEntity.test(title))){
+  // No food description to qualify extra words in a name like “Kraft Heinz
+  // Solutions”. Accept only a complete known name or a supported label.
+  if(!heads.some(h=>identify(h.trim(),true,family).name===name))return unclearIdentity();
+ }
+ if(printed&&result.brand&&name&&key(result.brand)!==key(name)&&
     !(store&&sourcedBrand(result.brand)?.group===store.group)&&
     !(name==='Starbucks'&&result.brand==='Starbucks Corporation')&&
     key(result.brand)!==key(owner)&&key(sourcedBrand(result.brand)?.group)!==key(name))

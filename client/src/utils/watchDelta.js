@@ -11,15 +11,15 @@ function parse(raw) {
   if (!string(raw) || raw.length > 250000) return null;
   let tuple;
   try { tuple = JSON.parse(raw); } catch { return null; }
-  if (!Array.isArray(tuple) || tuple.length !== 10) return null;
-  const [state,group,note,events,sources,docs,actions,parent,versions,links] = tuple;
+  if (!Array.isArray(tuple) || ![10,11].includes(tuple.length)) return null;
+  const [state,group,note,events,sources,docs,actions,parent,versions,links,passages=[]] = tuple;
   if (!label(state) || !label(group) || !(note === null || string(note)) ||
       !list(events,e => e && string(e.date) && string(e.text) && string(e.url)) ||
       !list(sources,s => s && string(s.title) && string(s.url)) ||
       !list(docs,string) || !Array.isArray(actions) ||
       !actions.every(a => Array.isArray(a) && a.length === 5 && a.every(string)) ||
-      !(parent === null || string(parent)) || !count(versions) || !count(links)) return null;
-  return {state,group,note,events:events||[],sources:sources||[],docs:docs||[],actions,parent,versions,links};
+      !(parent === null || string(parent)) || !count(versions) || !count(links) || !Array.isArray(passages) || !passages.every(string)) return null;
+  return {state,group,note,events:events||[],sources:sources||[],docs:docs||[],actions,parent,versions,links,passages};
 }
 
 function liveLink(url) {
@@ -98,6 +98,8 @@ export function watchDelta(row,savedSignature) {
 
   if (old.parent !== current.parent || old.versions !== current.versions || old.links !== current.links)
     add('Archived profile or research coverage changed. Check the underlying sources.');
+  if (JSON.stringify(current.passages) !== JSON.stringify(old.passages))
+    add('Reviewed passages or their scope changed. Check the named parties and any later decisions.');
   if (!changes.length && old.state !== current.state)
     add('Company match changed. Confirm the current identity.');
   return changes;

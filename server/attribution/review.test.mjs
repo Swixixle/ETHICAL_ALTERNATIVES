@@ -170,10 +170,10 @@ import {reviewLibrary} from '../../client/src/utils/reviewLedger.js';
 test('each source document is visible once in the collection, with earlier stages retained in their timeline',()=>{
   const documents=reviewLibrary(makers);
   const groups=currentRecords(documents);
-  assert.equal(documents.length,58);
+  assert.equal(documents.length,64);
   assert.equal(new Set(documents.map(r=>r.url)).size,documents.length);
   const all=groups.flatMap(r=>historyFor(r)?.history||[r]);
-  assert.equal(groups.length,56);
+  assert.equal(groups.length,62);
   assert.deepEqual(all.map(r=>r.url).sort(),documents.map(r=>r.url).sort());
   for(const item of all){
     assert.ok(validPassage({...item,date:item.date||item.proof.checked,...item.proof}));

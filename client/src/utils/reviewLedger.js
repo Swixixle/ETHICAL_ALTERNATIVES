@@ -3,6 +3,7 @@
 import {supportsClaim,validPassage,excerpt,resolveHistory} from './reviewGate.js';
 import {foodHistory} from './foodHistory.js';
 import {foodPassages} from './reviewFood.js';
+import {expansionPassages} from './reviewExpansion.js';
 import {contextPassages} from './reviewContext.js';
 import {historicalPassages} from './reviewHistory.js';
 import {reportingPassages} from './reviewReporting.js';
@@ -83,7 +84,7 @@ export function historyFor(record){
   return timeline?.history.some(r=>supportsClaim(record,{...r,...r.proof}))?timeline:null;
 }
 
-const related=[...historicalPassages,...contextPassages,...reportingPassages].filter(validPassage).map(toRecord);
+const related=[...historicalPassages,...contextPassages,...reportingPassages,...expansionPassages].filter(validPassage).map(toRecord);
 // A relationship is not a party match. Archive membership locates a document
 // only. Render the original subject, never the folder name, as its actor.
 const groups=new Map([
@@ -94,6 +95,11 @@ const index=new Map();
 for(const row of [...related,...checkedFood,...company,...(closures.has(complaint.url)?[toRecord(complaint)]:[])]){
   const slug=row.slug||groups.get(row.actor)||verifiedFindings.find(f=>f.url===row.url)?.slug;
   if(slug)index.set(slug+' '+row.url,row);
+}
+// Background is curated by folder. Keep the party on the underlying record,
+// even when the folder is named for a parent, brand or franchise system.
+export function archiveContext(slug){
+  return slug?currentRecords(related.filter(item=>item.slug===slug)):[];
 }
 export function archiveMatches(slug,items){
   const matches=new Map();

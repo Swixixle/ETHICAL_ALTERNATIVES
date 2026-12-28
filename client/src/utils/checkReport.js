@@ -1,9 +1,9 @@
-import {historyFor,companyRecord,ownershipProof} from './reviewLedger.js';
-import {makerIdentity} from './makerLedger.js';
+import {companyRecord} from './reviewLedger.js';
+import {evidenceText} from './evidenceScope.js';
 import proofCss from '../components/Evidence.css?inline';
 import {companyScreen} from './productLedger.js';
 import {productNotice} from './productNotice.js';
-import {worklistCsv,questionsFor,productFor} from './worklist.js';
+import {worklistCsv,questionsFor,productFor,listingOwnership,incompleteText} from './worklist.js';
 import css from '../components/CompanyCheck.css?inline';
 
 // Serialize React's already escaped report. No input form, watch state, scripts,
@@ -35,8 +35,9 @@ export function printCheck(element){
  window.print();
 }
 
-export async function copyBrief({rows,shared},query,policy){
+export async function copyBrief({rows,shared,incomplete},query,policy){
  const lines=['EthicalAlt · Company check · '+query.time.slice(0,10),'Selected records only. Check later developments and verify the contracting entity.',...query.warnings];
+ if(incomplete)lines.push(incompleteText);
  for(const g of shared)lines.push('Shared group · '+g.group+' — '+g.members.join(', '));
  for(const r of rows){
   lines.push('',r.input);
@@ -47,11 +48,12 @@ export async function copyBrief({rows,shared},query,policy){
   for(const f of r.findings){
    const item=companyRecord(f);
    lines.push(f.entity+' · '+f.actor_role.replaceAll('_',' '));
-   for(const step of historyFor(item)?.history||[item])
-    lines.push(step.date+' · '+step.status,step.summary,step.proof.limit,step.proof.locator,step.url);
+   lines.push(evidenceText(item));
   }
-  const ownership=r.maker&&ownershipProof(makerIdentity(r.maker.name));
-  if(ownership)lines.push(ownership.summary,ownership.limit,ownership.url);
+  const {food,ownership,context}=r.evidence;
+  if(food.length)lines.push('Food history · check the product and dates',...food.map(evidenceText));
+  if(ownership)lines.push('Maker ownership only',evidenceText(ownership));
+  if(context.length)lines.push('Archive context only · these records may concern other parties and do not count as direct actions',...context.map(evidenceText));
   if(r.maker)lines.push('Maker sources · ownership and performance need separate verification',...r.maker.sources.map(s=>s.url));
   const checks=companyScreen(r,policy);
   if(checks.length)lines.push('US SDN names and aliases · '+policy.treasury.checked_at,
@@ -64,6 +66,8 @@ export async function copyBrief({rows,shared},query,policy){
    'Item claim · '+p.material_claims.join(' · ')+' · checked '+p.last_verified,
    p.check.stock?'Online stock reported · '+p.check.status.checked_at:'Stock unconfirmed',
    'Maker or supplier context only · '+p.labor_source,p.proof,...(p.source?[p.source[1]]:[]));
+  const alternative=listingOwnership(p);
+  if(alternative)lines.push('Alternative maker ownership only',evidenceText(alternative));
   if(r.issuer){
    const filing=r.issuer.docs[0];
    lines.push(r.issuer.name+' · '+filing.date+' · '+filing.form,filing.url);

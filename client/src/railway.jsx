@@ -1,3 +1,4 @@
+import RecordLink from './components/RecordLink.jsx';
 import PassageBrowser from './components/PassageBrowser.jsx';
 import EvidenceTrial from './components/EvidenceTrial.jsx';
 import {ProfileEvidence} from './components/Evidence.jsx';
@@ -21,12 +22,23 @@ const examples=[
   ['Recall','The company announced a product recall.','The company denied announcing a product recall.','“Recall” appears in both descriptions. The keyword rule misses the denial.']
 ];
 function Compare(){
+  const [hash,setHash]=useState(location.hash);
+  useEffect(()=>{
+    function navigate(){setHash(location.hash)}
+    window.addEventListener('hashchange',navigate);
+    return ()=>window.removeEventListener('hashchange',navigate);
+  },[]);
+  useEffect(()=>{
+    if(hash==='#collection')document.getElementById('collection')?.scrollIntoView();
+    else if(hash.startsWith('#source='))window.scrollTo(0,0);
+  },[hash]);
   const [i,setI]=useState(0);
   const [items,setItems]=useState(examples[0].slice(1,3));
   function choose(n){setI(n);setItems(examples[n].slice(1,3))}
+  if(hash.startsWith('#source='))return <RecordLink hash={hash}/>;
   return <main className="compare">
     <EvidenceTrial/>
-    <PassageBrowser/>
+    <PassageBrowser key={hash} all={hash==='#collection'}/>
     <details><summary>Try the original keyword classifier</summary>
     <h2>What changes the label?</h2>
     <p>Try the original incident classifier. Edit either description to see which rule wins. This test uses text only and cannot establish whether a claim is true.</p>
@@ -73,7 +85,7 @@ function Record({slug,rows,pick,research,embedded=false}){
     {research?<Research slug={slug} name={data.profile.brand_name} r={r}/>:<>
     <h1 className="ea-profile-title">{p.brand_name}</h1>
     <Ownership name={p.brand_name} archive/>
-    <ProfileEvidence slug={slug} items={r.items}/>
+    <ProfileEvidence slug={slug} items={r.items} name={p.brand_name}/>
     <details className="ea-legacy"><summary>Open historical profile · unverified summaries</summary>
     <p>These saved ratings and descriptions can be outdated or incorrect. A linked source may cover a different party. Only the separately checked passages above have been reviewed for the statements shown there.</p>
     <div className="source">

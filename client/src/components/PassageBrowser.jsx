@@ -9,12 +9,12 @@ const term=s=>String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().re
 const examples=[['timelines','Case updates'],['ownership','Ownership'],['reports','Reporting'],['all','All records']];
 const matches=(item,filter)=>filter==='all'||(filter==='timelines'&&historyFor(item))||
  (filter==='ownership'&&item.status==='ownership')||(filter==='reports'&&['report','allegation'].includes(item.status));
-export default function PassageBrowser(){
- const [filter,set]=useState('timelines'),[query,search]=useState(''),[limit,expand]=useState(8);
+export default function PassageBrowser({all=false}){
+ const [filter,set]=useState(all?'all':'timelines'),[query,search]=useState(''),[limit,expand]=useState(8);
  const normalized=term(query);
  const records=groups.filter(row=>matches(row,filter) && (historyFor(row)?.history||[row]).some(part=>
   [part.actor,part.topic,part.status,part.summary,part.source,part.proof.quote,part.proof.limit].some(t=>term(t).includes(normalized))));
- return <section className="ea-browser" aria-label="Reviewed records">
+ return <section id="collection" className="ea-browser" aria-label="Reviewed records">
    <small>Source collection &nbsp; / &nbsp; {documents.length} documents</small>
    <h2>Read the passage in context</h2>
    <p>Check the party, date and source behind a statement. One case can have several documents. News coverage may repeat an earlier account.</p>

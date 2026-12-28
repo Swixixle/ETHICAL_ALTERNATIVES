@@ -1,6 +1,8 @@
-import {companyScreen} from '../utils/productLedger.js';
+import {companyScreen,validListing} from '../utils/productLedger.js';
 import React,{createContext,useContext,useEffect,useState} from 'react';
 import {makerIdentity,supplierFor} from '../utils/makerLedger.js';
+import {ownershipProof} from '../utils/reviewLedger.js';
+import {CheckedNote} from './Evidence.jsx';
 
 const Context=createContext(null);
 export const useCatalog=()=>useContext(Context);
@@ -54,8 +56,11 @@ export function CompanyScreen({row,policy}){
 }
 
 export function ListingEvidence({product:p}){
+ const maker=makerIdentity(p?.maker);
+ if(!maker||maker.name!==p.maker||!p.check||p.product!==p.availability_url||!validListing(p,maker))
+  return <small>We couldn’t confirm the maker for this listing. Check the seller’s product page.</small>;
  const {stock,screened,status,group,recordCount}=p.check;
- const maker=makerIdentity(p.maker);
+ const ownership=ownershipProof(maker);
  const supplier=supplierFor(p);
  const fda=p.category==='food';
  const url=fda?'https://open.fda.gov/apis/food/enforcement/':'https://www.cpsc.gov/Recalls';
@@ -66,8 +71,13 @@ export function ListingEvidence({product:p}){
    <summary>Item and maker evidence</summary>
    <p><b>Item · seller claim</b> {p.material_claims.join(' · ')}. <a href={p.material_source} {...outside}>Listing checked {p.last_verified} ↗</a></p>
    <p><b>Maker · {maker.name}</b> Storefront checked {maker.checked}. {group?'Documented group · '+group+'.':maker.ownership_note?'':'Corporate group unconfirmed.'} {recordCount?recordCount+' selected record(s).':'No direct match in selected company records.'}</p>
-   {maker.ownership_note&&<p><b>Ownership</b> {maker.ownership_note} <a href={maker.ownership_url} {...outside}>Source ↗</a></p>}
-   <p><a href={p.labor_source} {...outside}>{maker.labor_scope} ↗</a> Maker or supplier evidence only. Labor conditions for this item remain unverified.</p>
+   {ownership?<><b>{ownership.source===maker.name?'Maker’s own statement':'Outside source · '+ownership.source}</b>
+    <CheckedNote item={ownership}/>
+    <p>This passage covers the cooperative. The seller supplies the product details. Working conditions for this item remain unverified.</p>
+   </>:<>
+    {maker.ownership_note&&<p><b>Ownership</b> {maker.ownership_note} <a href={maker.ownership_url} {...outside}>Source ↗</a></p>}
+    <p><a href={p.labor_source} {...outside}>{maker.labor_scope} ↗</a> Maker or supplier evidence only. Labor conditions for this item remain unverified.</p>
+   </>}
    {supplier&&<p><b>Production partner</b> The merchant feed names <a href={supplier.source} {...outside}>{supplier.name} ↗</a>. The specific factory remains unconfirmed.</p>}
    <p><b>US Treasury · name check</b> {resultText[p.check.treasury]}{p.check.treasuryDate?' · '+date(p.check.treasuryDate):''}. <a href={ofac} {...outside}>Limits of name checks ↗</a></p>
    <p><b>US recall screen</b> {screened?'No match found from '+status.recall_since+' through '+date(status.recall_checked_at)+'.':'Current check unavailable.'} Check the exact model or lot with <a href={url} {...outside}>{fda?'FDA food enforcement':'CPSC'} ↗</a></p>

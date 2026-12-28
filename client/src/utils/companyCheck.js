@@ -1,5 +1,6 @@
 // Name resolution is conservative. Never assign a parent’s agency action to an
 // alias or build a corporate group out of unrelated, unverified archive fields.
+import {companyEvidence} from './evidenceScope.js';
 import {ownershipEvidence} from './ownershipEvidence.js';
 import {acceptFindings,verifiedFindings} from './verifiedFindings.js';
 import {isPublished} from './attribution.js';
@@ -39,7 +40,7 @@ export function makerFor(name){
  return {name:identity.name,entity_id:identity.entity_id,sources:[...sources].map(([url,title])=>({url,title}))};
 }
 export function needsReview(row){
- return ['missing','ambiguous','possible','archive','maker'].includes(row.state);
+ return ['missing','ambiguous','possible','archive','maker','passage'].includes(row.state);
 }
 function screenOne(input,profiles,data){
  const records=data.relationships;
@@ -78,7 +79,11 @@ function screenOne(input,profiles,data){
  const issuer=data.filings[filingId];
  const findings=directId==='google'&&family?.brand!=='Google'?[]:directFindings(directId,data.findings)
   .filter(f=>!f.proof||family||key(f.entity_id)===candidate||key(f.entity)===candidate);
- const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':profile?'archive':maker?'maker':suggestions.length?'possible':'missing';
+ // Food terms are exact editorial matches. Never promote a suggested archive
+ // alias, a peer brand or an issuer ID into evidence for the queried party.
+ const evidence=companyEvidence(ambiguous?'':family?.brand||input,ambiguous?'':family?.slug||profile?.slug,maker);
+ if(evidence.food.length)suggestions=[];
+ const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':evidence.food.length?'passage':profile?'archive':maker?'maker':suggestions.length?'possible':'missing';
  const display=family?.brand||profile?.name||issuer?.name||maker?.name||input;
  const identity=family?.brand||profile?.slug||filingId||maker?.entity_id||input;
  const group=family&&!ambiguous?family.group:'';
@@ -89,7 +94,7 @@ function screenOne(input,profiles,data){
   && records.find(r=>r.group===group && r.slug===filingId);
  const topics=parent && data.findings.filter(f=>isPublished(f)&&f.entity_id===filingId&&f.actor_scope==='parent').map(f=>f.topic);
  const groupReview=topics?.length?{brand:parent.brand,topics}:null;
- return {input,display,identity,profile,group,family,filingId,issuer,findings,peers,suggestions,state,groupReview,maker};
+ return {input,display,identity,profile,group,family,filingId,issuer,findings,peers,suggestions,state,groupReview,maker,evidence};
 }
 export function checkCompanies(names,profiles,data){
  const rows=names.map(name=>screenOne(name,profiles,data));
@@ -100,11 +105,13 @@ export function checkCompanies(names,profiles,data){
  }
  const shared=[...groups].filter(([,members])=>members.size>1).map(([group,members])=>({group,members:[...members]}));
  const gaps=rows.filter(needsReview).length;
- return {rows,shared,gaps};
+ return {rows,shared,gaps,incomplete:!!data.incomplete};
 }
 export function watchSignature(row){
  // Ignore a refresh that retrieved the same documents. Track substantive changes.
  return JSON.stringify([row.state,row.group,row.family?.note,row.family?.events,row.family?.sources,
   row.issuer?.docs.map(d=>d.accession),row.findings.map(f=>[f.attribution_key,f.url,f.disposition,f.status,f.summary]),
-  row.profile?.parent,row.profile?.versions,row.profile?.sourceCount]);
+  row.profile?.parent,row.profile?.versions,row.profile?.sourceCount,
+  [...(row.evidence?.food||[]),...(row.evidence?.context||[]),row.evidence?.ownership].filter(Boolean)
+    .map(r=>JSON.stringify([r.url,r.actor,r.status,r.summary,r.proof.quote,r.proof.limit])).sort()]);
 }
