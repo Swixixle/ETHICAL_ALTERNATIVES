@@ -1,21 +1,14 @@
 # Contributing to EthicalAlt
 
-Three ways to contribute. All are valuable.
+EthicalAlt helps shoppers compare products, trace ownership and check company claims against public records. The live app runs from [deploy/railway-archive](https://github.com/Swixixle/ETHICAL_ALTERNATIVES/tree/deploy/railway-archive). Target that branch for changes to [the scanner](https://ethicalalt-production.up.railway.app/scan), Company Check, the archive or Evidence Lab. The main branch contains the earlier app.
 
----
+## 1. Evidence and corrections
 
-## 1. Investigation Profiles
+Use the [evidence template](ISSUE_TEMPLATE/investigation_profile.md). For each statement, include the named party and its role, event date, original URL, short passage, exact location and date checked. Identify the source of the claim. Several stories repeating the same complaint share one origin.
 
-The most important contribution. We need documented corporate profiles
-for every major brand a user might encounter.
+Distinguish allegations, settlements, judgments, dismissals and later updates. State what the passage leaves unresolved. A parent’s record cannot establish what a particular subsidiary or supplier did. A link to an unrelated passage cannot support the claim. Keep background reporting separate from direct evidence.
 
-**Requirements for a profile:**
-- Every claim must have a primary source URL
-- Sources must be: government databases, court records, regulatory filings,
-  or established investigative journalism. Not Wikipedia. Not blogs.
-- Tone: descriptive and source-anchored. "The company settled X case for $Y
-  (per DOJ press release [link])" — not "the company is corrupt"
-- Use the issue template: [Investigation Profile](.github/ISSUE_TEMPLATE/investigation_profile.md)
+For code changes, test a supported statement, a valid but unrelated passage, and a later decision that changes the public wording. See the [review guide](https://github.com/Swixixle/ETHICAL_ALTERNATIVES/blob/deploy/railway-archive/docs/company-check.md).
 
 **Sources we accept:**
 - EPA ECHO (echo.epa.gov) — environmental enforcement
@@ -41,7 +34,7 @@ for every major brand a user might encounter.
 
 ---
 
-## 2. Chain Exclusion List
+## 2. Chain exclusions in the earlier app
 
 `server/data/chain-exclusions.json`
 
@@ -86,7 +79,7 @@ This list is community-maintained.
 - All API calls wrapped in try/catch
 - Every new investigation source: must have a normalizer that produces
   the standard `investigation` response shape
-- Test with `npm test` before submitting
+- Run the [checks for the deployed app](https://github.com/Swixixle/ETHICAL_ALTERNATIVES/tree/deploy/railway-archive#run-the-checks) when changing the Railway build
 
 **Good first issues:** Look for the `good-first-issue` label
 
@@ -94,9 +87,7 @@ This list is community-maintained.
 
 ## Code of Conduct
 
-This project exists to route money toward independent makers and surface
-the documented record of corporate harm. Contributions that serve that
-mission are welcome. Contributions that undermine it are not.
+Help shoppers make their own decisions. Keep submissions factual, describe uncertainty, and protect private information. Keep unconfirmed identities and unsupported claims out of published results.
 
 Specifically:
 - Don't submit false or unverified investigation claims

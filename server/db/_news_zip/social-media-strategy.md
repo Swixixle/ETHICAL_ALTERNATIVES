@@ -1,3 +1,5 @@
+> **Archived campaign draft.** The examples and links below predate the current app. For current language, see the [product description](https://github.com/Swixixle/ETHICAL_ALTERNATIVES/blob/deploy/railway-archive/docs/product.md).
+
 # EthicalAlt — Aggressive Social Media Strategy
 ## Zero budget. Maximum leverage. Built on the product itself.
 

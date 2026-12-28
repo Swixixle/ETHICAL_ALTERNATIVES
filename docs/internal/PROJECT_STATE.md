@@ -1,8 +1,8 @@
-# EthicalAlt (ETHICAL_ALTERNATIVES) — project state
+# EthicalAlt project snapshot for April 10, 2026
 
-**Living document:** describes what exists in the repo **as of 2026-04-10**, not a roadmap.  
-**Remote:** `https://github.com/Swixixle/ETHICAL_ALTERNATIVES.git` (public).  
-**Handoff:** paste this at the start of a session instead of re-deriving context.
+> **Historical handoff.** This snapshot predates the Railway scanner, archive and passage reviews. Start with the [current README](../../README.md) and [company check guide](../company-check.md) for deployment and ongoing work.
+
+[Project repository](https://github.com/Swixixle/ETHICAL_ALTERNATIVES)
 
 ---
 
@@ -413,9 +413,9 @@ Import and maintenance scripts (see §3.4). Typical pattern: `node db/import_pro
 
 **Secrets (dashboard):** `ANTHROPIC_API_KEY`, `ETSY_API_KEY`, `DATABASE_URL`, `NEWS_API_KEY`, `CORS_ORIGIN`, etc.
 
-**Live vs parked**
+**Deployment in April 2026**
 
-- **Live:** client static site + API per README (`ethicalalt-client.onrender.com` pattern).
+- The earlier service used separate static client and API deployments. The [current scanner](https://ethicalalt-production.up.railway.app/scan) runs on Railway.
 - **Parked / low exposure:** civic witness + worker marketplace routes exist but README marks civic as **parked**; Hire Direct tables exist — product emphasis is camera + Black Book + alternatives.
 
 ### Known production issues

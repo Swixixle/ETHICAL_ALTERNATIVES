@@ -1,6 +1,6 @@
-# Architecture
+# Architecture of the earlier investigation service
 
-> **Reality check:** The [root README](../README.md) is the **source of truth** for what this repo actually runs today: **Express + React**, optional **PostgreSQL** via `DATABASE_URL`, and **Anthropic** for vision/research. There is **no BullMQ/Redis** dependency in the current `server/package.json`. Sections below describe **request flow**, **deployment ideas**, and **schema concepts**; some pieces (e.g. pgvector batch jobs) are **design or partial** — not guaranteed in a minimal install.
+> **Historical design.** The request flow below belongs to the earlier server-side vision service. The [Railway app](../README.md#railway-build) reads labels in the browser and queries a read-only profile archive. Some design ideas below, including batch jobs, were only partially implemented.
 
 EthicalAlt is a Node.js / React application. Identification uses **Claude Vision** (Anthropic). **PostgreSQL** (when configured) can back profiles, embeddings tables, the community board, and related features.
 

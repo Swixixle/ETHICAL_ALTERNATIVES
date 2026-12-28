@@ -1,3 +1,6 @@
+import {Proof,CheckedNote} from './Evidence.jsx';
+import {companyRecord,ownershipProof} from '../utils/reviewLedger.js';
+import {makerIdentity} from '../utils/makerLedger.js';
 import {useCatalog,CatalogMessage,CompanyScreen} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
@@ -29,6 +32,7 @@ function citations(sources){
 function Case({row,select,shared,single,index,policy}){
  const {input,display,profile,family,group,issuer,findings,peers,suggestions,state}=row;
  const unclear=state==='ambiguous';
+ const ownership=row.maker&&ownershipProof(makerIdentity(row.maker.name));
  return <article id={'pr-case-'+index} className="pr-case">
   <div className="pr-case-name">
    <h3>{display}</h3><span className={'pr-tag '+state}>{labels[state]}</span>
@@ -49,6 +53,7 @@ function Case({row,select,shared,single,index,policy}){
   {row.maker&&<div className="pr-receipt">
    <b>What the maker documents</b>
    <small>These sources cover specific claims. Ownership, working conditions and enforcement history may still need verification.</small>
+   {ownership&&<CheckedNote item={ownership}/>}
    {citations(row.maker.sources)}
   </div>}
   {state==='missing'&&<p>We don’t have a reliable match for this name.</p>}
@@ -60,6 +65,7 @@ function Case({row,select,shared,single,index,policy}){
    <p>{f.summary}</p>
    <a className="pr-link" href={f.url} {...outside}>{f.reference} ↗</a>
    <small>{f.source} · checked {day(f.checked)}</small>
+   <Proof item={companyRecord(f)}/>
   </section>)}
   {group&&<ProductNotice brand={display}/>}
   {row.groupReview&&<p className="pr-parent">
@@ -167,7 +173,8 @@ export default function CompanyCheck({profiles,evidence}){
   const map=new Map(watch.map((x,i)=>[watched[i].identity,x]));
   for(const row of eligible){
    // Save only public names, never the uploaded file, pasted fields or unmatched names.
-   const name=row.family?.brand||row.profile?.slug||row.issuer?.name||row.maker.name;
+   const name=row.family?.brand||row.profile?.slug||row.findings[0]?.entity||row.issuer?.name||row.maker?.name;
+   if(!name)continue;
    if(!map.has(row.identity))map.set(row.identity,{name,signature:watchSignature(row),savedAt:new Date().toISOString()});
   }
   if(map.size>50){notify('This device already follows other names. Clear the list before saving more than 50.');return}
@@ -194,7 +201,7 @@ export default function CompanyCheck({profiles,evidence}){
   <section className="pr-intro" data-local>
    <span className="pr-eyebrow">EthicalAlt Professional</span>
    <h1>Who’s behind the deal?</h1>
-   <p>Check one sponsor or a whole vendor list for shared ownership, public filings and documented actions.</p>
+   <p>Check sponsors or vendors for shared ownership, public filings and agency actions. Read the source passages behind reviewed claims.</p>
    <form onSubmit={e=>{e.preventDefault();run(raw,true)}} onDrop={e=>{e.preventDefault();importFile(e.dataTransfer.files[0])}} onDragOver={e=>e.preventDefault()}>
     <textarea aria-label="Company names or websites" ref={field} rows={Math.min(5,Math.max(2,raw.split('\n').length))} value={raw} spellCheck={false} autoComplete="off"
      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(raw.trim())run(raw,true)}}}
@@ -236,6 +243,7 @@ export default function CompanyCheck({profiles,evidence}){
    <div className="pr-report" ref={output} aria-label="Company check report" role="region">
     <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
     <CheckSummary report={report}/>
+    {evidence.incomplete&&<p className="pr-warning" role="status">Some records could not be matched to their reviewed passages. Coverage is incomplete. Refresh before relying on this report.</p>}
     <div data-local><CatalogMessage/></div>
    <div className="pr-tools pr-exports" data-local>
     <button className="pr-primary" onClick={()=>downloadCheck(output.current)}>Download report</button>

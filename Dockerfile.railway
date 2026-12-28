@@ -22,7 +22,7 @@ COPY server/catalog/fda-checkpoint.mjs server/catalog/fda-notices.mjs ./server/c
 COPY server/evidence.mjs server/filings.mjs server/filings-seed.json ./server/
 COPY server/vegan-*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs ./server/
 COPY server/catalog/*.mjs server/catalog/*-notices.json server/catalog/seed.json server/catalog/consumer-codes.json server/catalog/treasury-seed.json ./qa/catalog/
-COPY server/filings-seed.json ./qa/
+COPY server/filings-seed.json server/food-library.mjs ./qa/
 COPY server/attribution/*.mjs server/attribution/cohort.json server/attribution/alias-checks.json ./qa/attribution/
 RUN node --test server/vegan-*.test.mjs qa/catalog/*.test.mjs qa/attribution/*.test.mjs server/scan-tests.mjs server/mark-tests.mjs server/garment-tests.mjs server/screen-input-tests.mjs server/check-tests.mjs server/watch-tests.mjs
 RUN mkdir -p client/public/ocr && cp \
@@ -47,6 +47,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server
 COPY --from=build /app/db ./db
 COPY --from=build /app/client/package.json ./client/
+COPY --from=build /app/client/src/utils/reviewCore.js /app/client/src/utils/reviewAdditional.js /app/client/src/utils/reviewGate.js ./client/src/utils/
 COPY --from=build /app/client/src/utils/scanReport.js /app/client/src/utils/ownershipEvidence.js /app/client/src/utils/verifiedFindings.js /app/client/src/utils/attribution.js /app/client/src/utils/additionalGroups.js /app/client/src/utils/additionalEvents.js ./client/src/utils/
 COPY --from=build /app/client/src/utils/labelMaterials.js /app/client/src/utils/scanCatalog.js /app/client/src/utils/scanClothing.js /app/client/src/utils/scanGoods.js /app/client/src/utils/everyday.js /app/client/src/utils/garments.js /app/client/src/utils/garmentIndex.js ./client/src/utils/
 COPY --from=build /app/client/src/utils/entityEvidence.js /app/client/src/utils/makerLedger.js /app/client/src/utils/makerIntake.js /app/client/src/utils/productLedger.js /app/client/src/utils/productReceipts.js /app/client/src/utils/reviewedProducts.js /app/client/src/utils/verifiedBatch.js /app/client/src/utils/batchMatch.js /app/client/src/utils/scanMatch.js ./client/src/utils/

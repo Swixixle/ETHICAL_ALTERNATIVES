@@ -1,3 +1,5 @@
+import {CheckedNote} from './Evidence.jsx';
+import {archiveMatches} from '../utils/reviewLedger.js';
 import React, {useState} from 'react';
 import './Research.css';
 
@@ -34,10 +36,11 @@ export function Overview({stats}){
   return <section className="intro rs-home">
     <small>April 2026 &nbsp; / &nbsp; Research archive</small>
     <h1>Follow the sources.</h1>
-    <p>Open an organization to explore its archived research. See where a source appeared and how the system described it at the time.</p>
+    <p>Choose an organization to browse its saved sources. Select “Checked passages” to read the excerpts behind reviewed statements and see how a case changed over time.</p>
     <div className="rs-stats">{[[stats.recovered,'Organizations with sources'],[stats.urls,'Distinct URLs'],[stats.rounds,'Search rounds']].map(([value,name])=><div key={name}><strong>{value}</strong>{name}</div>)}</div>
     <p>Of {stats.listed} organizations listed for deep research, {stats.recovered} have saved material. This includes {stats.receipts} historical receipts. The other {stats.listed-stats.recovered} are listed under “Missing reports.”</p>
     <p>Separate Sonar comparisons survive for {stats.checked} profile IDs. The original profile versions remain available in the Black Book.</p>
+    <p><a href="/research/pepsico#passages">Follow an allegation through its dismissal →</a></p>
     <a href="/research/target">See why Target’s report and receipt differ ↗</a>
   </section>;
 }
@@ -54,7 +57,7 @@ export function bySource(items){
   });
 }
 
-function Citation({url,items}){
+function Citation({url,items,review}){
   const link=new URL(url);
   const topics=[...new Set(items.map(x=>x.category).filter(c=>c!=='receipt'))];
   const statuses=[...new Set(items.map(x=>x.outcome).filter(Boolean))];
@@ -65,6 +68,7 @@ function Citation({url,items}){
   return <article className="rs-link">
     <div className="rs-top"><span>{host}</span><a {...newTab} href={url} aria-label={'Open source at '+host}>Open source ↗</a></div>
     <h3>{readable.length>14 && /[a-z]{3}/i.test(readable)?title(readable):title(topics.join(' · ')||'Receipt source')}</h3>
+    {review?<CheckedNote item={review}/>:<p className="rs-unchecked">Archive only · No passage checked here</p>}
     <p className="rs-tags">{[...new Set(items.map(x=>kinds[x.kind]))].join(' · ')}{statuses.length>1&&' · Multiple outcome labels'}</p>
     <details>
       <summary>{items.length===1?'View saved entry':'View '+items.length+' saved entries'}</summary>
@@ -85,11 +89,13 @@ export default function Research({name,slug,r}){
   const [topic,setTopic]=useState('');
   const [status,setStatus]=useState('');
   const [limit,setLimit]=useState(10);
+  const matches=archiveMatches(slug,r.items);
+  const [scope,show]=useState(()=>location.hash==='#passages'&&matches.size?'checked':'all');
   const normalized=query.trim().toLowerCase();
-  const items=r.items.filter(x=>(!kind||kind===x.kind)&&(!topic||topic===x.category)&&(!status||x.outcome===status)&&
-    (!normalized||Object.values(x).join(' ').replaceAll('_',' ').toLowerCase().includes(normalized)));
+  const items=r.items.filter(x=>(scope==='all'||matches.has(x.url)===(scope==='checked'))&&(!kind||kind===x.kind)&&(!topic||topic===x.category)&&(!status||x.outcome===status)&&
+    (!normalized||[...Object.values(x),matches.get(x.url)?.summary,matches.get(x.url)?.actor,matches.get(x.url)?.limit].join(' ').replaceAll('_',' ').toLowerCase().includes(normalized)));
   const groups=bySource(items);
-  function reset(){setQuery('');setKind('');setTopic('');setStatus('');setLimit(10)}
+  function reset(){show('all');setQuery('');setKind('');setTopic('');setStatus('');setLimit(10)}
   function select(field,value,set,label){
     const values=[...new Set(r.items.map(x=>x[field]).filter(Boolean))].sort();
     if(values.length<2)return null;
@@ -105,17 +111,22 @@ export default function Research({name,slug,r}){
     <ResearchNotes r={r} slug={slug}/>
     {r.urls>0 && <>
       <h2>Source links</h2>
-      <p>One URL can cover several events. The dates, entities and outcomes are historical AI extractions, which may be wrong or outdated. A linked entity may differ from the company above. Check the original source.</p>
+      <p>We checked specific passages in {matches.size} of {r.urls} linked documents. Only the statements beside those passages have been reviewed. Repeated links do not count as additional confirmation.</p>
+      <div className="buttons rs-proof-filter" role="group" aria-label="Passage review">
+        {[['all','All links'],['checked','Checked passages · '+matches.size],['other','Archive only · '+(r.urls-matches.size)]].map(([value,label])=>
+          <button key={value} aria-pressed={value===scope} onClick={()=>{show(value);setLimit(10)}}>{label}</button>)}
+      </div>
+      <p>Saved entries are historical AI extractions. They may refer to another party or have an outdated outcome.</p>
       <div className="buttons rs-tools">
         <input aria-label="Search research" type="search" placeholder="Source, agency, entity or year" value={query} onChange={e=>{setQuery(e.target.value);setLimit(10)}}/>
         {select('kind',kind,setKind,'All materials')}
         {select('category',topic,setTopic,'All topics')}
         {select('outcome',status,setStatus,'All outcomes')}
-        {(kind||topic||status||query)&&<button onClick={reset}>Clear filters</button>}
+        {(scope!=='all'||kind||topic||status||query)&&<button onClick={reset}>Clear filters</button>}
       </div>
       <div role="status" className="rs-count">{groups.length} of {r.urls} URLs · {items.length} saved {items.length===1?'entry':'entries'}</div>
       {!groups.length&&<p>Try a different term or clear the filters.</p>}
-      {groups.slice(0,limit).map(([url,records])=><Citation key={url} url={url} items={records}/>)}
+      {groups.slice(0,limit).map(([url,records])=><Citation key={url} url={url} items={records} review={matches.get(url)}/>)}
       {limit<groups.length&&<div className="buttons"><button onClick={()=>setLimit(limit+10)}>Show {Math.min(10,groups.length-limit)} more links</button></div>}
     </>}
   </section>

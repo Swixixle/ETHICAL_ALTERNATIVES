@@ -1,3 +1,6 @@
+import {historyFor,companyRecord,ownershipProof} from './reviewLedger.js';
+import {makerIdentity} from './makerLedger.js';
+import proofCss from '../components/Evidence.css?inline';
 import {companyScreen} from './productLedger.js';
 import {productNotice} from './productNotice.js';
 import {worklistCsv,questionsFor,productFor} from './worklist.js';
@@ -12,7 +15,7 @@ export function downloadCheck(element){
  copy.querySelectorAll('a').forEach(a=>a.setAttribute('href',a.href));
  const doc='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><meta name="referrer" content="no-referrer">'+
-  '<title>EthicalAlt · Company check</title><style>'+css+'</style></head><body class="portable"><main class="pro">'+copy.outerHTML+'</main></body></html>';
+  '<title>EthicalAlt · Company check</title><style>'+css+proofCss+'</style></head><body class="portable"><main class="pro">'+copy.outerHTML+'</main></body></html>';
  download(doc,'html','text/html');
 }
 export function downloadCsv(report,query,policy){
@@ -41,7 +44,14 @@ export async function copyBrief({rows,shared},query,policy){
    lines.push('Group · '+r.group,r.family.note,...r.family.sources.map(s=>s.url));
   }else if(r.profile)lines.push('Archive only for ownership · '+(r.profile.parent||'unknown'));
   else lines.push('Identity or ownership unconfirmed. Ask for the registered name.');
-  for(const f of r.findings)lines.push(f.date+' · '+f.entity+' · '+f.actor_role.replaceAll('_',' ')+' · '+f.status,f.summary,f.url);
+  for(const f of r.findings){
+   const item=companyRecord(f);
+   lines.push(f.entity+' · '+f.actor_role.replaceAll('_',' '));
+   for(const step of historyFor(item)?.history||[item])
+    lines.push(step.date+' · '+step.status,step.summary,step.proof.limit,step.proof.locator,step.url);
+  }
+  const ownership=r.maker&&ownershipProof(makerIdentity(r.maker.name));
+  if(ownership)lines.push(ownership.summary,ownership.limit,ownership.url);
   if(r.maker)lines.push('Maker sources · ownership and performance need separate verification',...r.maker.sources.map(s=>s.url));
   const checks=companyScreen(r,policy);
   if(checks.length)lines.push('US SDN names and aliases · '+policy.treasury.checked_at,

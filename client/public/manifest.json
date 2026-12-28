@@ -1,7 +1,7 @@
 {
   "name": "EthicalAlt",
   "short_name": "EthicalAlt",
-  "description": "Tap any object — find independent alternatives",
+  "description": "Scan labels on your device, explore company records and compare product alternatives.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f1520",

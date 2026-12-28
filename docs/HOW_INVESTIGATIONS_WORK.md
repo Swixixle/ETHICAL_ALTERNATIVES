@@ -1,6 +1,6 @@
-# How EthicalAlt investigations work
+# How the earlier investigation service worked
 
-This page describes how an investigation is built — from the moment you tap an object to the structured record you see in the app and what can be shared from it. It is not marketing. It is the epistemic record of the system as shipped in this repository.
+> **Historical reference.** This page describes the earlier live investigation and sharing process. The [Railway app](../README.md) uses archived research and a separate collection of checked passages. See [passage review](company-check.md#passage-review) for how to submit or correct evidence today.
 
 If you believe an investigation contains an error, the correction process is described toward the end of this page.
 

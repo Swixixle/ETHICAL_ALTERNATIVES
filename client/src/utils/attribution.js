@@ -20,8 +20,8 @@ export function partyKey(eventId, party) {
     party.effective_from,party.effective_to]);
 }
 
-// Validate at both boundaries. An old cached feed or an unreviewed import must
-// fail closed. Roles such as victim and plaintiff can live in the private ledger.
+// Validate the named role before the independent passage check in verifiedFindings.
+// Roles such as victim and plaintiff can live in the private ledger.
 export function isPublished(f) {
   return f?.review_status === 'verified' && f.slug === f.entity_id &&
     [f.event_id,f.entity_id,f.entity,f.reference,f.source,f.status,f.summary,f.topic].every(text) &&

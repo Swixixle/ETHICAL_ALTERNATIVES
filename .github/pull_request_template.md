@@ -6,18 +6,16 @@
 
 - [ ] Bug fix
 - [ ] New feature
-- [ ] Investigation profile (new or updated)
+- [ ] Evidence, company record or attribution correction
 - [ ] Chain exclusion additions
 - [ ] Documentation
 - [ ] Other: ___________
 
-## For investigation profiles
+## For evidence changes
 
-- [ ] Every claim has a primary source URL
-- [ ] Sources are government records, court filings, or established journalism
-- [ ] Tone is descriptive, not editorial
-- [ ] Profile slug follows the convention (lowercase, hyphenated)
-- [ ] `ON CONFLICT (brand_slug) DO UPDATE` in any SQL
+- [ ] Each statement names the party, role, date and outcome supported by the cited passage.
+- [ ] I checked source origins, later decisions and the limits of the public wording.
+- [ ] Tests cover both a supporting passage and a valid but irrelevant citation.
 
 ## For chain exclusions
 

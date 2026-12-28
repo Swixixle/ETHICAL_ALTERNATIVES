@@ -1,11 +1,21 @@
 // Name resolution is conservative. Never assign a parent’s agency action to an
 // alias or build a corporate group out of unrelated, unverified archive fields.
+import {ownershipEvidence} from './ownershipEvidence.js';
+import {acceptFindings,verifiedFindings} from './verifiedFindings.js';
 import {isPublished} from './attribution.js';
 import {catalog} from './scanCatalog.js';
 import {garments} from './garments.js';
 import {key,groupIds,sourcedBrand,isAmbiguous,directFindings} from './entityEvidence.js';
 import {makerIdentity} from './makerLedger.js';
 export {sourcedBrand,isAmbiguous};
+
+// A valid receipt cannot make a changed alias-to-company mapping safe.
+export function checkedFeed(feed) {
+ const findings=acceptFindings(feed?.findings);
+ const incomplete=findings.length!==verifiedFindings.length || findings.length!==feed?.findings?.length ||
+   JSON.stringify(feed?.relationships)!==JSON.stringify(ownershipEvidence);
+ return {relationships:ownershipEvidence,filings:feed?.filings||{},findings,incomplete};
+}
 function optionsFor(name,profiles){
  const token=key(name);
  if(!token)return [];
@@ -45,7 +55,13 @@ function screenOne(input,profiles,data){
  }else if(!family){
   const options=optionsFor(input,profiles);
   const exact=options.length===1&&[options[0].slug,options[0].name].some(s=>key(s)===candidate);
-  if(exact){
+  // Only the pinned legal identities can create a new match. Never resolve a
+  // company from an officer, supplier or look-alike in an incoming record.
+  const named=[...new Set(verifiedFindings.filter(f=>['parent','subsidiary'].includes(f.actor_scope)&&key(f.entity)===candidate).map(f=>f.entity_id))];
+  if(named.length===1&&!exact){
+   directId=filingId=named[0];
+   profile=profiles.find(p=>p.slug===directId);
+  }else if(exact){
    profile=options[0];directId=filingId=profile.slug;
   }else{
    const issuer=Object.keys(data.filings).find(id=>key(data.filings[id].name)===candidate);
@@ -60,7 +76,8 @@ function screenOne(input,profiles,data){
  const maker=makerFor(input);
  if(maker&&!ambiguous&&!directId)directId=maker.entity_id;
  const issuer=data.filings[filingId];
- const findings=directId==='google'&&family?.brand!=='Google'?[]:directFindings(directId,data.findings);
+ const findings=directId==='google'&&family?.brand!=='Google'?[]:directFindings(directId,data.findings)
+  .filter(f=>!f.proof||family||key(f.entity_id)===candidate||key(f.entity)===candidate);
  const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':profile?'archive':maker?'maker':suggestions.length?'possible':'missing';
  const display=family?.brand||profile?.name||issuer?.name||maker?.name||input;
  const identity=family?.brand||profile?.slug||filingId||maker?.entity_id||input;

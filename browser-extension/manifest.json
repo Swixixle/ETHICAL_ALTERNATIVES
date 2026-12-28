@@ -2,7 +2,7 @@
   "manifest_version":3,
   "name":"EthicalAlt Company Check",
   "version":"1.0.0",
-  "description":"Select a public brand name and right-click to check its corporate group and sources.",
+  "description":"Right-click a public brand name to explore ownership, company records and source excerpts in EthicalAlt.",
   "permissions":["contextMenus"],
   "background":{"service_worker":"worker.js"}
 }

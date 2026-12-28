@@ -1,4 +1,4 @@
-import {foodHistory} from './foodHistory.js';
+import {checkedFood,ownershipProof,companyRecord,currentRecords} from './reviewLedger.js';
 import {foodIdentity} from './foodIdentity.js';
 import {key,sourcedBrand,directFindings} from './entityEvidence.js';
 import {verifiedFindings} from './verifiedFindings.js';
@@ -8,11 +8,6 @@ import {suggestions} from './scanCatalog.js';
 import {veganEvidence} from './veganProof.js';
 import {compareFoodPrices} from './foodPrice.js';
 
-const cooperatives={
- 'deans-beans':'The Massachusetts SBDC documents the transition to a worker-owned cooperative.',
- 'equal-exchange':'Equal Exchange describes one vote per worker-owner.',
- 'pachamama-coffee':'Pachamama identifies the coffee growers as its owners.'
-};
 const label={
  handling:'Food handling',conduct:'Company practices',corruption:'Integrity controls',
  report:'Reporting',settlement:'Settlement',judgment:'Judgment',plea:'Guilty plea',recall:'Past recall',
@@ -23,7 +18,7 @@ const matches=(r,name)=>!!name&&r.terms.some(t=>key(t)===key(name));
 function history(info){
  const {name,owner,slug}=info;
  const rows=[];
- for(const r of foodHistory){
+ for(const r of checkedFood){
   const direct=matches(r,name);
   if(direct||matches(r,owner))rows.push({...r,scope:direct?'Named company':'Group context'});
  }
@@ -32,9 +27,7 @@ function history(info){
  const id=sourcedBrand(name)?.slug||(!owner?slug:null);
  for(const f of directFindings(slug,verifiedFindings)){
   if(!['starbucks','pepsico','kroger'].includes(f.entity_id))continue;
-  rows.push({actor:f.entity,date:f.date,summary:f.summary,topic:'conduct',url:f.primary_source_url,
-   brief:f.event_id==='nyc-dcwp-032-25-starbucks'?'New York City announced a settlement over scheduling and lost hours for hourly workers.':'',
-   source:f.source,status:f.disposition,scope:id===slug?'Named company':'Group context'});
+  rows.push({...companyRecord(f),scope:id===slug?'Named company':'Group context'});
  }
  return rows.sort((a,b)=>b.date.localeCompare(a.date));
 }
@@ -47,13 +40,14 @@ function score(info,records,policy,now){
  // concluded warnings, product notices and the price never change it.
  const since=new Date(now);
  since.setUTCFullYear(since.getUTCFullYear()-7);
- const event=records.find(r=>r.scope==='Named company'&&['judgment','plea','settlement'].includes(r.status)&&
+ const event=records.find(r=>r.proof&&r.scope==='Named company'&&['judgment','plea','settlement'].includes(r.status)&&
   Date.parse(r.date)>=since.getTime()&&Date.parse(r.date)<=now);
- if(event)return {tier:'C',title:'Review the record',reason:event.brief||event.summary,event};
+ if(event)return {tier:'C',title:'Review the record',reason:event.summary,event};
  const maker=info.maker;
- if(maker&&cooperatives[maker.entity_id]&&!makerCheck(maker,policy?.findings).hold&&
+ const ownership=ownershipProof(maker);
+ if(ownership&&!makerCheck(maker,policy?.findings).hold&&
   nameScreen(policy?.treasury,maker.entity_id,now)==='no_match'){
-  return {tier:'A',title:'Shared ownership',reason:cooperatives[maker.entity_id]};
+  return {tier:'A',title:'Shared ownership',reason:ownership.summary,ownership};
  }
  if(!info.source&&!records.length)return {tier:'?',title:'More evidence needed',reason:'We could not verify this producer in the records checked.'};
  const past=records.find(r=>r.status==='recall'&&r.scope==='Named company');
@@ -92,7 +86,7 @@ export function foodGuide(result,policy,{prefs=[],previous,now=Date.now(),includ
  if(unsafe)return {likely,tier:'?',title:'Check the sides',reason:'Scan one item at a time and include the complete warning line.',records:[]};
  if(!info&&result.mark)return {likely:false,tier:'?',title:'Possible logo',reason:'This could be '+result.mark+'. Add the printed name to check the company.',records:[]};
  if(!info)return {likely:false,tier:'?',title:'Show the food label',reason:'Try the brand, product name or producer line. A barcode alone may be enough to check a notice.',records:[]};
- const records=info.distributor||info.retail?[]:history(info),grade=score(info,records,policy,now);
+ const records=info.distributor||info.retail?[]:history(info),grade=score(info,currentRecords(records),policy,now);
  const price=info.kind&&info.price;
  const comparison=price&&previous?.kind===info.kind?compareFoodPrices(price,previous.price):'';
  return {...grade,likely,info,records,price,comparison,

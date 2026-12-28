@@ -1,5 +1,6 @@
 {
   "name": "ethicalalt-server",
+  "description": "Express services for EthicalAlt’s company archive, reviewed evidence, product catalog and selected US recall notices.",
   "private": true,
   "version": "0.0.1",
   "type": "module",

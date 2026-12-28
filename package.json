@@ -1,6 +1,6 @@
 {
   "name": "ethicalalt",
-  "description": "EthicalAlt — React + Express investigative shopping lens (photo, tap, sourced corporate record + local alternatives)",
+  "description": "EthicalAlt combines on-device label scanning with company research, source excerpts and product comparisons.",
   "private": true,
   "version": "0.0.1",
   "workspaces": [

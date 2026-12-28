@@ -163,15 +163,15 @@ export const additionalEvents = [
   },
   {
     event_id: 'epa-sdwa-hq-2023-0001-eo', review_status: 'verified',
-    date: '2022-11-03', topic: 'Drinking water near Cordova, Illinois',
+    date: '2022-11-02', topic: 'Drinking water near Cordova, Illinois',
     question: 'Which facilities make the goods we buy, and can you provide their latest PFAS monitoring reports?',
     parties: [{
       entity_id: '3m', entity: '3M Company',
       actor_scope: 'parent', actor_role: 'respondent',
-      effective_from: '2022-11-03', effective_to: '2022-11-03',
+      effective_from: '2022-11-02', effective_to: '2022-11-02',
       review_status: 'verified', disposition: 'settlement',
       status: 'EPA consent order on PFAS',
-      summary: '3M agreed to test drinking water near its Cordova facility and provide treatment under the EPA order. The order concerns this location and does not identify individual consumer products.',
+      summary: '3M agreed to offer water sampling near its Cordova facility and submit a plan to EPA for treatment systems it had offered or installed.',
       reference: 'EPA docket SDWA-HQ-2023-0001-EO · Cordova consent order',
       primary_source_url: 'https://www.epa.gov/system/files/documents/2022-11/Final.signed.AOC%20SDWA%201431.3M%20Cordova%20IL.Nov_.%2003%202022_1.pdf',
       source: 'U.S. Environmental Protection Agency', checked: '2026-12-27'

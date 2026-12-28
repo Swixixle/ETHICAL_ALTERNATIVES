@@ -1,11 +1,10 @@
-# Investigation Profiles
+# Historical investigation profiles
 
-EthicalAlt maintains a database of corporate investigation profiles.
-Each profile is built from public records.
+> **Historical inventory.** The tables preserve earlier profile batches and concern labels. Treat these labels as unverified archive material. The [Black Book](https://ethicalalt-production.up.railway.app/black-book) includes saved versions, and the [current coverage guide](../README.md#what-the-evidence-covers) explains which statements have passage reviews.
 
 ---
 
-## Current Database
+## Original database batches
 
 ### Volume 1
 
@@ -100,13 +99,13 @@ Each profile is a JSON file in `server/db/profiles_v1/` or `profiles_v2/`.
 
 ## Contributing a Profile
 
-Use the [Investigation Profile issue template](.github/ISSUE_TEMPLATE/investigation_profile.md).
+Use the [Investigation Profile issue template](../.github/ISSUE_TEMPLATE/investigation_profile.md).
 
 Requirements:
 - Every claim has a primary source URL
 - Sources are government records, court filings, or established journalism
 - Tone is descriptive, not editorial
-- You have read the [contributing guidelines](.github/CONTRIBUTING.md)
+- You have read the [contributing guidelines](../.github/CONTRIBUTING.md)
 
 We review every submission. If claims cannot be verified to primary sources,
 we will ask for corrections before merging.
@@ -129,4 +128,4 @@ YouTube → google
 When vision identifies "Marlboro," the alias lookup fires the
 Philip Morris investigation profile.
 
-[→ Add an alias](https://github.com/Swixixle/ethicalalt/edit/main/server/db/brand_aliases.json)
+[View the original alias list](../server/db/brand_aliases.json)

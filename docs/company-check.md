@@ -23,3 +23,19 @@ Run the five node test files specified by Dockerfile.railway and node server/rai
 ```sh
 (cd browser-extension && zip -Xq ../client/public/ethicalalt-check.zip manifest.json worker.js README.txt)
 ```
+
+## Passage review
+
+Open **Evidence lab** at `/compare`. In the fictional jacket exercise, select **Same document, wrong passage**. The citation still exists and the fiber finding must disappear. Changing the number of articles repeats the same complaint. Those copies supply zero independent confirmations. D3 is a local illustration while the external benchmark rule is pending.
+
+The source collection groups related documents by an explicit update link. The two linked histories cover FTC matter 221 0158 and FDA letter 679972. In Research, choose **Checked passages** or open `/research/pepsico#passages`. A checked note covers only its displayed wording. The saved AI extractions and ratings remain separate, including entries that cite the same URL.
+
+### Adding a review
+
+1. Read the original document, confirm the publisher and document date, and look for subsequent decisions, corrections and remediation. Identify the specific party, its role, and what each passage actually supports. Keep a short excerpt, precise location, source URL, review date and plain-language limitation. A parent company, subsidiary, individual and product each require their own support.
+2. For a direct action, submit the candidate in `verifiedFindings.js` or `additionalEvents.js`. Record the independent review in `reviewCore.js` or `reviewAdditional.js`. Do not generate approvals automatically from candidates. Review the status, summary, actor, role, scope, dates and exact URL together. A failed comparison omits the finding. Both the publisher and the client gate the output.
+3. For food claims, check the exact actor and every label alias in `reviewFood.js`. Keep maker statements separate from third-party reporting. Ownership checks also require the existing live maker screen for an A. Only a current, directly named and reviewed qualifying action can produce a C. Background and press passages have no grade authority.
+4. Connect any updated document in `reviewLedger.js` by matter, claim, actor and predecessor. Update the public wording, add a test for the superseded status, and retain both documents. Do not join by organization or date alone.
+5. Run `npm run test:attribution` and `npm run test:vegan`, including a wrong-passage test. Check the company report, downloaded brief, grocery guide, Research and archive view. Revise coverage expectations when new documents are actually checked.
+
+Reviews are snapshots. No automatic model inference, continuous source monitoring or independent legal review is implied. Source substitutions in a feed cannot change a reviewed passage. Changes to the review files themselves require editorial review.

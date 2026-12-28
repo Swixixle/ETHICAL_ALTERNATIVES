@@ -1,5 +1,6 @@
 {
   "name": "ethicalalt-client",
+  "description": "React interface for scanning product labels, checking company claims against source passages and exploring alternatives.",
   "private": true,
   "version": "0.0.1",
   "type": "module",

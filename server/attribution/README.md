@@ -43,14 +43,34 @@ the local role checks described below.
   same action. Only merge event IDs when the source establishes the match,
   as with SEC 2023-4. Never sum figures across entries.
 
-## Publication
+## From a draft to a public record
 
-There is no automatic promotion or scoring. Review the named party, role,
-event date and status, then check the controlling primary document and
-pinpoint. Confirm any amount separately for that party, distinguishing
-penalties from restitution, refunds, awards and proposed sums. Record only
-that party's summary in the manually reviewed event list in
-client/src/utils/verifiedFindings.js. Use the same event ID for all parties
-and an independent entity ID for each. Public records require both event
-and party verification. A claimant, witness, regulator, beneficiary or victim
-is excluded from adverse findings. Re-run the tests before release.
+The offline queue never publishes or grades a company. The app checks the
+named party and the supporting passage separately. A valid government URL
+alone cannot qualify a statement.
+
+1. Find the original document and any later decision. Record the named
+   party, role, date and disposition. Separate allegations from findings.
+   Check amounts for that party and distinguish refunds, restitution and
+   penalties. Keep a later correction, dismissal or remediation visible.
+2. In `client/src/utils/verifiedFindings.js` or `additionalEvents.js`,
+   record only the summary the source supports. Use a unique ID for each
+   event and a separate entity ID for each party. The role check excludes
+   claimants, witnesses, regulators, beneficiaries and victims from adverse
+   findings.
+3. Record the independently checked wording in `reviewCore.js` or
+   `reviewAdditional.js`. Include the original URL, a short exact excerpt,
+   a locator, the review date and a plain explanation of the limits. Check
+   the public question, role and scope as well. The current passage registry
+   supports one named party per event ID. Hold additional parties for
+   separate review and extend the registry before publishing them.
+4. Run `npm run test:attribution` and check the report in Company check.
+   Confirm that “Show evidence” displays the intended passage. In the
+   Evidence lab, try a valid document with the wrong passage. The fiber
+   finding must disappear. Test both the original and later wording if the
+   matter has a follow-up in `reviewLedger.js`.
+
+The app compares records to the saved approvals. It does not re-read every
+source when a shopper opens a report. A new claim or revised summary needs
+a fresh review. An archive link by itself never verifies the other
+statements attached to it.

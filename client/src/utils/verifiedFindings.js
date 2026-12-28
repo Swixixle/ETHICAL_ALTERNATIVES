@@ -1,4 +1,5 @@
 import {additionalEvents} from './additionalEvents.js';
+import {companyProof} from './reviewGate.js';
 import {publicFindings} from './attribution.js';
 
 // Manually checked party-specific receipts. The effective range is the day
@@ -135,4 +136,24 @@ export const reviewedEvents = [
   ...additionalEvents
 ];
 
-export const verifiedFindings = publicFindings(reviewedEvents);
+// Role validation and source support are independent requirements.
+export function evaluateFindings(events) {
+  return publicFindings(events).flatMap(f=>{
+    const proof=companyProof(f);
+    return proof ? [Object.freeze({...f,checked:proof.checked,proof})] : [];
+  });
+}
+export const verifiedFindings = Object.freeze(evaluateFindings(reviewedEvents));
+
+// A stale or tampered API response cannot introduce new claims, edit a phrase,
+// change a role or swap in a different document. Reject duplicate party keys.
+export function acceptFindings(rows){
+  if(!Array.isArray(rows))return [];
+  return verifiedFindings.filter(local=>{
+    const matches=rows.filter(row=>row?.attribution_key===local.attribution_key);
+    const row=matches[0];
+    return matches.length===1 && Object.keys(local).every(k=>k==='proof'
+      ? Object.keys(local.proof).every(field=>row.proof?.[field]===local.proof[field])
+      : row[k]===local[k]);
+  });
+}

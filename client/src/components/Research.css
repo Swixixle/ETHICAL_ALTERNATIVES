@@ -26,3 +26,6 @@
 .bb-index .bb-index-item small{flex-shrink:0;max-width:44%;white-space:normal;text-align:right}
 @media(max-width:760px){.archive .rs-nav{margin-top:8px}.rs .rs-tools select{flex:1 1 130px}.mast nav{flex-wrap:wrap}.bb-page .mast nav a{font-size:13px}.rs-nav a{font-size:14px}.rs .ea-log,.rs p{font-size:14px}.bb-page .mast{gap:14px}}
 @media(max-width:415px){.bb-page .mast nav{width:100%;justify-content:space-between;padding:0 0 5px}.bb-page .mast{padding:12px 4%}.rs-nav{gap:6px}.bb-page .rs-nav a{padding:10px 12px}}
+.rs .rs-unchecked{color:#d5b98e;font:13px/1.5 system-ui,sans-serif}
+.rs .rs-proof-filter{gap:6px;margin:14px 0}
+.rs .rs-proof-filter button{font-size:14px}

@@ -1,3 +1,7 @@
+import PassageBrowser from './components/PassageBrowser.jsx';
+import EvidenceTrial from './components/EvidenceTrial.jsx';
+import {ProfileEvidence} from './components/Evidence.jsx';
+import {checkedFeed} from './utils/companyCheck.js';
 import {CatalogProvider} from './components/Catalog.jsx';
 import Ownership from './components/Ownership.jsx';
 import CompanyCheck from './components/CompanyCheck.jsx';
@@ -21,8 +25,10 @@ function Compare(){
   const [items,setItems]=useState(examples[0].slice(1,3));
   function choose(n){setI(n);setItems(examples[n].slice(1,3))}
   return <main className="compare">
-    <small>Evidence lab &nbsp; / &nbsp; Fictional examples</small>
-    <h1>What changes the label?</h1>
+    <EvidenceTrial/>
+    <PassageBrowser/>
+    <details><summary>Try the original keyword classifier</summary>
+    <h2>What changes the label?</h2>
     <p>Try the original incident classifier. Edit either description to see which rule wins. This test uses text only and cannot establish whether a claim is true.</p>
     <div className="buttons">{examples.map(([name],n)=><button key={name} aria-pressed={n===i} onClick={()=>choose(n)}>{name}</button>)}<button onClick={()=>choose(i)}>Reset</button></div>
     <div className="pair">{items.map((v,n)=><label key={n}><small>Description {n?'B':'A'}</small>
@@ -30,6 +36,7 @@ function Compare(){
       <output>{v.trim()?resolveIncidentActionType({description:v}).action_type.replaceAll('_',' '):'Add text'}</output>
     </label>)}</div>
     <p className="note">{items.every((v,n)=>v===examples[i][n+1])?examples[i][3]:'Compare each label with the event a reader would need to know about. Reset to restore the original example.'}</p>
+    </details>
   </main>;
 }
 
@@ -64,7 +71,11 @@ function Record({slug,rows,pick,research,embedded=false}){
       <a href={'/research/'+encodeURIComponent(slug)} aria-current={research?'page':undefined}>{r.urls?'Research · '+r.urls+' links':'Research history'}</a>
     </nav>}
     {research?<Research slug={slug} name={data.profile.brand_name} r={r}/>:<>
+    <h1 className="ea-profile-title">{p.brand_name}</h1>
     <Ownership name={p.brand_name} archive/>
+    <ProfileEvidence slug={slug} items={r.items}/>
+    <details className="ea-legacy"><summary>Open historical profile · unverified summaries</summary>
+    <p>These saved ratings and descriptions can be outdated or incorrect. A linked source may cover a different party. Only the separately checked passages above have been reviewed for the statements shown there.</p>
     <div className="source">
       {data.versions.length>1?<><label>Saved version <select value={version} onChange={e=>setVersion(Number(e.target.value))}>
         {data.versions.map((v,i)=><option key={v.archive_source} value={i}>{i+1} of {data.versions.length} · {(v.archive_source.startsWith('server/')?'Server ':'Root ')+v.archive_source.split('/').at(-2).replace('profiles_','')}</option>)}
@@ -73,6 +84,7 @@ function Record({slug,rows,pick,research,embedded=false}){
     </div>
     {p.primary_sources?.length>0 && <details><summary>Sources listed in this record ({p.primary_sources.length})</summary>{p.primary_sources.map(u=><a key={u} href={u} rel="noopener noreferrer" target="_blank">{u}</a>)}</details>}
     <DossierCard key={p.archive_source} profile={p} prev={idx>0?rows[idx-1]:null} next={idx>=0?rows[idx+1]:null} onNavigate={pick}/>
+    </details>
     </>}
   </>;
 }
@@ -120,10 +132,10 @@ function Book({research}){
         {slug?<><button className="return" onClick={()=>pick('')}>← All results</button><Record key={slug} slug={slug} rows={rows} pick={pick} research={research}/></>:research?<Overview stats={index.researchStats}/>:<section className="intro">
           <small>Corporate accountability &nbsp; / &nbsp; Archive</small>
           <h1>Who’s behind the label?</h1>
-          <p>Find an organization to explore its history, the sources behind each entry and any alternatives on file. Use a photo to look up a printed brand name on your device.</p>
+          <p>Find an organization to see its saved profiles and any reviewed company records. Open “Show evidence” to check the source and see where its conclusions stop.</p>
           <div className="buttons">{['amazon','walmart','nestle'].map(s=>rows.find(r=>r.slug===s)).filter(Boolean).map(p=><button key={p.slug} onClick={()=>pick(p.slug)}>{p.name} ↗</button>)}</div>
           <p><a href="/research">Browse {index.researchStats.urls} recovered source links →</a></p>
-          <p><a href="/compare">Try the incident classifier →</a></p>
+          <p><a href="/compare">Test the evidence behind a claim →</a></p>
         </section>}
       </div>
     </div>
@@ -140,7 +152,7 @@ function Professional(){
   const evidence=useResource('/api/v1/evidence');
   if(!index||!evidence)return <main className="pro" role="status">Loading public records…</main>;
   if(index.error||evidence.error)return <main className="pro" role="alert">Couldn’t load the evidence. <a href="/pro">Try again</a></main>;
-  return <CatalogProvider><CompanyCheck profiles={index.profiles} evidence={evidence}/></CatalogProvider>;
+  return <CatalogProvider><CompanyCheck profiles={index.profiles} evidence={checkedFeed(evidence)}/></CatalogProvider>;
 }
 function Site(){
   const pro=location.pathname.replace(/\/$/,'')==='/pro';

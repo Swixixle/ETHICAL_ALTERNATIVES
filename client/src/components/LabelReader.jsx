@@ -239,7 +239,7 @@ export default function LabelReader({profiles,Report}){
     <div hidden={!clothes}><Garment scanTest={scanTest} liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
-      <div><h1>Who’s behind the label?</h1><p>See the company, check the sources and find a similar product.</p></div>
+      <div><h1>Who’s behind the label?</h1><p>Tap a brand in a photo or type its name. Check the sources and explore similar products.</p></div>
       <div className="lens-actions lens-capture">
         <button className="lens-btn gold" onClick={()=>{setClothes(true);requestLive(performance.now())}}><Icon camera/>Start live clothing scan</button>
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
@@ -325,7 +325,7 @@ export default function LabelReader({profiles,Report}){
           </div><p className="lens-note" role="status">{active.styleNote||'Optional on-device suggestions work best with a box around the entire item.'}</p></div>
         </div>}
         <ScanAlternatives key={active.id} item={item} onChange={item=>edit({item,edited:true})} brand={matched}/>
-      </>:brand?<><p className="notice">Saved records may contain AI errors or outdated claims. Check dates and sources. <a href={'/black-book/'+encodeURIComponent(brand.slug)} target="_blank" rel="noreferrer">Open {brand.name} separately ↗</a></p>
+      </>:brand?<><p className="notice">Look for “Show evidence” to see what a source supports. Archived AI summaries may contain errors or outdated claims. <a href={'/black-book/'+encodeURIComponent(brand.slug)} target="_blank" rel="noreferrer">Open {brand.name} separately ↗</a></p>
         <Report key={brand.slug} slug={brand.slug} rows={[]} research={active.mode==='research'} embedded/></>:null}
     </section>}
     <details className="lens-help"><summary>What can the scanner recognize?</summary>

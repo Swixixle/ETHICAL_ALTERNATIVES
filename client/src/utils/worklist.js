@@ -37,7 +37,7 @@ function cell(value){
 export function worklistCsv({rows,shared},time,policy){
  const data=[['Checked UTC','Input','Match','Coverage','Documented group','Related names in list',
   'Question to ask','Group sources','Named party','Role','Action date','Disposition','Status','Reference','Agency or court source',
-  'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Example product ID','Maker ID','Item claim','Item source date','Maker labor source','Online stock','Last stock check','US recall screen','US SDN names and aliases','Name check date','Review notes']];
+  'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Example product ID','Maker ID','Item claim','Item source date','Maker labor source','Online stock','Last stock check','US recall screen','US SDN names and aliases','Name check date','Review notes','Reviewed wording','Document location','Source excerpt','Scope limit','Passage checked']];
  for(const r of rows){
   const checks=companyScreen(r,policy);
   const notice=r.group?productNotice(r.display):null;
@@ -53,7 +53,7 @@ export function worklistCsv({rows,shared},time,policy){
     lead?.sku_id,lead?.maker_id,lead?.material_claims.join(' | '),lead?.last_verified,lead?.labor_source,
     lead?(lead.check.stock?'Online stock reported':'Unconfirmed'):'',lead?.check.status?.checked_at,
     lead?(lead.check.screened?'No match in selected US reports since '+lead.check.status.recall_since:'Unknown'):'',
-    checks.map(c=>c.name+' · '+c.result).join(' | '),checks.length?policy.treasury.checked_at:'','']);
+    checks.map(c=>c.name+' · '+c.result).join(' | '),checks.length?policy.treasury.checked_at:'','',f?.summary,f?.proof?.locator,f?.proof?.quote,f?.proof?.limit,f?.proof?.checked]);
   }
  }
  return data.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';

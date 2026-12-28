@@ -27,6 +27,26 @@ The gate groups variants by maker and product. It compares the fresh feed with t
 - **Retry checks** covers temporary failures. Rerun verification after the service recovers. Previously reviewed manual listings retain their original receipts.
 - **Excluded** records unavailable and unsupported goods. Already-listed rows are counted separately. Unresolved vendor rows stay outside attributed product totals.
 
+## What shoppers can check
+
+A listing connects an item to a seller. A separate company record names the
+party in a specific document. Use **Why this grade?** in Food mode to see
+which records apply directly to a company. **Show evidence** opens the
+source passage and its limits. A related brand, a news report or a past
+recall supplies context and cannot lower a company’s grade on its own.
+A possible package notice takes precedence over the grade.
+
+The scanner matches printed identifiers against selected US notices in the
+catalog. These records have gaps. Check the product, lot and date in the
+original notice. This lookup is separate from the catalog checks that
+decide whether an offer appears.
+
+The service refreshes its FDA and USDA notice indexes in the background.
+When configured, the FDA queue restores its progress from the private
+bucket using `fda-checkpoint.mjs`. An unavailable checkpoint can leave
+the bundled notices on screen. Check the dates and pending counts under
+`publicNotices` in `/api/v1/catalog` before relying on coverage.
+
 ## Review a candidate
 
 1. Match the merchant product and variant using `availability_url`, the source receipt and the merchant's IDs. The receipt records when the page was read, its first-party URL and the SHA-256 digest of the response. The digest allows comparison with a saved response. It does not preserve the response or prove who made the item.
@@ -44,6 +64,6 @@ Confirm the maker and the storefront origin in the maker ledger. Opt the exact m
 - Keep the feed file immutable. Add a reviewed listing to `reviewedProducts.js` only after checking the specific merchant ID, canonical listing, ingredients or materials, public evidence and maker identity. Use `review_status: 'published'` and a dated `last_verified`. A draft or missing field fails closed. The historical listings have separate receipts in `productReceipts.js`.
 - A listing key identifies the product page. Incoming Shopify SKUs retain their own variant IDs and the corresponding product key. A match with a published listing does not promote the imported variants. The garment matcher requires a known image variant and filters out unavailable IDs.
 - Run `npm run catalog:snapshot` to check the public inventory, review both seed diffs and inspect any holds. Resolve potential recalls, changed merchant IDs and name matches manually before releasing a hold. Never stage private receipts. Run `npm run test:catalog` and the complete Railway build.
-- The read-only /api/v1/catalog projection includes counts by exclusion reason. The service logs changes by listing ID and time. Stock tasks run in batches of up to ten per store every five minutes, targeting six hours for low option counts and twelve for others. Checks with unknown stock can retry after four hours. Independent jobs refresh recent US recall leads and Treasury every twelve hours and earlier recall history every three days. A failed request cannot refresh an earlier positive or remove a review hold. After 24 hours, stale stock, recent recall checks or name screens suppress automatically published offers. Previously edited examples may show unconfirmed stock. Server changes are in memory. A restart reloads the deployed seeds. Save confirmed exclusions to the reviewed ledger before redeploying.
+- The read-only /api/v1/catalog projection includes counts by exclusion reason. The service logs changes by listing ID and time. Stock tasks run in batches of up to ten per store every five minutes, targeting six hours for low option counts and twelve for others. Checks with unknown stock can retry after four hours. Independent jobs refresh recent US recall leads and Treasury every twelve hours and earlier recall history every three days. A failed request cannot refresh an earlier positive or remove a review hold. After 24 hours, stale stock, recent recall checks or name screens suppress automatically published offers. Previously edited examples may show unconfirmed stock. Stock, recall screening and Treasury updates stay in memory. A restart reloads their deployed seeds. The separate FDA notice queue can restore a saved checkpoint. Save confirmed exclusions to the reviewed ledger before redeploying.
 - A reachable page alone cannot establish stock. A reported online offer cannot establish local inventory. CPSC and FDA food enforcement comparisons use product and maker terms, with UPC support for CPSC when available. Possible matches from the last 365 days block display pending review. Two earlier years of possible matches provide context only. See [CPSC](https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information) and [openFDA](https://open.fda.gov/apis/food/enforcement/).
 - The SDN comparison screens known local identities against listed organizations and strong aliases. Normalization, limited transliteration and close token matches can create private review leads. Weak aliases are excluded per [OFAC guidance](https://ofac.treasury.gov/faqs/122). The screen cannot establish ownership, identity or compliance. Only reviewed public identities are screened locally. No uploaded list, shopper text or location is sent to these services.
