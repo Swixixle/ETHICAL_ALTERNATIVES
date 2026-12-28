@@ -1,5 +1,7 @@
 # EthicalAlt profile research standard
 
+> **Historical research process.** These instructions describe the earlier investigation pipeline. The public app uses saved profiles and a separate collection of checked passages. Consult the [current review process](https://github.com/Swixixle/ETHICAL_ALTERNATIVES/blob/deploy/railway-archive/docs/company-check.md) before relying on a claim. Scans do not launch this pipeline.
+
 This document defines how EthicalAlt profiles are researched, written, and verified. It is procedural trust infrastructure: **if something happened it should be verifiable; if something is claimed there should be a receipt.**
 
 ---

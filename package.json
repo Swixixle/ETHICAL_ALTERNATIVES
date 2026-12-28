@@ -1,6 +1,6 @@
 {
   "name": "ethicalalt",
-  "description": "EthicalAlt — React + Express investigative shopping lens (photo, tap, sourced corporate record + local alternatives)",
+  "description": "EthicalAlt product comparison and company evidence. Earlier React and Express app. See deploy/railway-archive for the live version.",
   "private": true,
   "version": "0.0.1",
   "workspaces": [

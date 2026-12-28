@@ -1,6 +1,6 @@
-# ETHICAL_ALTERNATIVES — System documentation
+# EthicalAlt system documentation for the earlier application
 
-This document describes the **current state of the repository** as of the last full pass over the source files. Where behavior depends on deployment (database contents, secrets), that is called out explicitly.
+> **Historical reference.** This describes the application served by `server/index.js`, including its provider calls, database and sharing features. The [Railway build](../README.md#railway-build) serves `server/railway.mjs`. See the [current product guide](../README.md) for its capabilities and setup.
 
 ---
 

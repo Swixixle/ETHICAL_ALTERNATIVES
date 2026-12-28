@@ -1,123 +1,28 @@
 ---
-name: Investigation Profile Submission
-about: Submit a corporate investigation profile for the database
+name: Company evidence or correction
+about: Document a specific claim, identify a missing outcome or correct an attribution
 labels: investigation-profile
 ---
 
-## Company
+## Company and claim
 
-**Brand name:**
-**Parent company:**
-**Brand slug (lowercase, hyphenated):**
-**Product category:**
+- Company and role in the original document
+- Brand or product, if relevant
+- Link to the result that needs a change
+- Exact wording proposed for shoppers
 
----
+## Supporting passage
 
-## TAX RECORD
+- Original source, publisher and URL
+- Document date and date checked
+- Page, section or paragraph and short quotation
+- What this passage establishes
+- What remains unknown
 
-<!-- What is the company's effective tax rate vs. statutory? -->
-<!-- Any offshore structures documented? -->
-<!-- Government subsidies received? (Good Jobs First) -->
+## Other sources and later events
 
-**Sources:**
--
+- Identify any reporting that relies on the same original source.
+- Include the outcome and any later corrections, dismissals or closeouts with links and passages.
+- If ownership matters, document the relationship on the relevant date.
 
----
-
-## LEGAL RECORD
-
-<!-- Court cases, settlements, criminal charges -->
-<!-- Include: case name, year, outcome, amount if applicable -->
-
-**Sources:**
--
-
----
-
-## LABOR RECORD
-
-<!-- OSHA violations (with count and fine amount) -->
-<!-- NLRB cases -->
-<!-- Wage theft settlements (DOL) -->
-<!-- Living wage certification: yes/no -->
-<!-- Union suppression documented: yes/no -->
-
-**Sources:**
--
-
----
-
-## ENVIRONMENTAL RECORD
-
-<!-- EPA ECHO enforcement actions -->
-<!-- Penalties paid -->
-<!-- Any Superfund involvement -->
-
-**Sources:**
--
-
----
-
-## POLITICAL
-
-<!-- Annual lobbying spend and year -->
-<!-- PAC donations and year -->
-<!-- Specific policy focus areas -->
-
-**Sources:**
--
-
----
-
-## PRODUCT HEALTH
-
-<!-- Health implications specific to this product category -->
-<!-- FDA recalls if any -->
-<!-- Ingredient concerns if applicable -->
-
-**Sources:**
--
-
----
-
-## EXECUTIVE WEB
-
-<!-- CEO/founder other business interests (if relevant) -->
-<!-- Major shareholder other businesses -->
-<!-- Documented conflicts -->
-
-**Sources:**
--
-
----
-
-## SUMMARY
-
-<!-- 3-5 sentence plain language summary of the documented record -->
-<!-- Tone: factual, not prosecutorial -->
-
----
-
-## VERDICT TAGS
-
-<!-- Select all that apply: -->
-<!-- tax_avoidance, labor_violations, union_suppression, corruption, -->
-<!-- bribery, environmental_violations, greenwashing, health_concerns, -->
-<!-- product_safety_issues, political_influence, antitrust, -->
-<!-- wage_theft, racial_discrimination, worker_safety, price_fixing, -->
-<!-- research_suppression, sanctions_violations, clean_record, -->
-<!-- living_wage, worker_owned, bcorp, fair_trade -->
-
-**Tags:**
-
-**Overall concern level:** significant / moderate / minor / clean
-
----
-
-## CHECKLIST
-
-- [ ] Every claim has a primary source URL
-- [ ] Sources are government records, court filings, or established journalism
-- [ ] Tone is descriptive, not editorial
-- [ ] I have not included unverifiable claims
-- [ ] I have read the contributing guidelines
+Please omit private contact information and personal data. A missing record leaves the question open.
