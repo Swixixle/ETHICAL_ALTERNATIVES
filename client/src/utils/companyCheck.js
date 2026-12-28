@@ -1,6 +1,7 @@
 // Name resolution is conservative. Never assign a parent’s agency action to an
 // alias or build a corporate group out of unrelated, unverified archive fields.
-import {companyEvidence} from './evidenceScope.js';
+import {companyEvidence,canonicalRecord} from './evidenceScope.js';
+import {companyRecord} from './reviewLedger.js';
 import {ownershipEvidence} from './ownershipEvidence.js';
 import {acceptFindings,verifiedFindings} from './verifiedFindings.js';
 import {isPublished} from './attribution.js';
@@ -42,6 +43,25 @@ export function makerFor(name){
 export function needsReview(row){
  return ['missing','ambiguous','possible','archive','maker','passage'].includes(row.state);
 }
+// The archive slug is a folder, not a legal identity. Apply the same rule to
+// a profile heading, a company query and the name printed on an export.
+function namesParty(name,f,brand=sourcedBrand(name)){
+ if(!name||isAmbiguous(name))return false;
+ if(f.entity_id==='google')return brand?.brand==='Google';
+ if(brand)return brand.slug===f.entity_id;
+ return [f.entity_id,f.entity].some(term=>key(term)===key(name));
+}
+export function profileEvidence(name,slug){
+ const brand=sourcedBrand(name);
+ const {food,context}=companyEvidence(brand?.brand||name,slug);
+ const direct=[];
+ for(const f of verifiedFindings){
+  if(namesParty(name,f,brand))direct.push(companyRecord(f));
+  else if(f.entity_id===slug)context.push(companyRecord(f));
+ }
+ return {direct,food,context};
+}
+
 function screenOne(input,profiles,data){
  const records=data.relationships;
  const family=sourcedBrand(input,records);
@@ -77,14 +97,14 @@ function screenOne(input,profiles,data){
  const maker=makerFor(input);
  if(maker&&!ambiguous&&!directId)directId=maker.entity_id;
  const issuer=data.filings[filingId];
- const findings=directId==='google'&&family?.brand!=='Google'?[]:directFindings(directId,data.findings)
-  .filter(f=>!f.proof||family||key(f.entity_id)===candidate||key(f.entity)===candidate);
+ const findings=directFindings(directId,data.findings).filter(f=>namesParty(input,f));
  // Food terms are exact editorial matches. Never promote a suggested archive
  // alias, a peer brand or an issuer ID into evidence for the queried party.
  const evidence=companyEvidence(ambiguous?'':family?.brand||input,ambiguous?'':family?.slug||profile?.slug,maker);
  if(evidence.food.length)suggestions=[];
  const state=ambiguous?'ambiguous':family?'sourced':issuer||findings.length?'records':evidence.food.length?'passage':profile?'archive':maker?'maker':suggestions.length?'possible':'missing';
- const display=family?.brand||profile?.name||issuer?.name||maker?.name||input;
+ const heading=family?.brand||profile?.name||issuer?.name||maker?.name||input;
+ const display=findings.length&&!namesParty(heading,findings[0])?findings[0].entity:heading;
  const identity=family?.brand||profile?.slug||filingId||maker?.entity_id||input;
  const group=family&&!ambiguous?family.group:'';
  const peers=group?records.filter(r=>r.group===group&&r.brand!==family.brand).map(r=>r.brand):[];
@@ -97,7 +117,9 @@ function screenOne(input,profiles,data){
  return {input,display,identity,profile,group,family,filingId,issuer,findings,peers,suggestions,state,groupReview,maker,evidence};
 }
 export function checkCompanies(names,profiles,data){
- const rows=names.map(name=>screenOne(name,profiles,data));
+ return summarize(names.map(name=>screenOne(name,profiles,data)),!!data.incomplete);
+}
+function summarize(rows,incomplete){
  const groups=new Map();
  for(const r of rows)if(r.group){
   if(!groups.has(r.group))groups.set(r.group,new Set());
@@ -105,8 +127,33 @@ export function checkCompanies(names,profiles,data){
  }
  const shared=[...groups].filter(([,members])=>members.size>1).map(([group,members])=>({group,members:[...members]}));
  const gaps=rows.filter(needsReview).length;
- return {rows,shared,gaps,incomplete:!!data.incomplete};
+ return {rows,shared,gaps,incomplete};
 }
+// Recheck at the export boundary. A valid passage alone cannot authorize a
+// different company, a new role or a move from context to a direct finding.
+export function reportForExport({rows,incomplete=false}){
+ const checked=rows.map(row=>{
+  const {input,display,evidence}=row;
+  const brand=sourcedBrand(input);
+  const direct=verifiedFindings.filter(f=>namesParty(input,f,brand));
+  const findings=acceptFindings(row.findings).filter(f=>direct.includes(f)&&namesParty(display,f));
+  const expected=companyEvidence(isAmbiguous(input)?'':brand?.brand||input,
+   isAmbiguous(input)?'':brand?.slug||row.profile?.slug,makerFor(input));
+  function approved(items,allowed){
+   const matches=Array.isArray(items)?items.map(canonicalRecord).filter(Boolean):[];
+   const kept=allowed.filter(item=>matches.filter(m=>m.url===item.url).length===1);
+   if(kept.length!==items?.length||kept.length!==allowed.length)incomplete=true;
+   return kept;
+  }
+  const food=approved(evidence?.food,expected.food);
+  const context=approved(evidence?.context,expected.context);
+  const [ownership]=approved(evidence?.ownership?[evidence.ownership]:[],expected.ownership?[expected.ownership]:[]);
+  if(findings.length!==row.findings?.length||findings.length!==direct.length)incomplete=true;
+  return {...row,findings,evidence:{food,context,ownership:ownership||null}};
+ });
+ return summarize(checked,incomplete);
+}
+
 export function watchSignature(row){
  // Ignore a refresh that retrieved the same documents. Track substantive changes.
  return JSON.stringify([row.state,row.group,row.family?.note,row.family?.events,row.family?.sources,

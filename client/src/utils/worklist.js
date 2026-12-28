@@ -1,3 +1,4 @@
+import {reportForExport} from './companyCheck.js';
 import {evidenceText} from './evidenceScope.js';
 import {makerIdentity} from './makerLedger.js';
 import {ownershipProof,companyRecord,historyFor} from './reviewLedger.js';
@@ -32,8 +33,9 @@ export function listingOwnership(p){
  return maker&&maker.name===p.maker&&p.product===p.availability_url&&validListing(p,maker)?ownershipProof(maker):null;
 }
 export const incompleteText='Coverage incomplete. Some received data did not match the reviewed evidence.';
-export function questionList({rows,shared}){
- return rows.map(r=>[r.input,...questionsFor(r,shared).map(q=>'• '+q)].join('\n')).join('\n\n');
+export function questionList(report){
+ const {rows,shared,incomplete}=reportForExport(report);
+ return (incomplete?incompleteText+'\n\n':'')+rows.map(r=>[r.input,...questionsFor(r,shared).map(q=>'• '+q)].join('\n')).join('\n\n');
 }
 // Only the already parsed company column enters an export. Every cell is
 // escaped independently, including cells derived from third-party data.
@@ -42,7 +44,8 @@ function cell(value){
  if(/^[\s\p{Cf}]*[=+@-]/u.test(s.normalize('NFKC')))s="'"+s;
  return '"'+s.replaceAll('"','""')+'"';
 }
-export function worklistCsv({rows,shared,incomplete},time,policy){
+export function worklistCsv(report,time,policy){
+ const {rows,shared,incomplete}=reportForExport(report);
  const data=[['Checked UTC','Input','Match','Coverage','Documented group','Related names in list',
   'Question to ask','Group sources','Named party','Role','Action date','Disposition','Status','Reference','Agency or court source',
   'SEC filer','Recent filing','Product example','Product link','Example maker disclosure','Maker sources','Product notice to check','Notice source','Example product ID','Maker ID','Item claim','Item source date','Maker labor source','Online stock','Last stock check','US recall screen','US SDN names and aliases','Name check date','Review notes','Reviewed wording','Document location','Source excerpt','Scope limit','Passage checked',

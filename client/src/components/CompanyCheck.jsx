@@ -4,7 +4,7 @@ import {useCatalog,CatalogMessage,CompanyScreen} from './Catalog.jsx';
 import ProductNotice from './ProductNotice.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
 import {screenInput} from '../utils/screenInput.js';
-import {checkCompanies,watchSignature,needsReview} from '../utils/companyCheck.js';
+import {checkCompanies,watchSignature,needsReview,reportForExport} from '../utils/companyCheck.js';
 import {downloadCheck,downloadCsv,printCheck,copyBrief} from '../utils/checkReport.js';
 import {watchDelta} from '../utils/watchDelta.js';
 import {coverageLabels as labels,questionList,questionsFor,productFor} from '../utils/worklist.js';
@@ -125,6 +125,20 @@ function CheckSummary({report}){
   </div>}
  </section>;
 }
+function Report({report,query,policy,select,children,output}){
+ return (
+   <div className="pr-report" ref={output} aria-label="Company check report" role="region">
+    <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
+    <CheckSummary report={report}/>
+    {report.incomplete&&<p className="pr-warning" role="status">Some records could not be matched to their reviewed passages. Coverage is incomplete. Refresh before relying on this report.</p>}
+    {children}
+    {query.warnings.length>0&&<small>{query.warnings.join(' ')}</small>}
+    <p className="pr-scope">Selected public records only. Missing evidence doesn’t mean a company is clear. Check later developments and the actual contract.</p>
+    {report.rows.map((r,i)=><Case key={r.input} row={r} policy={policy} index={i} shared={report.shared} single={report.rows.length===1} select={s=>select?.(i,s)}/>)}
+   </div>
+ );
+}
+
 export default function CompanyCheck({profiles,evidence}){
  const snapshot=useCatalog();
  const policy=useMemo(()=>snapshot&&({...snapshot,relationships:evidence.relationships,findings:evidence.findings}),[snapshot,evidence]);
@@ -165,6 +179,9 @@ export default function CompanyCheck({profiles,evidence}){
   return ()=>window.removeEventListener('hashchange',onHash);
  },[]);
  const report=useMemo(()=>checkCompanies(query.names,profiles,evidence),[query,profiles,evidence]);
+ // Render a new copy from rechecked data for downloads and print. Changes to
+ // the page by browser extensions or manual edits never enter the export.
+ const portable=()=> <Report report={reportForExport(report)} query={query} policy={policy}/>;
  const watched=useMemo(()=>checkCompanies(watch.map(x=>x.name),profiles,evidence).rows,[watch,profiles,evidence]);
  const changes=useMemo(()=>watched.map((r,i)=>({
   ...r,index:i,items:watchDelta(r,watch[i].signature),savedAt:watch[i].savedAt
@@ -248,18 +265,16 @@ export default function CompanyCheck({profiles,evidence}){
   </section>
   {query.warnings.length>0&&<p className="pr-warning" role="status">{query.warnings.join(' ')}</p>}
   {results&&<>
-   <div className="pr-report" ref={output} aria-label="Company check report" role="region">
-    <header className="pr-dateline"><b>EthicalAlt · Company check</b><time dateTime={query.time}>{day(query.time)} · {query.time.slice(11,16)} UTC</time></header>
-    <CheckSummary report={report}/>
-    {evidence.incomplete&&<p className="pr-warning" role="status">Some records could not be matched to their reviewed passages. Coverage is incomplete. Refresh before relying on this report.</p>}
+   <Report report={report} query={query} policy={policy} output={output}
+    select={(i,s)=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}>
     <div data-local><CatalogMessage/></div>
    <div className="pr-tools pr-exports" data-local>
-    <button className="pr-primary" onClick={()=>downloadCheck(output.current)}>Download report</button>
+    <button className="pr-primary" onClick={()=>downloadCheck(portable())}>Download report</button>
     <button onClick={async()=>{
       try{await copyBrief(report,query,policy);notify('Brief and source links copied.')}
       catch{notify('Clipboard access is off. Use Download report instead.')}
     }}>Copy brief</button>
-    <button onClick={()=>printCheck(output.current)}>Print / PDF</button>
+    <button onClick={()=>printCheck(portable())}>Print / PDF</button>
     <button onClick={()=>downloadCsv(report,query,policy)}>Download CSV</button>
     <button onClick={async()=>{
      try{await navigator.clipboard.writeText(questionList(report));notify('Questions copied.')}
@@ -268,10 +283,7 @@ export default function CompanyCheck({profiles,evidence}){
     {eligible.length>0&&<button onClick={follow}>Follow changes</button>}
    </div>
    <p role="status" data-local>{notice}</p>
-    {query.warnings.length>0&&<small>{query.warnings.join(' ')}</small>}
-    <p className="pr-scope">Selected public records only. Missing evidence doesn’t mean a company is clear. Check later developments and the actual contract.</p>
-    {report.rows.map((r,i)=><Case key={r.input} row={r} policy={policy} index={i} shared={report.shared} single={report.rows.length===1} select={s=>run(query.names.map((n,j)=>i===j?s:n).join('\n'))}/>)}
-   </div>
+   </Report>
    <button className="pr-quiet" data-local onClick={clear}>Check another company ↑</button>
   </>}
   {!results&&<p role="status">{notice}</p>}
