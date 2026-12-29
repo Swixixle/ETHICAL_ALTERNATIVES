@@ -1,3 +1,5 @@
+import {productParts} from './subjectParts.js';
+import {refineSubject} from './subjectEdges.js';
 // A foreground matte is local to a single photo. Work on a small edge map,
 // then lift just the boundary back onto the original pixels.
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
@@ -256,7 +258,7 @@ function matte(image,{w,h,n,r,g,b},mask){
       result[p]=alpha*clamp((ink/total-.13)/.74,0,1);
     }
   }
-  return result.some(alpha=>alpha>0)?result:null;
+  return result.some(alpha=>alpha>0)?refineSubject(image,result):null;
 }
 
 // A strong label can dominate the point model. Promote a surrounding
@@ -288,16 +290,23 @@ export function subjectMask(image,point,prediction=null){
   const tap=Math.min(w-1,Math.floor(point.x*w))+w*Math.min(h-1,Math.floor(point.y*h));
   const prob=confidence(prediction,frame);
   const predicted=prob&&bestRegion(frame,tap,[.5,.68],null,prob);
-  if(predicted){
-    patchHoles(frame,predicted.mask,predicted.part,tap,prob);
-
-  }
+  if(predicted)patchHoles(frame,predicted.mask,predicted.part,tap,prob);
   const edges=boundaries(frame);
   const local=bestRegion(frame,tap,[9,17,27,44,72],edges,null);
   if(local){
     joinPanels(frame,local,edges,tap);
     patchHoles(frame,local.mask,local.part,tap,null);
-    if(!predicted||(predicted.part.count<=frame.n*.065&&enclosesMark(frame,local,predicted)))
+  }
+  if(!predicted){
+    const product=productParts(frame,tap,local,edges,regions);
+    if(product?.needsSeams){
+      joinPanels(frame,product,edges,tap);
+      patchHoles(frame,product.mask,product.part,tap,null);
+    }
+    return product?matte(image,frame,product.mask):null;
+  }
+  if(local){
+    if(predicted.part.count<=frame.n*.065&&enclosesMark(frame,local,predicted))
       return matte(image,frame,local.mask);
     // When both outlines agree closely, the color boundary can keep thin
     // attached details such as straps which the coarse model missed. Require
@@ -311,5 +320,5 @@ export function subjectMask(image,point,prediction=null){
     if(common>=.91*modelSize&&common>=.875*local.part.count)
       return matte(image,frame,local.mask);
   }
-  return predicted?matte(image,frame,predicted.mask):null;
+  return matte(image,frame,predicted.mask);
 }

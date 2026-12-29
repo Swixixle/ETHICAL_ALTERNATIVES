@@ -18,7 +18,7 @@ export async function semanticAvailable() {
 
 // Never resize the source, include UI overlays, stretch a logo, or send
 // coordinates or pixels to a server. The second view zooms into the tap.
-function views(source, point) {
+function views(source, point, product = false) {
   const {width, height} = source;
   if (!width || !height) throw new Error('Select a product first.');
   const canvas = document.createElement('canvas');
@@ -35,8 +35,14 @@ function views(source, point) {
   ctx.drawImage(source, (imageSize-w)/2, (imageSize-h)/2, w, h);
   const read = () => imageTensor(ctx.getImageData(0, 0, imageSize, imageSize).data);
   const wide = read();
+  if(product)ctx.fillStyle='#f7f6f1';
   ctx.fillRect(0, 0, imageSize, imageSize);
-  ctx.drawImage(source, left, top, side, side, 0, 0, imageSize, imageSize);
+  if(product){
+    // Preserve the entire silhouette in both views. A crop of the center
+    // of a tall product can lose the handles, sleeves or cap that identify it.
+    const sw=w*.84,sh=h*.84;
+    ctx.drawImage(source,(imageSize-sw)/2,(imageSize-sh)/2,sw,sh);
+  }else ctx.drawImage(source, left, top, side, side, 0, 0, imageSize, imageSize);
   return [wide, read()];
 }
 
@@ -50,10 +56,11 @@ function release() {
 // Single-flight so two taps cannot hold two copies of the weights. Aborting
 // also interrupts an in-flight download or a long-running WASM evaluation.
 export async function semanticBrands(canvas, {
-  signal, onProgress, onItem, point = {x: .5, y: .5}
+  signal, onProgress, onItem, detail, point = {x: .5, y: .5}
 } = {}) {
   signal?.throwIfAborted();
-  const images = views(canvas, point);
+  const images = views(canvas, point, !!onItem);
+  if(detail)images.push(...views(detail,{x:.5,y:.5}));
   current?.abort();
   clearTimeout(idle);
   worker ??= new Worker(new URL('./semanticWorker.js', import.meta.url), {type: 'module'});

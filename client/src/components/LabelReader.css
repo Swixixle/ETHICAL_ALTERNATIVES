@@ -165,3 +165,22 @@
 }
 .lens-pins .cut-pin{max-width:32px;height:25px;object-fit:contain}
 .cut-busy .lens-link{flex:none}.cut-busy .lens-link+.lens-link{margin-left:0}
+
+.lens .finder-top{font-size:11px;gap:6px;margin:0 0 9px;color:#e6dece}
+.finder-top i{color:#8b806a;font-style:normal;margin-inline:4px}
+.lens .find-action{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:42px;padding:8px 14px;border:1px solid #7c6339;border-radius:30px;color:#ffc866;background:#272016;font:600 14px/1.1 system-ui,sans-serif}
+.lens .find-action:hover,.lens .find-action:focus-visible{border-color:#ffcb75;background:#382914}
+.lens .product-strip{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#796341 transparent;padding:10px 0 3px;min-width:0;max-width:100%}
+.product-strip button{display:flex;flex:0 0 clamp(90px,26%,128px);flex-direction:column;align-items:center;gap:6px;background:#1d1c19;color:#f6f0dc;border:1px solid #464236;border-radius:11px;padding:9px;scroll-snap-align:start;min-width:0;font:550 14px/1.22 system-ui,sans-serif}
+.product-strip button img{width:100%;height:clamp(48px,13vw,72px);object-fit:contain;filter:drop-shadow(0 3px 3px #0005)}
+.product-strip button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.product-strip button[aria-pressed=true],.product-strip button:hover{border-color:#faca71;color:#ffd489;background:#302616;box-shadow:inset 0 0 0 1px #faca7166}
+.finder-progress{display:flex;align-items:center;gap:8px;font-size:14px;color:#ebd8ae;margin:12px 0 3px}
+.finder-progress i{display:block;width:14px;height:14px;border:2px solid #665a44;border-top-color:#ffcf78;border-radius:50%;animation:hold-turn 1s linear infinite}
+@media(max-width:500px){
+ .lens .finder-top{font-size:10px;letter-spacing:.05em}
+ .lens .find-action{min-height:40px;padding:7px 10px;font-size:13px;gap:5px}
+ .product-strip button{flex-basis:calc((100% - 18px) / 3);font-size:13px}
+}
+@media(max-width:355px){.finder-top i,.finder-top .find-action svg{display:none}.finder-top span{word-spacing:2px}}
+@media(prefers-reduced-motion:reduce){.finder-progress i{animation:none}}

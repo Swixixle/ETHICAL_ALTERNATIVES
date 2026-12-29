@@ -14,11 +14,12 @@ import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
 import {scannerItem,shortcut} from '../utils/batchMatch.js';
 import {findBrands} from '../utils/scanMatch.js';
-import {CutoutEditor,CutoutTools} from './ProductCutout.jsx';
-import {segmentSubject} from '../utils/subjectModel.js';
-import {subjectMask} from '../utils/subjectMask.js';
-import {renderSubject} from '../utils/subjectRender.js';
-import {subjectHits} from '../utils/cutout.js';
+import CutoutEditor from './CutoutEditor.jsx';
+import {CutoutTools} from './ProductCutout.jsx';
+import {findObjects,productSeeds,sameProduct,itemForMask} from '../utils/productFinder.js';
+import {isolate,liftFrame,bounds} from '../utils/productLift.js';
+import {renderSubject,maskContains} from '../utils/subjectRender.js';
+import {subjectHits,belongsToSubject} from '../utils/cutout.js';
 import PhotoCamera from './PhotoCamera.jsx';
 import PhotoEye,{Eye} from './PhotoEye.jsx';
 import {scanSymbols} from '../utils/scanSymbols.js';
@@ -106,46 +107,106 @@ export default function LabelReader({profiles,Report}){
   },[]);
   useEffect(()=>()=>{cancelRead();if(photo&&!photo.demo)URL.revokeObjectURL(photo.url)},[photo]);
   const [lifting,setLifting]=useState(null),[refining,setRefining]=useState(false);
-  const liftJob=useRef(null);
+  const [finding,setFinding]=useState(''),[foundNote,setFoundNote]=useState('');
+  const liftJob=useRef(null),detected=useRef([]),currentScene=useRef(scene);
+  currentScene.current=scene;
   useEffect(()=>()=>liftJob.current?.abort(),[]);
   function cancelLift(){
-    liftJob.current?.abort();liftJob.current=null;setLifting(null);
+    liftJob.current?.abort();liftJob.current=null;setLifting(null);setFinding('');
   }
   function wholePhoto(){
     cancelLift();setRefining(false);
     setPins(list=>[empty,...list.filter(p=>p.box)]);choose(0);
   }
-  async function lift(point){
+  async function lift(point,{onMiss}={}){
     const source=img.current;
     if(!source?.naturalWidth)return;
-    cancelLift();setError('');
+    cancelLift();setFoundNote('');setError('');
     const job=liftJob.current=new AbortController();
     const pending=()=>!job.signal.aborted&&img.current===source;
     let quick;
     const onProgress=status=>{if(pending())setLifting({point,status,quick})};
     onProgress('Finding product edges…');
     try{
-      const view=getCrop(source,fullFrame,1024);
-      const {width,height}=view;
-      const pixels=view.getContext('2d').getImageData(0,0,width,height);
-      const draft=subjectMask(pixels,point);
-      if(draft){
-        quick={width,height,data:draft};
-        onProgress('Refining the outline…');
-      }
-      let prediction;
-      try{prediction=await segmentSubject(view,point,{signal:job.signal,onProgress})}
-      catch{if(!pending())return}
+      const frame=liftFrame(source);
+      const object=detected.current.find(o=>Math.abs(o.point.x-point.x)<.41*o.box.w&&Math.abs(o.point.y-point.y)<.41*o.box.h);
+      const result=await isolate(source,frame,point,{signal:job.signal,box:object?.box,onProgress,
+        onQuick:mask=>{quick=mask;onProgress('Refining the outline…')}});
       if(!pending())return;
-      onProgress('Tracing the outline…');
-      const data=prediction?subjectMask(pixels,point,prediction):draft;
-      if(!data)throw Error('No subject');
-      finishLift(point,{data,width,height},null,!prediction);
+      if(!result)throw Error('No subject');
+      finishLift(point,result.mask,null,result.basic);
     }catch{
-      if(pending())setError('Couldn’t separate that item. Hold on a solid part of the product or try a closer photo.');
+      if(pending()){
+        if(onMiss)onMiss();
+        else setError('Couldn’t separate that item. Hold on a solid part of the product or try a closer photo.');
+      }
     }finally{if(liftJob.current===job)cancelLift()}
   }
-  function finishLift(point,mask,replacing=null,basic=false){
+  async function findProducts(){
+    const source=img.current;
+    if(!source?.naturalWidth)return;
+    cancelLift();setError('');setFoundNote('');
+    const job=liftJob.current=new AbortController();
+    const signal=job.signal;
+    const pending=()=>!signal.aborted&&img.current===source;
+    const pause=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    setFinding('Looking across the photo…');
+    try{
+      const frame=liftFrame(source);
+      let objects=[];
+      try{objects=await findObjects(frame.view,signal)}catch{if(!pending())return}
+      if(!pending())return;
+      detected.current=objects;
+      const marks=groupScene(currentScene.current.logos,currentScene.current.labels).flatMap(g=>g.spots);
+      const seeds=productSeeds(objects,marks);
+      // Some products have neither a familiar logo nor a detector label.
+      // Probe the center and the thirds, keeping only stable foregrounds.
+      if(!seeds.length){
+        for(const [x,y] of [[.5,.5],[.25,.34],[.75,.34],[.25,.67],[.75,.67]])
+          seeds.push({point:{x,y},probe:true});
+      }
+      const existing=pins.filter(p=>p.cutout);
+      const seen=[],found=[];
+      for(const [i,seed] of seeds.entries()){
+        if(!pending()||found.length>=8)break;
+        const {box,mark:logo}=seed;
+        let point=seed.point;
+        if(seen.some(m=>maskContains(m,point)&&(!logo||belongsToSubject(m,logo.box))))continue;
+        setFinding('Separating products · '+(i+1)+' of '+seeds.length);
+        await pause();
+        if(!pending())return;
+        let result=await isolate(source,frame,point,{signal,box});
+        if(!pending())return;
+        // A nearby object can surround a visible logo without owning it.
+        // Retry at the mark without constraining it to the detector's box.
+        if(box&&logo&&(!result||!belongsToSubject(result.mask,logo.box))){
+          point=centerOf(logo.box);
+          result=await isolate(source,frame,point,{signal});
+          if(!pending())return;
+        }
+        if(!result)continue;
+        const {mask,basic}=result;
+        if(logo&&!belongsToSubject(mask,logo.box))continue;
+        const b=bounds(mask);
+        if(!b||b.area<(seed.probe ? .025 : .002)||b.area>(seed.probe ? .70 : .91))continue;
+        if(seed.probe&&(!maskContains(mask,point)||basic))continue;
+        if(seen.some(m=>sameProduct(m,mask)))continue;
+        seen.push(mask);
+        const prior=existing.find(p=>sameProduct(p.cutout,mask));
+        if(prior){
+          found.push(prior.id);
+          if(found.length===1)choose(prior.id);
+        }else{
+          const key=finishLift(point,mask,null,basic,found.length===0);
+          if(key)found.push(key);
+        }
+      }
+      if(pending())setFoundNote(found.length?'':'No clear product outlines. Hold the eye on an item to select it.');
+    }catch{
+      if(pending())setFoundNote('Scan interrupted. Hold a product to select it individually.');
+    }finally{if(liftJob.current===job)cancelLift()}
+  }
+  function finishLift(point,mask,replacing=null,basic=false,activate=true){
     const source=img.current;
     if(!source?.naturalWidth)return;
     const output=renderSubject(source,mask,{maxSize:1152,background:'#fff',padding:.035});
@@ -156,33 +217,48 @@ export default function LabelReader({profiles,Report}){
     const key=++id.current;
     // Use the visible part of the object, including any manual corrections,
     // for the second pass. Never inherit all brands from the enclosing rectangle.
-    const known=[...scene.logos,...scene.labels];
+    const known=[...currentScene.current.logos,...currentScene.current.labels];
     const hints=subjectHits(mask,point,known,scanSceneMarks(canvas),box,profiles);
-    const pin={...empty,id:key,point,box,cutout:mask,basic,hints,thumb:thumb.canvas.toDataURL('image/png'),
+    const category=itemForMask(detected.current,mask);
+    const pin={...empty,id:key,point,box,cutout:mask,basic,hints,item:category,category,thumb:thumb.canvas.toDataURL('image/png'),
       busy:!hints.length,status:'Checking this product…',text:hints[0]?.text||''};
     // Promote the point selection to a cutout and keep separate products
     // distinct even when both carry the same logo.
     setPins(list=>[...list.filter(p=>p.box&&p.id!==replacing&&(
       p.custom||p.tag||p.brand||p.edited||!p.point||
-      (!hints.includes(p.hints[0])&&Math.hypot(p.point.x-point.x,p.point.y-point.y)>.006)
-    )).slice(-11),pin]);choose(key);
+      (p.cutout?!sameProduct(p.cutout,mask):!hints.includes(p.hints[0])&&Math.hypot(p.point.x-point.x,p.point.y-point.y)>.006)
+    )).slice(-11),pin]);
+    if(activate)choose(key);
     const itemView=renderSubject(source,mask,{maxSize:550,padding:.07,background:'#ecebe8'}).canvas;
-    classifyItem(itemView).then(item=>{
+    if(!category)classifyItem(itemView).then(item=>{
       if(item)mark(key,p=>p.edited||p.custom||p.deepCategory?{}:{item,category:item});
     }).catch(()=>{});
-    if(hints.length)return;
+    if(hints.length)return key;
     readSceneText(canvas,profiles,status=>mark(key,{status})).then(({hits,text})=>{
       const selected=subjectHits(mask,point,[],hits,box,profiles,'print');
       const value=selected[0]?.text||(/\b[a-z]{3,}\b|\d{5,}/i.test(text)?text.slice(0,400):'');
       mark(key,p=>({busy:false,...(p.custom?{}:{text:value,hints:selected})}));
     }).catch(()=>mark(key,{busy:false,failed:true}));
+    return key;
   }
-  function subjectView(maxSize){
-    return renderSubject(img.current,active.cutout,{maxSize,padding:.06,background:'#ecebe8'}).canvas;
+  function logoView(subject,logo){
+    // Sample only the lifted pixels. A second package may sit right next to
+    // this logo or show through the handles of a bag.
+    const {canvas,box}=subject;
+    const r=productArea(logo,img.current.naturalWidth/img.current.naturalHeight,.26);
+    const w=canvas.width*r.w/box.w,h=canvas.height*r.h/box.h;
+    const detail=document.createElement('canvas');
+    const scale=Math.min(1,512/Math.max(w,h));
+    detail.width=Math.max(1,Math.round(w*scale));
+    detail.height=Math.max(1,Math.round(h*scale));
+    const ctx=detail.getContext('2d');
+    ctx.drawImage(canvas,(r.x-box.x)*canvas.width/box.w,(r.y-box.y)*canvas.height/box.h,
+      w,h,0,0,detail.width,detail.height);
+    return detail;
   }
   function change(next,msg=''){
     cancelLift();setRefining(false);
-    generation.current++;
+    generation.current++;detected.current=[];setFoundNote('');
     deep.current?.abort();cancelRead();
     setPins([empty]);choose(0);setScene(blankScene);setPhoto(next);setError(msg);
   }
@@ -225,11 +301,13 @@ export default function LabelReader({profiles,Report}){
     const hit=group.spots[(i+1)%group.spots.length];
     select(centerOf(hit.box),hit);
   }
-  function select(point,hit){
-    cancelLift();
+  function select(point,hit,readOnly=false){
+    cancelLift();setFoundNote('');
     const source=img.current;
     if(!source?.naturalWidth)return;
     setError('');
+    const prior=pins.find(p=>p.cutout&&maskContains(p.cutout,point)&&(!hit||belongsToSubject(p.cutout,hit.box)));
+    if(prior&&!readOnly){choose(prior.id);return}
     const ratio=source.naturalWidth/source.naturalHeight;
     let found=hit||atPoint([...scene.logos,...scene.labels],point,ratio);
     // Reuse a selection by its specific mark. Two products can share a brand.
@@ -253,6 +331,10 @@ export default function LabelReader({profiles,Report}){
           if(record)found=candidate({...symbol,name:record.name,box:area},profiles);
         }
         if(found)setScene(s=>({...s,logos:[...s.logos,found]}));
+      }
+      if(!found&&!readOnly){
+        void lift(point,{onMiss:()=>select(point,undefined,true)});
+        return;
       }
       const box=found?productArea(found.box,ratio):area;
       const pin={...empty,id:key,point,box,hints:found?[found]:[],text:found?.text||'',busy:!found,
@@ -296,9 +378,12 @@ export default function LabelReader({profiles,Report}){
     edit({comparing:true,progress:'Preparing visual search…'});
     try{
       let category='';
-      const input=active.cutout?subjectView(720):getCrop(source,area,720);
+      const subject=active.cutout&&renderSubject(source,active.cutout,{maxSize:1400,padding:.035});
+      const input=subject?subject.canvas:getCrop(source,area,720);
       const hits=await semanticBrands(input,{
         signal:task.signal,
+        detail:active.cutout&&active.hints.length===1&&active.hints[0].method==='logo'&&active.hints[0].box?
+          logoView(subject,active.hints[0].box):null,
         point:active.cutout?{x:.5,y:.5}:{x:(focus.x-area.x)/area.w,y:(focus.y-area.y)/area.h},
         onProgress:progress=>edit({progress}),
         onItem:active.cutout?item=>{category=item}:undefined
@@ -324,7 +409,7 @@ export default function LabelReader({profiles,Report}){
     edit({thinking:true,styleNote:''});
     let timer;
     try{
-      const item=await Promise.race([classifyItem(active.cutout?subjectView(550):getCrop(img.current,active.box,550)),
+      const item=await Promise.race([classifyItem(active.cutout?renderSubject(img.current,active.cutout,{maxSize:550,background:'#ecebe8'}).canvas:getCrop(img.current,active.box,550)),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),35000)})]);
       edit({thinking:false,suggestion:item,styleNote:item?'Possible item. Tap to use it.':'No clear category. Try a closer photo or describe the product.'});
     }catch{edit({thinking:false,styleNote:'Item recognition unavailable. Enter a description below.'})}
@@ -362,6 +447,8 @@ export default function LabelReader({profiles,Report}){
     }
     scanTest.newItem();setLens(null);
   }
+  const products=pins.filter(p=>p.cutout);
+  const spots=pins.filter(p=>p.box&&!p.cutout);
   return <main className="lens">
     <ScanTestPanel test={scanTest}/>
     {refining&&active.cutout&&photo&&<CutoutEditor mask={active.cutout} source={photo.url} onCancel={()=>setRefining(false)}
@@ -376,7 +463,7 @@ export default function LabelReader({profiles,Report}){
     <div hidden={!clothes}><Garment scanTest={scanTest} liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
-      <div><h1>Who’s behind the label?</h1><p>Tap a logo to identify it. Press and hold a product to cut it out.</p></div>
+      <div><h1>Who’s behind the label?</h1><p>Hold the eye on one item, or find products across the photo.</p></div>
       <div className="lens-actions lens-capture">
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
@@ -387,17 +474,31 @@ export default function LabelReader({profiles,Report}){
     {error&&<p role="alert" className="lens-error">{error}</p>}
     <div className="lens-grid">
       <div className="lens-left">
-        {photo?<><div className="lens-topline"><span>{photo.demo?'Try it · no lettering':'Your photo'}</span>
-          <span>{lifting?'Selecting…':active.cutout?'Hold another item to switch':'Hold to cut out'}</span></div>
+        {photo?<><div className="lens-topline finder-top">
+            <span>{photo.demo?'Try it':'Your photo'}<i aria-hidden="true"> / </i>{products.length?products.length+(products.length===1?' cutout':' cutouts'):'Hold to cut out'}</span>
+            {finding?<button type="button" className="find-action" onClick={cancelLift}>Stop scan</button>:
+            <button type="button" className="find-action" onClick={findProducts} disabled={!!lifting}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" aria-hidden="true">
+                <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M5 12h14"/><circle cx="12" cy="12" r="4"/>
+              </svg>Find products</button>}
+          </div>
           <div className="lens-stage">
             <PhotoEye key={photo.demo?'sample':photo.url} photo={photo} img={img} active={active}
               onPoint={p=>select(p)} onLift={lift} lifting={lifting} onReady={analyze}
               fail={()=>change(null,'This image could not be opened. Try a JPEG or PNG.')}/>
           </div>
+          {(finding||foundNote)&&<div className="finder-progress" role="status">{finding&&<i/>}{finding||foundNote}</div>}
+          {(products.length>1||products.length===1&&!active.cutout)&&
+            <div className="product-strip" role="group" aria-label="Individual products">
+              {products.map((p,i)=><button key={p.id} type="button" aria-pressed={p.id===active.id}
+                onClick={()=>{cancelLift();choose(p.id)}}>
+                <img alt="" src={p.thumb}/><span>{p.brand?.name||p.hints[0]?.name||p.guesses?.[0]?.name||p.item||'Item '+(i+1)}</span>
+              </button>)}
+            </div>}
           {lifting?<div className="cut-busy"><span role="status">{lifting.status}</span>
             {lifting.quick&&<button type="button" className="lens-link" onClick={()=>{cancelLift();finishLift(lifting.point,lifting.quick,null,true)}}>Use outline</button>}
             <button className="lens-link" onClick={cancelLift}>Cancel</button></div>:
-            active.cutout?<><CutoutTools key={active.id} img={img} active={active} refine={()=>setRefining(true)} close={wholePhoto}/>
+            active.cutout?<><CutoutTools key={active.id} img={img} active={active} refine={()=>{cancelLift();setRefining(true)}} close={wholePhoto}/>
               {active.basic&&<p className="lens-note">Quick outline · Check the edges and use Refine for small details.</p>}</>:
             active.point&&<button type="button" className="lens-link cut-action" onClick={()=>lift(active.point)}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
@@ -420,8 +521,8 @@ export default function LabelReader({profiles,Report}){
             </div>
             <p className="lens-note" role="status">{scene.status||(!groups.length?'No reliable matches yet. Point at a logo or take a closer photo.':'Select a match to see where it appears. Check the brand before opening its report.')}</p>
           </div>
-          {pins.some(p=>p.box)&&<div className="lens-pins" aria-label="Your selections">
-            {(pins.filter(p=>p.box).length>1||!active.box)&&pins.filter(p=>p.box).map((p,i)=><button key={p.id} className="lens-btn" aria-pressed={active.id===p.id} onClick={()=>{cancelLift();choose(p.id)}}>{p.cutout&&<img className="cut-pin" alt="" src={p.thumb}/>}{p.brand?.name||p.hints[0]?.name||p.item||(p.tag?'Tag ':p.cutout?'Cutout ':'Spot ')+(i+1)}</button>)}
+          {(spots.length>0||active.cutout)&&<div className="lens-pins" aria-label="Other selections">
+            {(spots.length>1||!active.box||active.cutout)&&spots.map((p,i)=><button key={p.id} className="lens-btn" aria-pressed={active.id===p.id} onClick={()=>{cancelLift();choose(p.id)}}>{p.brand?.name||p.hints[0]?.name||p.item||(p.tag?'Tag ':'Spot ')+(i+1)}</button>)}
             {active.box&&<button className="lens-link" onClick={remove}>Remove selection</button>}
           </div>}
         </>:<div className="lens-empty"><p>Take or upload a photo, or search by name.</p><button className="lens-btn" onClick={()=>change(sample)}>Try a wordless sample</button></div>}
@@ -499,7 +600,8 @@ export default function LabelReader({profiles,Report}){
     </section>}
     <details className="lens-help"><summary>What can the scanner recognize?</summary>
       <p>Logo matching works without printed names for supported shapes. Small, folded, unfamiliar or partly hidden marks can be missed. A store sign or seller logo does not identify who made an item.</p>
-      <p>Hold a product to lift it from the background. Use Refine to brush pieces in or out. Save PNG keeps the background transparent. On the keyboard, aim with arrow keys and press Shift + Enter for a cutout.</p>
+      <p>Find products looks for objects and visible marks, then prepares up to eight separate cutouts. Tap a thumbnail to switch. If an item is missing, hold the eye on it.</p>
+      <p>Hold a product to lift it from the background. Use Refine to zoom in and brush details in or out. Turn off Snap to edges for a plain brush. Save PNG keeps the background transparent. On the keyboard, aim with arrow keys and press Shift + Enter for a cutout.</p>
       <p>Tap a product or slide the closed eye over it and release. With a keyboard, use the arrows, Shift for fine movement, then Enter. The last 12 selections stay here until you clear or replace the photo.</p>
       <p>For a fabric or product label, photograph the tag up close and choose Read full tag. The English text reader downloads on first use.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>

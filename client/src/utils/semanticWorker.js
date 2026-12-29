@@ -46,7 +46,7 @@ self.onmessage = async ({data: {images, item}}) => {
     const {ort, session, vectors, labels} = model;
     const outputs = [];
     for (const values of images) {
-      progress(outputs.length ? 'Checking a closer view…' : 'Comparing logos and packaging…');
+      progress(['Checking the selected product…','Comparing a second view…','Looking at the logo…','Checking detail…'][outputs.length]);
       const input = new ort.Tensor('float32', values, [1, 3, imageSize, imageSize]);
       const result = await session.run({pixel_values: input}, ['image_embeds']);
       outputs.push(result.image_embeds.data);
@@ -55,10 +55,15 @@ self.onmessage = async ({data: {images, item}}) => {
     if (item && model.items) {
       try {
         itemVectors ??= new Float32Array(await (await asset('items.bin')).arrayBuffer());
-        category = semanticItem(outputs, itemVectors, model.items);
+        category = semanticItem(outputs.slice(0,2), itemVectors, model.items);
       } catch { /* The brand result is independent of this optional index. */ }
     }
-    self.postMessage({results: semanticMatch(outputs, vectors, labels), item: category});
+    const whole=semanticMatch(outputs.slice(0,2),vectors,labels);
+    const detail=outputs.length===4?semanticMatch(outputs.slice(2),vectors,labels):[];
+    // A conflicting logo and package may be a store and a different maker.
+    // Surface no positive brand guess from the model in that case.
+    const conflict=detail.length&&whole.length&&detail[0].brand!==whole[0].brand;
+    self.postMessage({results:conflict?[]:detail.length?detail:whole,item:category});
   } catch {
     self.postMessage({error: true});
   }
