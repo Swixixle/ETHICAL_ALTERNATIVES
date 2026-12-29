@@ -50,3 +50,23 @@ export function groupScene(marks,labels){
   }
   return [...groups.values()];
 }
+
+// Keep repeated marks individually selectable. Do not treat a name in a
+// different part of the photo as a second vote for this product.
+export function sceneRows(groups,others=[],profiles=[]){
+  const rows=groups.flatMap(g=>g.spots.map(hit=>({hit,point:centerOf(hit.box)})));
+  for(const spot of others||[]){
+    const {x,y}=spot;
+    if(!spot.brand||![x,y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))continue;
+    const side=.12;
+    const corner=n=>Math.min(1-side,Math.max(0,n-side/2));
+    const hit=candidate({...spot,box:{x:corner(x),y:corner(y),w:side,h:side}},profiles,'ai');
+    if(!hit?.brandKey)continue;
+    const distance=r=>Math.hypot(x-r.point.x,y-r.point.y);
+    const nearest=rows.filter(r=>!r.ai&&r.hit.brandKey===hit.brandKey)
+      .sort((a,b)=>distance(a)-distance(b))[0];
+    if(nearest&&distance(nearest)<=.18)nearest.ai=spot;
+    else rows.push({hit,point:{x,y},ai:spot});
+  }
+  return rows.sort((a,b)=>a.point.x-b.point.x||a.point.y-b.point.y);
+}

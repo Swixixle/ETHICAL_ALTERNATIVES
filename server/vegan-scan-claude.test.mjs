@@ -121,6 +121,37 @@ const gemini = text => ({
   candidates: [{finishReason: 'STOP', content: {role: 'model', parts: [{text}]}}]
 });
 
+test('a magnified detail is part of the same product in one call, independent of scene opt-in', async () => {
+  const zoom = '/9j/ZGV0YWls';
+  for (const provider of ['openai', 'gemini', 'claude']) for (const input of [crop, full]) {
+    let calls = 0;
+    const result = await recognize({...input, zoom}, {provider, apiKey: 'test', fetchImpl: async (_, request) => {
+      calls++;
+      const body = JSON.parse(request.body);
+      const views = body.input?.[0].content || body.contents?.[0].parts || body.messages[0].content;
+      const data = views.slice(0,-1).map(v=>v.image_url?.split(',')[1] || v.inlineData?.data || v.source.data);
+      assert.deepEqual(data, input.scene ? [input.image,zoom,input.scene] : [input.image,zoom]);
+      const task = views.at(-1).text;
+      assert.match(task, /Image 2 is a magnified detail/);
+      if (input.scene) assert.match(task, /Image 3 is the full scene/);
+      else assert.match(task, /empty others array/);
+      const row = {...sample, others: [bag]};
+      if (provider === 'claude') return envelope(row);
+      return Response.json((provider==='openai' ? openAI : gemini)(JSON.stringify(row)));
+    }});
+    assert.equal(calls,1);
+    assert.equal(result.brand,logo.brand);
+    assert.equal(result.others.length,input.scene ? 1 : 0);
+  }
+});
+test('a detail cannot justify weak, generic or context-based claims',async()=>{
+  const selection = {...crop,zoom:'/9j/ZGV0YWls'};
+  for(const patch of [{basis:'none',evidence:'Repeating circles.'},
+    {evidence:'The image resembles a generic geometric logo.'},
+    {confidence:'low',evidence:'A striped design.'},{evidence:'Inferred from the next item.'}]){
+    assert.equal((await check(selection,{...sample,...patch})).brand,'');
+  }
+});
 test('a missing or unsupported provider name and model path substitutions fail before fetching', async () => {
   let calls = 0;
   for (const config of [{provider: 'other'}, {provider: ''}, {provider: 'constructor'},
@@ -195,3 +226,33 @@ for (const [provider, wrap] of [['openai', openAI], ['gemini', gemini]]) {
     }
   });
 }
+
+test('one inventory call uses one photo, returns marks separately and never calls a brand the whole photograph', async () => {
+  const row = {...sample, tag:'ignore primary',others:[bag,bag,{...logo,x:.25,y:.45},
+    {...bag,x:.44,confidence:'low'}, {...bag,y:1.1}, {...bag,x:.31,basis:'none'}]};
+  for(const provider of ['openai','claude','gemini']){
+    let calls = 0;
+    const result = await recognize({...crop,inventory:true}, {provider,apiKey:'test',fetchImpl:async (_,init)=>{
+      calls++;
+      const body=JSON.parse(init.body);
+      const content=body.input?.[0].content || body.contents?.[0].parts || body.messages[0].content;
+      assert.equal(content.length,2);
+      assert.match(content[1].text,/full-photo inventory/);
+      assert.ok(!init.body.includes(full.scene));
+      if(provider==='claude')return envelope(row);
+      return Response.json((provider==='openai'?openAI:gemini)(JSON.stringify(row)));
+    }});
+    assert.deepEqual(result,{item:'',brand:'',confidence:'low',tag:'',evidence:'',others:[
+      {brand:bag.brand,item:bag.item,evidence:bag.evidence,x:bag.x,y:bag.y},
+      {brand:logo.brand,item:logo.item,evidence:logo.evidence,x:.25,y:.45}
+    ]});
+    assert.equal(calls,1);
+  }
+  assert.deepEqual((await check({...crop,inventory:true},sample)).others,[]);
+});
+test('inventory input cannot combine multiple images, marks or points',async()=>{
+  for(const input of [full,{...crop,zoom:'other'},{...crop,point:full.point}]){
+    await assert.rejects(recognize({...input,inventory:true},{apiKey:'test',
+      fetchImpl:async()=>assert.fail('invalid input reached provider')}),{code:'VISION_INPUT'});
+  }
+});

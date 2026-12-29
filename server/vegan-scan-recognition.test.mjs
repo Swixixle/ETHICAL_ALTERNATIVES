@@ -123,6 +123,45 @@ test('changing providers cannot bypass the shared client cooldown',async t=>{
   clock+=600001;
   assert.equal((await post(single,provider('openai'))).status,200);
 });
+test('the logo detail comes only from selected pixels and carries no metadata',async t=>{
+  const {post,calls}=await serve(t);
+  const green=await sharp({create:{width:32,height:32,channels:3,background:'#0ae011'}}).png().toBuffer();
+  const selected=await sharp(Buffer.from(image,'base64')).composite([{input:green,left:32,top:0}])
+    .withExif({IFD0:{Copyright:'private'}}).jpeg().toBuffer();
+  const detail={x:.5,y:0,w:.5,h:32/72};
+  for(const data of [single,pair]){
+    assert.equal((await post({...data,image:selected.toString('base64'),detail})).status,200);
+    const call=calls.at(-1);
+    assert.equal(Boolean(call.scene),Boolean(data.scene));
+    assert.equal(Boolean(call.point),Boolean(data.point));
+    assert.equal(call.detail,undefined);
+    const zoom=sharp(Buffer.from(call.zoom,'base64'));
+    const info=await zoom.metadata();
+    assert.equal(info.exif,undefined);
+    assert.equal(info.format,'jpeg');
+    assert.equal(Math.max(info.width,info.height),512);
+    const [r,g]=await zoom.resize(1,1).raw().toBuffer();
+    assert.ok(g>r*1.5,'magnified the green patch rather than the red scene');
+    const original=await sharp(Buffer.from(call.image,'base64')).metadata();
+    assert.equal(original.width,64);
+    assert.equal(original.height,72);
+  }
+  assert.equal(calls.length,2);
+});
+test('invalid logo coordinates and supplied image bytes are refused before inference',async t=>{
+  const {post,calls}=await serve(t);
+  const box={x:.2,y:.1,w:.4,h:.5};
+  for(const detail of [null,false,image,[0,0,.5,.5],{...box,x:-.1},{...box,y:.6},
+    {...box,w:.95},{...box,w:0},{...box,h:'0.1'},{...box,extra:image}]){
+    assert.equal((await post({...single,detail})).status,400);
+  }
+  assert.equal((await post({...pair,zoom:image})).status,400);
+  assert.equal(calls.length,0);
+  for(const detail of [{x:0,y:0,w:1,h:1},{...box,w:.001}]){
+    assert.equal((await post({...single,detail})).status,200);
+    assert.equal(calls.at(-1).zoom,undefined);
+  }
+});
 test('single selection discards metadata and conveys no context',async t=>{
   const {post,calls,get}=await serve(t);
   assert.deepEqual(await (await get()).json(),{available:true,providers:{openai:false,claude:true,gemini:false}});
@@ -187,4 +226,19 @@ test('per-client cooldown and service limit count upstream requests only',async 
   assert.equal(calls.length,5);
   clock+=86400000;
   assert.equal((await post(single)).status,200);
+});
+
+test('whole-scene inventory requires a distinct single-photo consent',async t=>{
+  const {post,calls}=await serve(t,{env:allKeys});
+  const inventory={consent:'inventory',image};
+  for(const extra of [{scene:image},{image:null},{point:pair.point},{detail:{x:0,y:0,w:.3,h:.3}},
+                     {zoom:image},{inventory:true},{consent:'selection',inventory:true}]){
+    assert.equal((await post({...inventory,...extra},provider('openai'))).status,400);
+  }
+  assert.equal(calls.length,0);
+  assert.equal((await post(inventory,provider('openai'))).status,200);
+  assert.equal(calls.length,1);
+  assert.deepEqual(Object.keys(calls[0]).sort(),['image','inventory','signal']);
+  assert.equal(calls[0].inventory,true);
+  assert.equal((await sharp(Buffer.from(calls[0].image,'base64')).metadata()).exif,undefined);
 });

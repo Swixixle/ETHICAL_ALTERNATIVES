@@ -15,7 +15,7 @@ export function Eye({open}){
 
 // The pointer position always refers to original photo pixels. The badge is
 // inset at the edges only for display. A drag repositions the eye, never crops.
-export default function PhotoEye({photo,img,active,onReady,onPoint,onLift,lifting,fail}){
+export default function PhotoEye({photo,img,active,rows=[],highlight=-1,onPick,onReady,onPoint,onLift,lifting,fail}){
   const [ratio,setRatio]=useState(0);
   const [aim,setAim]=useState(null);
   const down=useRef(null),keyboard=useRef(false);
@@ -63,10 +63,11 @@ export default function PhotoEye({photo,img,active,onReady,onPoint,onLift,liftin
       if(!ratio||e.isPrimary===false||e.button!==0)return;
       keyboard.current=false;
       cancel();
-      const p=point(e);
+      const row=rows[e.target.dataset?.mark];
+      const p=row?.point||point(e);
       e.currentTarget.setPointerCapture(e.pointerId);
       setAim(p);setHolding(true);
-      const start=down.current={id:e.pointerId,x:e.clientX,y:e.clientY};
+      const start=down.current={id:e.pointerId,x:e.clientX,y:e.clientY,row};
       start.timer=setTimeout(()=>{
         if(start!==down.current)return;
         start.lifted=true;
@@ -79,7 +80,7 @@ export default function PhotoEye({photo,img,active,onReady,onPoint,onLift,liftin
       if(e.pointerType==='touch'&&start?.id!==e.pointerId)return;
       if(start?.lifted)return;
       if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10){
-        clearTimeout(start.timer);setHolding(false);
+        clearTimeout(start.timer);start.row=null;setHolding(false);
       }
       keyboard.current=false;
       const next=point(e);
@@ -88,16 +89,19 @@ export default function PhotoEye({photo,img,active,onReady,onPoint,onLift,liftin
     }}
     onPointerUp={e=>{
       if(down.current?.id!==e.pointerId)return;
-      const held=down.current.lifted;
+      const {lifted,row}=down.current;
       cancel();
-      if(!held)inspect(point(e));
+      if(!lifted)row?onPick(row):inspect(point(e));
     }}
     onPointerCancel={cancel} onLostPointerCapture={e=>{if(down.current?.id===e.pointerId)cancel()}}
     onPointerLeave={()=>{if(down.current===null&&!keyboard.current)setAim(null)}}
     onBlur={()=>{keyboard.current=false;cancel()}}>
     <img ref={img} draggable={false} src={photo.url} onLoad={e=>{
       setRatio(e.target.naturalWidth/e.target.naturalHeight);onReady(e.target);
-    }} onError={fail} alt={photo.demo?'A folded sweatshirt, canvas bag and tablet with wordless logos':'Your selected photo'}/>
+    }} onError={fail} alt={photo.alt||(photo.demo?'A folded sweatshirt, canvas bag and tablet with wordless logos':'Your selected photo')}/>
+    {ratio>0&&!lifting&&rows.slice(0,12).map(({hit},i)=>
+      <span key={i} aria-hidden="true" data-mark={i} className={'scene-dot'+(highlight===i?' focused':'')}
+        style={{left:'clamp(14px,'+hit.box.x*100+'%,100% - 14px)',top:'clamp(14px,'+hit.box.y*100+'%,100% - 14px)'}}>{i+1}</span>)}
     {outline&&<Outline mask={outline}/>}
     {ratio>0&&<span className={'eye-target'+(holding?' is-holding':'')+(lifting?' is-lifting':'')+(active.cutout&&!aim&&!lifting?' over-subject':'')} style={{left:'clamp(21px,'+pos.x*100+'%,100% - 21px)',top:'clamp(21px,'+pos.y*100+'%,100% - 21px)'}}>
       <Eye open={open}/>

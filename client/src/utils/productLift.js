@@ -91,5 +91,23 @@ export async function isolate(source,frame,point,{signal,box,onProgress,onQuick}
   }catch{signal?.throwIfAborted()}
   if(mask&&(!box||fitsPrompt(mask,point,box)))return {mask,basic:false};
   if(quick&&(!box||fitsPrompt(quick,point,box)))return {mask:quick,basic:true};
+  // A small item can disappear on the full-frame edge map. Retry once at
+  // twice the scale, and discard any silhouette cut off by the new frame.
+  if(!box){
+    signal?.throwIfAborted();
+    const start=v=>Math.max(0,Math.min(.5,v-.25));
+    const region={x:start(point.x),y:start(point.y),w:.5,h:.5};
+    const zoom=getCrop(source,region,512);
+    const pixelData=zoom.getContext('2d').getImageData(0,0,zoom.width,zoom.height);
+    const data=subjectMask(pixelData,{x:(point.x-region.x)*2,y:(point.y-region.y)*2});
+    if(data){
+      const small={width:zoom.width,height:zoom.height,data};
+      const b=bounds(small);
+      if(b&&b.x>.005&&b.y>.005&&b.x+b.w<.995&&b.y+b.h<.995){
+        const projected=projectMask(small,region,width,height);
+        if(fitsPrompt(projected,point))return {mask:projected,basic:true};
+      }
+    }
+  }
   return null;
 }

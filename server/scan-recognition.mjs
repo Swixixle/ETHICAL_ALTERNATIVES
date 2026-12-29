@@ -8,16 +8,38 @@ const keys=(o,names)=>o!=null&&typeof o==='object'&&!Array.isArray(o)&&
   Object.keys(o).length===names.length&&names.every(k=>Object.hasOwn(o,k));
 
 export function validScope(data){
+  if(data?.consent==='inventory')return keys(data,['consent','image']);
+  const fields=['consent','image'];
+  if(data&&Object.hasOwn(data,'detail')){
+    const d=data.detail;
+    if(!keys(d,['x','y','w','h'])||![d.x,d.y,d.w,d.h].every(coord)||
+       d.w<=0||d.h<=0||d.x+d.w>1+1e-8||d.y+d.h>1+1e-8)return false;
+    fields.push('detail');
+  }
   if(data?.consent==='selection+scene'){
-    return keys(data,['consent','image','scene','point'])&&keys(data.point,['x','y'])&&
+    return keys(data,[...fields,'scene','point'])&&keys(data.point,['x','y'])&&
       coord(data.point.x)&&coord(data.point.y)&&typeof data.scene==='string'&&data.scene.length>0;
   }
-  return ['selection','full-photo'].includes(data?.consent)&&keys(data,['consent','image']);
+  return ['selection','full-photo'].includes(data?.consent)&&keys(data,fields);
+}
+
+// Coordinates refer only to the approved selection, including when the user
+// separately opts into a second photo. The client cannot supply a third image.
+function closeupBounds({width,height},box){
+  const w=box.w*width,h=box.h*height;
+  if(Math.min(w,h)<6||Math.max(w,h)<12)return null;
+  const pad=.18*Math.max(w,h);
+  const left=Math.max(0,Math.floor(box.x*width-pad));
+  const top=Math.max(0,Math.floor(box.y*height-pad));
+  const right=Math.min(width,Math.ceil(box.x*width+w+pad));
+  const bottom=Math.min(height,Math.ceil(box.y*height+h+pad));
+  if((right-left)*(bottom-top)>.85*width*height)return null;
+  return {left,top,width:right-left,height:bottom-top};
 }
 
 // Decode only JPEG previews, under a pixel budget. Never forward the original
 // request body, EXIF, filenames, embedded thumbnails or trailing file data.
-async function cleanImage(value){
+async function cleanImage(value,detail){
   if(typeof value!=='string'||value.length<100||value.length>1_400_000||value.length%4||
     !value.startsWith('/9j/')||!/^[a-zA-Z0-9+/]+={0,2}$/.test(value))throw Error('Invalid JPEG');
   const bytes=Buffer.from(value,'base64');
@@ -25,7 +47,10 @@ async function cleanImage(value){
   const info=await image.metadata();
   if(info.format!=='jpeg'||info.width>1440||info.height>1440||Math.min(info.width,info.height)<4)
     throw Error('Invalid dimensions');
-  return (await image.jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer()).toString('base64');
+  const jpeg=async source=>(await source.jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer()).toString('base64');
+  const crop=detail&&closeupBounds(info,detail);
+  const zoom=crop&&await jpeg(image.clone().extract(crop).resize(512,512,{fit:'inside'}));
+  return {image:await jpeg(image),zoom};
 }
 
 function sameOrigin(req){
@@ -98,11 +123,11 @@ export function scanRecognition(app,{
     const disconnected=()=>task.abort();
     res.once('close',disconnected);
     async function run(){
-      let image,scene;
-      const {point}=req.body;
+      let image,zoom,scene;
+      const {point,consent}=req.body;
       try{
-        image=await cleanImage(req.body.image);
-        if(point)scene=await cleanImage(req.body.scene);
+        ({image,zoom}=await cleanImage(req.body.image,req.body.detail));
+        if(point)scene=(await cleanImage(req.body.scene)).image;
       }catch{return reject(res,400)}
       finally{req.body=null}
       if(res.destroyed)return;
@@ -111,7 +136,8 @@ export function scanRecognition(app,{
       if(config.used>=config.limit||client?.count>=4)return reject(res,429);
       clients.set(address,{count:(client?.count||0)+1,until:client?.until||t+600000});
       config.used++;
-      const result=await identify({image,...(scene?{scene,point}:{}),signal:task.signal},
+      const result=await identify({image,...(consent==='inventory'?{inventory:true}:{}),
+        ...(zoom?{zoom}:{}),...(scene?{scene,point}:{}),signal:task.signal},
         {apiKey:config.apiKey,model:config.model,provider});
       if(!res.destroyed){
         if(task.signal.aborted)return reject(res,504);

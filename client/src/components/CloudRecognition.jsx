@@ -34,7 +34,7 @@ function ChatTransfer({selection,extra,choice}){
   return <div className="ask-transfer">
     <p>{canCopy?'Copy':'Save'} the image with its question. Then {canCopy?'paste it into':'attach it in'} {choice.name} or your current chat. Opening a chat shares nothing automatically.</p>
     <details><summary>Question included with the image</summary>
-      <p>{handoffQuestion(!!extra).join(' ')}</p>
+      <p>{handoffQuestion(!!extra,selection.inventory).join(' ')}</p>
     </details>
     <div className="ask-pair">
       {canCopy&&<button type="button" className="lens-btn gold" disabled={!file} onClick={copy}>Copy image + question</button>}
@@ -54,6 +54,7 @@ export default function CloudRecognition({img,pin,save,provider,chooseProvider,o
   const [extra,setExtra]=useState('');
   const [phase,setPhase]=useState('');
   const [note,setNote]=useState('');
+  const inventory=!!pin.inventory;
   const result=pin.aiResult,choice=choices[provider];
   const [connected,setConnected]=useState({});
   const [personal,setPersonal]=useState(false);
@@ -115,7 +116,7 @@ export default function CloudRecognition({img,pin,save,provider,chooseProvider,o
       }
       const value=await response.json();
       if(job.current!==task||task.signal.aborted)return;
-      save({...value,provider,others:extra?value.others:[],scope:extra?'Selection and full photo':selection.label});
+      save({...value,provider,others:extra||inventory?value.others:[],scope:extra?'Selection and full photo':selection.label});
       close();
     }catch{
       if(job.current!==task)return;
@@ -128,14 +129,14 @@ export default function CloudRecognition({img,pin,save,provider,chooseProvider,o
     <button type="button" className="lens-btn cloud-open" onClick={review}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
         <path d="M6 18a4.4 4.4 0 0 1-.6-8.7 6.6 6.6 0 0 1 12.9.4A4.2 4.2 0 0 1 18 18M12 13v8m-3-5 3-3 3 3"/>
-      </svg>Ask AI
+      </svg>{inventory?'Ask AI about photo':'Ask AI'}
     </button>
-    <small>{result?'Check another view':choice.name+' · Choose your AI'}</small>
+    <small>{inventory?choice.name+' · Preview first':result?'Check another view':choice.name+' · Choose your AI'}</small>
     {!selection&&note&&<p className="lens-note" role="alert">{note}</p>}
     {result&&<section className="cloud-answer" aria-label="AI suggestions" aria-live="polite">
       <div className="lens-kicker">{choices[result.provider].name} · {result.scope}</div>
       <strong>{result.item||'Item unclear'}</strong>
-      <p>{result.brand?'Possible brand · '+result.brand:'No clear brand on this item.'}</p>
+      <p>{result.brand?'Possible brand · '+result.brand:pin.hints?.[0]?.method==='logo'?'AI couldn’t verify the '+pin.hints[0].name+' logo match.':'No clear brand on this item.'}</p>
       {result.evidence&&<p className="lens-note">{result.evidence}</p>}
       <div className="lens-actions">
         {result.brand&&<button className="lens-link" type="button" onClick={()=>onBrand(result.brand)}>Look up {result.brand}</button>}
@@ -155,7 +156,7 @@ export default function CloudRecognition({img,pin,save,provider,chooseProvider,o
     </section>}
     {selection&&<dialog ref={dialog} className="cloud-prompt" aria-label="Ask AI" onCancel={e=>{e.preventDefault();close()}}>
       <div className="lens-under">
-        <h2>Ask AI</h2>
+        <h2>{inventory?'Check the whole photo':'Ask AI'}</h2>
         <button type="button" className="lens-link" onClick={close}>{pending?'Stop waiting':'Cancel'}</button>
       </div>
       <div className="ask-providers" role="group" aria-label="AI provider">
@@ -171,7 +172,7 @@ export default function CloudRecognition({img,pin,save,provider,chooseProvider,o
         <span>Include full photo<small>Look for other brands separately. This includes the background{direct?' and your tap location':''}.</small></span>
       </label>}
       {phase==='checking'?<div role="status" className="cloud-notice">Checking options…</div>:direct?<div className="ask-direct">
-        <p>Send {extra?'both previews':'this preview'} through EthicalAlt to {choice.company} to identify the product, check the brand and read tag text. Check for personal details first.</p>
+        <p>Send {extra?'both previews':'this preview'} through EthicalAlt to {choice.company} {inventory?'to find brands on each visible product.':'to identify the product, check the brand and read tag text.'} {selection.detail&&'Includes a logo close-up from this selection. '}Check for personal details first.</p>
         <div className="lens-actions">
           <button type="button" className="lens-btn gold" disabled={pending} onClick={send}>
             {pending?'Checking…':extra?'Send both images':selection.whole?'Send full photo':'Send selection'}

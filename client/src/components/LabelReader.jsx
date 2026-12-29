@@ -11,6 +11,9 @@ import {createScanTest} from '../utils/scanTest.js';
 import {LensBar} from './LabelCards.jsx';
 import {modes} from '../utils/labelLens.js';
 import React,{useEffect,useRef,useState} from 'react';
+import morning from '../assets/morning.webp';
+import SceneTour from './SceneTour.jsx';
+import {sceneRows} from '../utils/sceneResults.js';
 import {sampleScene} from '../utils/scanDemo.js';
 import {scannerItem,shortcut} from '../utils/batchMatch.js';
 import {findBrands} from '../utils/scanMatch.js';
@@ -80,7 +83,7 @@ export default function LabelReader({profiles,Report}){
   });
   const [liveRequest,requestLive]=useState(0);
   const [clothes,setClothes]=useState(()=>new URLSearchParams(location.search).get('mode')==='clothing');
-  const [sample]=useState(()=>({url:sampleScene().toDataURL('image/jpeg',.95),demo:true}));
+  const [sample]=useState(()=>({url:morning,demo:true,alt:'A folded hoodie, tablet, paper cup and canvas tote with wordless logos'}));
   const [photo,setPhoto]=useState(sample);
   const [pins,setPins]=useState(()=>[examplePin()]),[selected,choose]=useState(0),[error,setError]=useState('');
   const id=useRef(0),img=useRef(null),camera=useRef(null),gallery=useRef(null),results=useRef(null),panel=useRef(null);
@@ -98,10 +101,12 @@ export default function LabelReader({profiles,Report}){
   const [taking,setTaking]=useState(false);
   const generation=useRef(0);
   const [scene,setScene]=useState(blankScene);
+  const [inventory,setInventory]=useState(null),[highlight,setHighlight]=useState(-1);
   const [provider,setProvider]=useState('openai');
   const [semantic,setSemantic]=useState(false);
   const deep=useRef(null);
   const groups=groupScene(scene.logos,scene.labels);
+  const rows=sceneRows(groups,inventory?.others,profiles);
   useEffect(()=>{
     let mounted=true;
     semanticAvailable().then(ok=>{if(mounted)setSemantic(ok)}).catch(()=>{});
@@ -117,7 +122,7 @@ export default function LabelReader({profiles,Report}){
     liftJob.current?.abort();liftJob.current=null;setLifting(null);setFinding('');
   }
   function wholePhoto(){
-    cancelLift();setRefining(false);
+    cancelLift();setRefining(false);setHighlight(-1);
     setPins(list=>[empty,...list.filter(p=>p.box)]);choose(0);
   }
   async function lift(point,{onMiss}={}){
@@ -267,7 +272,7 @@ export default function LabelReader({profiles,Report}){
     cancelLift();setRefining(false);
     generation.current++;detected.current=[];setFoundNote('');
     deep.current?.abort();cancelRead();
-    setPins([empty]);choose(0);setScene(blankScene);setPhoto(next);setError(msg);
+    setPins([empty]);choose(0);setScene(blankScene);setInventory(null);setHighlight(-1);setPhoto(next);setError(msg);
   }
   function file(e){
     const f=e.target.files?.[0];e.target.value='';
@@ -302,11 +307,10 @@ export default function LabelReader({profiles,Report}){
       }catch{update({busy:false,status:'Could not scan the whole image. Try a close-up.'})}
     });
   }
-  function pickGroup(group){
-    const prev=active.hints?.[0];
-    const i=group.spots.indexOf(prev);
-    const hit=group.spots[(i+1)%group.spots.length];
-    select(centerOf(hit.box),hit);
+  function pickRow({point,hit}){
+    setHighlight(-1);
+    select(point,hit,hit.method==='ai');
+    if(window.matchMedia?.('(max-width:830px)').matches)img.current?.scrollIntoView?.({block:'center'});
   }
   function select(point,hit,readOnly=false){
     cancelLift();setFoundNote('');
@@ -454,6 +458,7 @@ export default function LabelReader({profiles,Report}){
     }
     scanTest.newItem();setLens(null);
   }
+  const overview=photo&&!active.box&&!brand&&!active.text;
   const products=pins.filter(p=>p.cutout);
   const spots=pins.filter(p=>p.box&&!p.cutout);
   return <main className="lens">
@@ -470,7 +475,7 @@ export default function LabelReader({profiles,Report}){
     <div hidden={!clothes}><Garment scanTest={scanTest} liveRequest={liveRequest} visible={clothes&&!lens} profiles={profiles} Report={Report} onVegan={enterVegan}/></div>
     <div hidden={clothes}>
     <div className="lens-head">
-      <div><h1>Who’s behind the label?</h1><p>Hold the eye on one item, or find products across the photo.</p></div>
+      <div><h1>Who’s behind the label?</h1><p>Tap a logo to check the brand. Hold the eye on a product to cut it out.</p></div>
       <div className="lens-actions lens-capture">
         <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={file} aria-label="Take a photo"/>
         <input hidden type="file" accept="image/*" ref={gallery} onChange={file} aria-label="Choose an image"/>
@@ -482,18 +487,22 @@ export default function LabelReader({profiles,Report}){
     <div className="lens-grid">
       <div className="lens-left">
         {photo?<><div className="lens-topline finder-top">
-            <span>{photo.demo?'Try it':'Your photo'}<i aria-hidden="true"> / </i>{products.length?products.length+(products.length===1?' cutout':' cutouts'):'Hold to cut out'}</span>
+            {photo.demo?<div className="scene-switch" role="group" aria-label="Demo scenes">
+              <button type="button" aria-pressed={photo===sample} onClick={()=>photo!==sample&&change(sample)}>Morning essentials</button>
+              <button type="button" aria-pressed={photo!==sample} onClick={()=>photo===sample&&change({url:sampleScene().toDataURL('image/jpeg',.95),demo:true})}>Illustration</button>
+            </div>:<span>Your photo<i aria-hidden="true"> / </i>{products.length?products.length+(products.length===1?' cutout':' cutouts'):'Hold to cut out'}</span>}
             {finding?<button type="button" className="find-action" onClick={cancelLift}>Stop scan</button>:
             <button type="button" className="find-action" onClick={findProducts} disabled={!!lifting}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" aria-hidden="true">
                 <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M5 12h14"/><circle cx="12" cy="12" r="4"/>
-              </svg>Find products</button>}
+              </svg>{photo.demo?'Scan this scene':'Find products'}</button>}
           </div>
-          <div className="lens-stage">
-            <PhotoEye key={photo.demo?'sample':photo.url} photo={photo} img={img} active={active}
+          <div className={'lens-stage'+(finding?' scanning':'')}>
+            <PhotoEye key={photo.url} rows={overview&&!finding?rows:[]} highlight={highlight} onPick={pickRow} photo={photo} img={img} active={active}
               onPoint={p=>select(p)} onLift={lift} lifting={lifting} onReady={analyze}
               fail={()=>change(null,'This image could not be opened. Try a JPEG or PNG.')}/>
           </div>
+          {photo===sample&&<p className="scene-caption">AI-generated scene · Four products, no printed brand names</p>}
           {(finding||foundNote)&&<div className="finder-progress" role="status">{finding&&<i/>}{finding||foundNote}</div>}
           {(products.length>1||products.length===1&&!active.cutout)&&
             <div className="product-strip" role="group" aria-label="Individual products">
@@ -517,17 +526,6 @@ export default function LabelReader({profiles,Report}){
             <button className="lens-link" onClick={()=>change(null)}>Clear photo</button>
           </div>
           {active.point&&!lifting&&<div className="eye-mobile-summary"><Eye open/><button className="lens-link" onClick={()=>panel.current?.scrollIntoView({block:'start'})}>{brand?.name||active.hints[0]?.name||hits[0]?.name||(active.busy?'Reading…':'See this selection')} ↓</button></div>}
-          <div className="scene-list" aria-label="Matches in this photo">
-            <div className="lens-kicker">{groups.length?'In this photo · '+groups.length:'In this photo'}</div>
-            <div className="scene-hits">
-              {groups.map(g=><button key={g.brandKey} className="scene-hit" type="button"
-                aria-pressed={active.hints[0]?.brandKey===g.brandKey}
-                onClick={()=>pickGroup(g)}>
-                <b>{g.name}</b><span>{g.method==='logo'?'Logo':'Text'}{g.spots.length>1?' × '+g.spots.length:''}</span>
-              </button>)}
-            </div>
-            <p className="lens-note" role="status">{scene.status||(!groups.length?'No reliable matches yet. Point at a logo or take a closer photo.':'Select a match to see where it appears. Check the brand before opening its report.')}</p>
-          </div>
           {(spots.length>0||active.cutout)&&<div className="lens-pins" aria-label="Other selections">
             {(spots.length>1||!active.box||active.cutout)&&spots.map((p,i)=><button key={p.id} className="lens-btn" aria-pressed={active.id===p.id} onClick={()=>{cancelLift();choose(p.id)}}>{p.brand?.name||p.hints[0]?.name||p.item||(p.tag?'Tag ':'Spot ')+(i+1)}</button>)}
             {active.box&&<button className="lens-link" onClick={remove}>Remove selection</button>}
@@ -540,9 +538,15 @@ export default function LabelReader({profiles,Report}){
         </div>
       </div>
       <div className="lens-panel" ref={panel}>
+        {overview&&<SceneTour rows={rows} source={img.current} pick={pickRow} highlight={setHighlight} inventory={inventory} status={scene.status}>
+          {!lens&&!clothes&&!taking&&!refining&&!lifting&&!finding&&
+            <CloudRecognition key={photo.url} pin={{inventory:true,box:fullFrame}} img={img}
+              provider={provider} chooseProvider={setProvider} save={setInventory}/>}
+        </SceneTour>}
+        {photo&&!overview&&<button className="lens-link tour-back" type="button" onClick={wholePhoto}>← All products</button>}
         {(active.box||brand)&&<div className="lens-intro">
           {active.thumb&&<img src={active.thumb} alt="Selected area"/>}
-          <div><div className="lens-kicker">{brand?'Selected company':active.cutout?'Product cutout':active.tag?'Label reader':active.hints[0]?.method==='logo'?'Possible logo':'Your selection'}</div>
+          <div><div className="lens-kicker">{brand?'Selected company':active.cutout?'Product cutout':active.tag?'Label reader':active.hints[0]?.method==='logo'?'Possible logo':active.hints[0]?.method==='ai'?'AI suggestion':'Your selection'}</div>
           <h2>{brand?.name||active.hints[0]?.name||active.category||(active.tag?'Check the tag':'Check the match')}</h2>
           {active.category&&active.hints[0]&&<div className="lens-note">Possible item · {active.category}</div>}</div>
         </div>}
@@ -553,7 +557,7 @@ export default function LabelReader({profiles,Report}){
         </>:<>
           {hits.map(h=>h.slug?<button className="lens-match" key={h.slug} onClick={()=>show('report',h)}>
             <span><strong>{h.name}</strong><small>{h.reason}{h.recordName&&h.name!==h.recordName?' · '+h.recordName:''}</small></span><b>Confirm →</b>
-          </button>:<p className="lens-note" key={h.name}>Possible {h.name} logo. No direct company report is linked.</p>)}
+          </button>:<p className="lens-note" key={h.name}>Possible {h.name} match. No direct company report is linked.</p>)}
           {active.point&&semantic&&!active.tag&&<div className="scene-extra">
             <button type="button" className="lens-link" disabled={active.comparing} onClick={compareAppearance}>
               {active.comparing?'Comparing…':active.cutout?'Identify cutout by appearance':'Compare by appearance'}
