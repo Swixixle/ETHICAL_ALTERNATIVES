@@ -111,7 +111,7 @@ const sources=[...wordSources,...veganSources,...ingredientSources,...materialSo
  {label:'FDA · animal testing claims',url:'https://www.fda.gov/cosmetics/cosmetics-labeling-claims/cruelty-freenot-tested-animals'},
  {label:'CPSC · public recall data',url:'https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information'}];
 
-export default function VeganScan({onExit,start=false,initialText='',mode:initialMode,profiles,scanTest,requestedAt}){
+export default function VeganScan({onExit,onPhoto,start=false,initialText='',mode:initialMode,profiles,scanTest,requestedAt}){
  const testing=useSyncExternalStore(scanTest.subscribe,()=>scanTest.getSnapshot().active);
  const scanStart=useRef(requestedAt),retaking=useRef(false),stillAttempt=useRef(null);
  const [mode,setMode]=useState(initialMode);
@@ -267,9 +267,9 @@ export default function VeganScan({onExit,start=false,initialText='',mode:initia
        {mode==='vegan'&&<Leaf/>}{result?'Scan next item':'Start live scan'}
       </button>}
       {nextGrocery&&canAdd&&<button type="button" disabled={busy} onClick={()=>choose(true)} className="lens-link">Add photo</button>}
-      <button type="button" className="lens-btn" disabled={busy} onClick={()=>choose()}>Choose photo</button>
+      <button type="button" className="lens-btn" disabled={busy} onClick={()=>choose()}>{mode==='company'&&onPhoto?'Inspect a photo':'Choose photo'}</button>
       <input hidden ref={upload} type="file" aria-label="Choose a label photo" accept="image/*"
-       onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)still(null,file)}}/>
+       onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file&&mode==='company'&&!pending.current&&onPhoto)onPhoto(file);else if(file)still(null,file)}}/>
       {(result||busy)&&<button type="button" className="lens-link" onClick={()=>{
         if(busy&&result){stillAttempt.current?.finish('cancelled');stillAttempt.current=null;ticket.current++;cancelRead();setBusy(false);say('');return}
         scanTest.newItem();remember(null);clear();

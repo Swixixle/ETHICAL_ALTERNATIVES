@@ -1,4 +1,4 @@
-// Test scene with rasterized type. Every selection goes through the same reader as a photo.
+// No type, hidden regions or answer key. The scanner sees only these pixels.
 export function sampleScene(){
   const canvas=document.createElement('canvas');
   canvas.width=1500;canvas.height=1000;
@@ -16,9 +16,6 @@ export function sampleScene(){
     colors.forEach((c,i)=>v.addColorStop(i/(colors.length-1),c));return v;
   }
   function box(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
-  function word(txt,x,y,size,c,weight=800){
-    g.font=weight+' '+size+'px Arial, sans-serif';g.textAlign='center';g.fillStyle=c;g.fillText(txt,x,y);
-  }
   function shade(){g.save();g.shadowColor='#120d0988';g.shadowBlur=34;g.shadowOffsetX=22;g.shadowOffsetY=32}
   box(0,0,1500,1000,0,grad(0,0,1200,1000,'#eee4d3','#d7c7ad','#ac977c'));
   path('M0 0H900L0 670Z','#fff9dc47');
@@ -31,7 +28,7 @@ export function sampleScene(){
   path('M815 276L1398 240L1432 893L852 931Z',grad(820,560,1410,520,'#d7c5ab','#fff6e6','#f6ead6','#e8d4b8'));
   path('M815 324L1398 289 M855 900L1426 865',null,'#c6b293',3);
   for(const [r,c] of [[107,'#c52b25'],[74,'#fcf4e2'],[41,'#c52b25']])ellipse(1128,500,r,r,c);
-  word('TARGET',1132,722,78,'#b52720');
+  path('M950 270L951 333M1200 254L1204 313',null,'#ba9c75',8);
   // Folded sweatshirt
   shade();path('M70 183L257 85L530 88L755 178L869 521L696 590L663 900L134 890L117 608L28 567Z','#283e49');g.restore();
   path('M65 187L257 85L530 88L755 178L864 528L696 590L663 900L134 890L117 608L28 567Z',grad(40,85,640,850,'#526e76','#284957','#142f3f'));
@@ -41,14 +38,27 @@ export function sampleScene(){
   box(373,126,58,31,3,'#efdfbf');
   path('M75 182L143 319L119 607M745 181L652 338L691 589M129 829L669 838',null,'#75919875',6);
   path('M198 610Q305 576 631 685L666 845L128 832Z','#14324299');
-  word('NIKE',393,467,132,'#f6f1e4',900);
-  word('SWEATSHIRT',394,548,36,'#d6e3e5');
-  // Coffee cup
-  shade();path('M559 590H936L897 928Q745 984 607 922Z','#ad8c5b');g.restore();
-  path('M562 583H937L896 924Q754 961 605 922Z',grad(563,700,933,700,'#c9b9a2','#fff7ea','#eee7dc','#b2a18b'));
-  path('M575 678H926L907 853Q750 867 593 853Z',grad(579,748,928,748,'#10352d','#145540','#0c4334'));
-  word('STARBUCKS',750,780,46,'#ffffff',700);
-  box(567,542,366,54,21,'#323533');box(549,574,402,43,15,grad(548,574,954,574,'#171b1b','#54524a','#0d1112'));
-  path('M568 595H938',null,'#ffffff33',3);
+  // Embroidered mark on the folded front.
+  path('M289 362C262 416 293 450 352 435L558 382L323 468C234 499 188 461 289 362Z','#fffaf0');
+  // Back of an aluminum tablet, with camera, kickstand seam and four panes.
+  shade();box(503,621,555,335,19,'#0f141d');g.restore();
+  box(503,616,555,331,19,grad(530,620,900,935,'#e5e8e9','#adb9c1','#eff2f5','#b1bbc2'));
+  box(510,623,541,315,13,grad(538,621,964,960,'#cdd6db','#f8f8f5','#c5cfd4'));
+  ellipse(780,643,9,9,'#212833');ellipse(782,641,3,3,'#607287');
+  path('M506 864H1055',null,'#717e89',2);
+  for(const [i,color] of ['#f25022','#7fba00','#00a4ef','#ffb900'].entries())
+    box(707+76*(i%2),688+76*Math.floor(i/2),70,70,0,color);
+  // Subtle cloth weave, edge stitching and grain.
+  g.setLineDash([7,5]);
+  path('M88 185L159 320L135 610M739 187L636 337L673 575M141 817L469 823M837 345L865 902M1381 288L1408 852L1088 878',null,'#fff3cd55',3);
+  g.setLineDash([]);
+  const frame=g.getImageData(0,0,1500,1000);
+  let seed=317;
+  for(let i=0;i<frame.data.length;i+=4){
+    seed=Math.imul(1664525,seed)+1013904223|0;
+    const noise=((seed>>>24)-128)*.075;
+    for(let k=i;k<i+3;k++)frame.data[k]+=noise;
+  }
+  g.putImageData(frame,0,0);
   return canvas;
 }

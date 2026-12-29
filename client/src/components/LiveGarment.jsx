@@ -3,6 +3,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {readNames,cancelRead,garmentFeatures,sampleColor,classifyItem} from '../utils/scanVision.js';
 import {visualMatches,readBlend} from '../utils/garments.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
+import {scanSceneMarks} from '../utils/sceneMarks.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {findBrands} from '../utils/scanMatch.js';
 import {liveEvidence} from '../utils/liveGarment.js';
@@ -48,7 +49,8 @@ export default function LiveGarment({profiles,initial,onRead,onStop,scanTest,req
    if(player.readyState<2){timer=setTimeout(tick,250);return}
    try{
     const c=snapshot(player);
-    const logo=garmentLogo(c)||garmentLogo(snapshot(c,.57))||scanSymbols(c)[0]?.slug.replaceAll('-',' ');
+    const marks=[...new Set(scanSceneMarks(snapshot(c,1,640)).map(m=>m.name))];
+    const logo=marks.length>1?'':marks[0]||garmentLogo(c)||garmentLogo(snapshot(c,.57))||scanSymbols(c)[0]?.slug.replaceAll('-',' ');
     let text='',visual=[],color='',kind='',issue='';
     if(!logo){
      ocrActive=true;

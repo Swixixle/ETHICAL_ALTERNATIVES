@@ -14,6 +14,15 @@ RUN mkdir -p client/public/vision && cp -R /opt/vision/node_modules/@mediapipe/t
     && cp /usr/share/common-licenses/Apache-2.0 client/public/vision/LICENSE.txt
 RUN node --input-type=module -e "import {writeFileSync} from 'node:fs'; const r=await fetch('https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/latest/mobilenet_v3_small.tflite',{signal:AbortSignal.timeout(60000)}); if(!r.ok)throw Error(String(r.status)); writeFileSync('client/public/vision/garment.tflite',Buffer.from(await r.arrayBuffer()))" \
     && echo "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40  client/public/vision/garment.tflite" | sha256sum -c -
+# Publish the optional on-device visual index only after both CLIP towers
+# have run. A download outage must not take away local logo and tag scanning.
+COPY scripts/build-semantic.mjs /opt/semantic/scripts/
+COPY client/src/utils/semanticScores.js /opt/semantic/client/src/utils/
+COPY client/package.json /opt/semantic/client/
+RUN (npm install --prefix /opt/semantic --ignore-scripts --no-audit --no-fund --fetch-retries=1 \
+      @huggingface/tokenizers@0.2.0 onnxruntime-node@1.22.0 onnxruntime-web@1.22.0 \
+    && node /opt/semantic/scripts/build-semantic.mjs client/public/vision/clip-v1) \
+    || { rm -rf client/public/vision/clip-v1; echo "WARNING: optional CLIP model unavailable. Local logo, barcode and text recognition remain enabled." >&2; }
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/

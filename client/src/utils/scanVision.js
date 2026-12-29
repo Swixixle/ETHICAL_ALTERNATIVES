@@ -1,5 +1,5 @@
 import {labelBrand} from './shopping.js';
-import {signCanvas} from './scanLettering.js';
+import {signCanvas,signRows} from './scanLettering.js';
 import {findBrands,suggestedItem} from './scanMatch.js';
 
 let loading;
@@ -167,12 +167,191 @@ function withReader(notify,operation){
   return result;
 }
 
-export function readNames(c,profiles,expand,notify,hasHint=false,tag=false){
+// A scene label must literally name its own profile. Search aliases can refer
+// to a parent, a franchise, or even a former owner and aren't visual evidence.
+const sceneKey=value=>String(value??'').normalize('NFKD').toLowerCase()
+  .replace(/[\u0300-\u036f'’]/g,'').replace(/[&+]/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
+const sceneNames=new WeakMap();
+function sceneIndex(profiles){
+  const lookup=new Map();
+  if(!Array.isArray(profiles))return lookup;
+  if(sceneNames.has(profiles))return sceneNames.get(profiles);
+  for(const p of profiles){
+    if(!p?.slug||!p.name)continue;
+    for(const raw of [p.name,p.slug]){
+      const full=sceneKey(raw);
+      const plain=full.replace(/^the /,'').replace(/ (?:incorporated|inc|corp|corporation|co|company|llc|ltd|plc)$/,'');
+      for(const key of [full,plain]){
+        if(key.length<2||!/[a-z]/.test(key))continue;
+        // Never pick arbitrarily between two archive records with one name.
+        if(lookup.has(key)&&lookup.get(key)?.slug!==p.slug)lookup.set(key,null);
+        else lookup.set(key,p);
+      }
+    }
+  }
+  sceneNames.set(profiles,lookup);
+  return lookup;
+}
+
+function validWord(word,width,height){
+  const b=word?.bbox;
+  return typeof word?.text==='string'&&word.text.length<=100&&word.text.trim()&&
+    Number.isFinite(word.confidence)&&word.confidence>=62&&b&&
+    [b.x0,b.x1,b.y0,b.y1].every(Number.isFinite)&&
+    b.x0>=0&&b.y0>=0&&b.x0<b.x1&&b.y0<b.y1&&b.x1<=width&&b.y1<=height;
+}
+function adjacent(a,b){
+  const h=Math.min(a.y1-a.y0,b.y1-b.y0);
+  return b.x0>=a.x0&&b.x0-a.x1<=1.6*h&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>=.42*h;
+}
+// Keep two occurrences of a logo on different products independently tappable.
+function mergeReadings(hits,extra){
+  for(const hit of extra){
+    const {x,y,w,h}=hit.box;
+    const same=hits.findIndex(({box:b})=>{
+      const overlapX=Math.max(0,Math.min(x+w,b.x+b.w)-Math.max(x,b.x));
+      const overlapY=Math.max(0,Math.min(y+h,b.y+b.h)-Math.max(y,b.y));
+      return overlapX*overlapY>=.62*Math.min(w*h,b.w*b.h);
+    });
+    if(same===-1)hits.push(hit);
+    else if(hits[same].slug===hit.slug&&hit.level==='exact')hits[same]=hit;
+  }
+  return hits;
+}
+function sceneWords(data,canvas,profiles){
+  const {width,height}=canvas,index=sceneIndex(profiles),hits=[];
+  let budget=1000;
+  for(const block of data.blocks||[])for(const para of block.paragraphs||[])for(const line of para.lines||[]){
+    const words=line.words||[];
+    for(let start=0;start<words.length;start++){
+      if(--budget<0||hits.length>=64)return hits;
+      const run=[];
+      for(let j=start;j<Math.min(start+6,words.length);j++){
+        const w=words[j];
+        if(!validWord(w,width,height)||(run.length&&!adjacent(run.at(-1).bbox,w.bbox)))break;
+        run.push(w);
+      }
+      // Longest contiguous phrase first, never combine rows or separate signs.
+      for(;run.length;run.pop()){
+        const text=run.map(w=>w.text.trim()).join(' ');
+        const profile=index.get(sceneKey(text));
+        if(!profile)continue;
+        const match=findBrands(profiles,text).find(hit=>hit.slug===profile.slug);
+        if(!match)continue;
+        const confidence=Math.min(...run.map(w=>w.confidence));
+        if(match.level==='possible'&&(confidence<80||run.length!==words.length))continue;
+        const x=Math.min(...run.map(w=>w.bbox.x0)), y=Math.min(...run.map(w=>w.bbox.y0));
+        const w=Math.max(...run.map(w=>w.bbox.x1))-x,h=Math.max(...run.map(w=>w.bbox.y1))-y;
+        const box={x:x/width,y:y/height,w:w/width,h:h/height};
+        const level=match.level==='possible'||confidence<80?'possible':'exact';
+        hits.push({slug:profile.slug,name:profile.name,level,reason:level==='exact'?'Printed name in the photo':'Possible printed name · check the label',box,text});
+        start+=run.length-1;
+        break;
+      }
+    }
+  }
+  return hits;
+}
+// A deskewed line may be split in the middle of one name. Only accept a
+// literal spelling across the entire isolated line, never a fuzzy prefix.
+function signName(text,profiles){
+  const key=sceneKey(text),index=sceneIndex(profiles);
+  return index.get(key)||(key.length>=6&&index.get(key.replaceAll(' ','')));
+}
+const detailed={text:true,blocks:true};
+export function readSceneText(canvas,profiles,notify){
+  if(!canvas?.width||!canvas.height)return Promise.resolve({text:'',hits:[]});
+  return withReader(notify,async read=>{
+    notify?.('Checking printed names across the photo…');
+    const first=await read(canvas,'11',detailed);
+    const hits=mergeReadings([],sceneWords(first,canvas,profiles));
+    let best=first;
+    // Reuse the tap reader's deskewed glyph masks for signs on cluttered
+    // backgrounds. Only the cropped lines are re-read, never full-size tiles.
+    const lines=signRows(canvas);
+    if(lines.length)notify?.('Checking individual signs and wordmarks…');
+    for(const line of lines){
+      if(hits.some(hit=>nearPoint(hit,{x:line.box.x+line.box.w/2,y:line.box.y+line.box.h/2})))continue;
+      const result=await read(line.canvas,'7');
+      const text=result.text?.trim(),profile=signName(text,profiles);
+      if(!profile||!(result.confidence>=60))continue;
+      const match=findBrands(profiles,text).find(h=>h.slug===profile.slug);
+      if(!match)continue;
+      mergeReadings(hits,[{...match,level:'possible',reason:'Isolated lettering · confirm the brand',box:line.box,text}]);
+    }
+    if(!hits.length||(!lines.length&&first.confidence<85)){
+      notify?.('Checking low-contrast print…');
+      const retry=await read(evenLighting(canvas),'11',detailed);
+      mergeReadings(hits,sceneWords(retry,canvas,profiles));
+      if(!first.text?.trim()||(retry.text?.trim()&&retry.confidence>first.confidence))best=retry;
+    }
+    return {text:(best.text||'').trim().slice(0,4000),hits};
+  });
+}
+
+// Preserve one intact tag reading. Combining OCR passes can move percentages
+// between fibers or attach a warning to the wrong list of ingredients.
+function tagQuality(data){
+  const text=data.text?.trim()||'';
+  if(!text)return -1;
+  const terms=text.match(/[a-z]{3,}/gi)?.length||0;
+  const facts=text.match(/\b(?:cotton|wool|polyester|elastane|nylon|linen|spandex|rayon|ingredients|contains|wash|made in)\b|\b\d{1,3}\s*%/gi)?.length||0;
+  return (data.confidence||0)+Math.min(terms,6)*2+Math.min(facts,4)*8;
+}
+function sideways(canvas,direction){
+  const copy=document.createElement('canvas');
+  copy.width=canvas.height;copy.height=canvas.width;
+  const g=copy.getContext('2d');
+  g.translate(copy.width/2,copy.height/2);
+  g.rotate(direction*Math.PI/2);
+  g.drawImage(canvas,-canvas.width/2,-canvas.height/2);
+  return copy;
+}
+async function readTag(canvas,first,read,notify){
+  let best=first;
+  const strong=()=>best.confidence>=86&&tagQuality(best)>=96;
+  const consider=data=>{if(tagQuality(data)>tagQuality(best))best=data};
+  if(!strong()&&canvas.width&&canvas.height){
+    notify?.('Checking faint and reversed print…');
+    consider(await read(evenLighting(canvas),'11'));
+    if(!best.text?.trim()||tagQuality(best)<62){
+      notify?.('Checking sideways print…');
+      for(const direction of [1,-1]){
+        consider(await read(sideways(canvas,direction),'6'));
+        if(strong())break;
+      }
+    }
+  }
+  return {text:(best.text||'').trim().slice(0,4000)};
+}
+function nearPoint({box:b},point){
+  return point.x>=b.x-.035&&point.x<=b.x+b.w+.035&&point.y>=b.y-.035&&point.y<=b.y+b.h+.035;
+}
+export function readNames(c,profiles,expand,notify,hasHint=false,tag=false,point=null){
   return withReader(notify,async read=>{
     notify?.('Reading selected area…');
-    const first=await read(c,tag?'6':'11');
-    if(tag)return {text:(first.text||'').trim().slice(0,1500)};
+    const first=await read(c,tag?'6':'11',point&&!tag?detailed:undefined);
+    if(tag)return readTag(c,first,read,notify);
     let text=(first.text||'').trim().slice(0,400);
+    if(point&&first.blocks?.length){
+      const hits=sceneWords(first,c,profiles);
+      const selected=hits.filter(h=>nearPoint(h,point));
+      if(selected.length===1)return {text:selected[0].text};
+      if(hits.length||findBrands(profiles,text).length){
+        // A brand printed elsewhere in the crop cannot stand in for this tap.
+        if(expand&&!hasHint){
+          const area=expand(),line=signCanvas(area);
+          if(line){
+            const name=(await read(line,'7')).text?.trim();
+            if(signName(name,profiles))return {text:name,wide:true};
+          }
+          const data=await read(area.canvas,'11',detailed);
+          const word=wordAtTap(data.blocks,area.x,area.y,profiles);
+          if(word)return {text:word,wide:true};
+        }
+        return {text:''};
+      }
+    }
     if(hasHint||labelBrand(text)||findBrands(profiles,text).length)return {text};
     let area=null;
     if(expand){

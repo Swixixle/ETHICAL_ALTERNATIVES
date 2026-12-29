@@ -8,6 +8,7 @@ import LiveGarment from './LiveGarment.jsx';
 import React,{useState,useRef,useEffect,useMemo} from 'react';
 import {matches,fabricMatches,readBlend,visualMatches,rating} from '../utils/garments.js';
 import {getCrop,readNames,sampleColor,classifyItem,garmentFeatures} from '../utils/scanVision.js';
+import {scanSceneMarks} from '../utils/sceneMarks.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
 import {findBrands} from '../utils/scanMatch.js';
@@ -60,7 +61,10 @@ export default function Garment({profiles,Report,visible,liveRequest,onVegan,sca
     return;
    }
    if(slot==='Logo'){
-    const slug=scanSymbols(canvas)[0]?.slug; const hint=garmentLogo(canvas)||(slug&&profiles.find(p=>p.slug===slug)?.name);
+    const names=[...new Set(scanSceneMarks(canvas).map(m=>m.name))];
+    if(names.length>1){tell('Several marks found · '+names.join(', ')+'. Use Scan anything to choose one, or take a closer photo.');return}
+    const slug=scanSymbols(canvas)[0]?.slug;
+    const hint=names[0]||garmentLogo(canvas)||(slug&&profiles.find(p=>p.slug===slug)?.name);
     if(hint){
      const prior=findBrands(profiles,form.brand,true)[0]?.slug;
      const next=findBrands(profiles,hint,true)[0]?.slug;

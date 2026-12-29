@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {cancelRead,classifyItem,getCrop,readVeganText,sampleColor} from '../utils/scanVision.js';
+import {scanSceneMarks} from '../utils/sceneMarks.js';
 import {scanSymbols} from '../utils/scanSymbols.js';
 import {garmentLogo} from '../utils/garmentLogo.js';
 import {sameSide} from '../utils/scanPanels.js';
@@ -26,12 +27,15 @@ export async function readFrame(frame,profiles,notify,lookForMark){
  let limit;
  const detected=Promise.race([barcode(frame),new Promise(resolve=>{limit=setTimeout(()=>resolve(''),650)})]);
  try{
-  const text=await readVeganText(frame,notify);
-  let mark='';
-  if(lookForMark&&text.length<50){
+  const marks=lookForMark?[...new Set(scanSceneMarks(frame).map(m=>m.name))]:[];
+  let mark=marks.length===1?marks[0]:'';
+  if(lookForMark&&!marks.length){
    const slug=scanSymbols(frame)[0]?.slug;
    mark=profiles.find(p=>p.slug===slug)?.name||garmentLogo(frame)||'';
   }
+  let text='';
+  try{text=await readVeganText(frame,notify)}
+  catch(error){if(!mark&&!await detected)throw error}
   return {text,code:await detected,mark};
  }finally{clearTimeout(limit)}
 }
