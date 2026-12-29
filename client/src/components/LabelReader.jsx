@@ -149,14 +149,17 @@ export default function LabelReader({profiles,Report}){
     if(!source?.naturalWidth)return;
     setError('');
     const ratio=source.naturalWidth/source.naturalHeight;
-    const same=pins.find(p=>p.point&&Math.hypot(p.point.x-point.x,p.point.y-point.y)<.006);
-    if(same&&!same.failed&&!same.custom&&(!hit||same.hints.includes(hit))){choose(same.id);return}
+    let found=hit||atPoint([...scene.logos,...scene.labels],point,ratio);
+    // Reuse a selection by its specific mark. Two products can share a brand.
+    const existing=found&&pins.find(p=>!p.failed&&!p.custom&&p.hints.includes(found));
+    if(existing){mark(existing.id,{point});choose(existing.id);return}
+    const same=pins.find(p=>!p.tag&&p.point&&Math.hypot(p.point.x-point.x,p.point.y-point.y)<.006);
+    if(same&&!same.failed&&!same.custom&&!found){choose(same.id);return}
     const ticket=generation.current;
     const key=++id.current;
     try{
       const area=tapBox(point,ratio);
       const relative={x:(point.x-area.x)/area.w,y:(point.y-area.y)/area.h};
-      let found=hit||atPoint([...scene.logos,...scene.labels],point,ratio);
       if(!found){
         const small=getCrop(source,area,670);
         const marks=scanSceneMarks(small,relative).map(h=>candidate(locateMark(h,area),profiles)).filter(Boolean);
@@ -205,14 +208,20 @@ export default function LabelReader({profiles,Report}){
     if(!active.point||!source?.naturalWidth||active.comparing)return;
     deep.current?.abort();
     const task=deep.current=new AbortController();
-    const area=tapBox(active.point,source.naturalWidth/source.naturalHeight);
+    const focus=active.hints[0]?.box?centerOf(active.hints[0].box):active.point;
+    const area=tapBox(focus,source.naturalWidth/source.naturalHeight);
     edit({comparing:true,progress:'Preparing visual search…'});
     try{
-      const hits=await semanticBrands(getCrop(source,area,720),{signal:task.signal,point:{x:(active.point.x-area.x)/area.w,y:(active.point.y-area.y)/area.h},onProgress:progress=>edit({progress})});
+      const hits=await semanticBrands(getCrop(source,area,720),{signal:task.signal,point:{x:(focus.x-area.x)/area.w,y:(focus.y-area.y)/area.h},onProgress:progress=>edit({progress})});
       const guesses=hits.map(h=>candidate(h,profiles,'semantic')).filter(Boolean);
-      if(!task.signal.aborted)edit({guesses,progress:guesses.length?'':'No clear visual match. Try a closer photo.'});
+      const guess=guesses[0];
+      const agrees=guess&&active.hints.some(h=>h.brandKey===guess.brandKey);
+      const progress=!guess?'No clear visual match. Try a closer photo.':
+        agrees?'The appearance check also suggests '+guess.name+'.':
+        'Two views of this selection suggest '+guess.name+'. Check the product to confirm.';
+      if(!task.signal.aborted)edit({guesses,progress});
     }catch{if(!task.signal.aborted)edit({progress:'Visual search unavailable. Check your connection and try again.'})}
-    finally{edit({comparing:false})}
+    finally{edit(task.signal.aborted?{comparing:false,progress:'Comparison canceled.'}:{comparing:false})}
   }
   function remove(){
     const rest=pins.filter(p=>p.id!==active.id&&p.box);
