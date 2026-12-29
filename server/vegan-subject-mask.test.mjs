@@ -126,3 +126,18 @@ test('a small object away from the main subject keeps its model selection',()=>{
   const mark=logits((x,y)=>x>=167&&x<212&&y>=51&&y<74);
   check(subjectMask(image,point(190,61),mark),[[183,59]],[[46,71],[150,64],[219,61]]);
 });
+
+test('strong contour agreement restores a narrow handle missing from the model',()=>{
+  const {image,rect}=photo();
+  rect(40,54,140,80,[37,58,113]);
+  rect(66,20,70,38,[37,58,113]);
+  rect(71,25,60,29,[181,161,130]);
+  const body=logits((x,y)=>x>=40&&x<180&&y>=54&&y<134);
+  check(subjectMask(image,point(105,78),body),[[102,22],[68,37],[105,70]],[[88,38],[202,35]]);
+});
+test('a color region containing two attached objects cannot replace a distinct model outline',()=>{
+  const {image,rect}=photo();
+  rect(40,54,140,80,[37,58,113]);
+  const half=logits((x,y)=>x>=40&&x<110&&y>=54&&y<134);
+  check(subjectMask(image,point(68,89),half),[[55,80],[100,80]],[[141,85],[200,85]]);
+});

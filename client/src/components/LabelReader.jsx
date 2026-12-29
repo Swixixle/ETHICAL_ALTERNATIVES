@@ -160,7 +160,12 @@ export default function LabelReader({profiles,Report}){
     const hints=subjectHits(mask,point,known,scanSceneMarks(canvas),box,profiles);
     const pin={...empty,id:key,point,box,cutout:mask,basic,hints,thumb:thumb.canvas.toDataURL('image/png'),
       busy:!hints.length,status:'Checking this product…',text:hints[0]?.text||''};
-    setPins(list=>[...list.filter(p=>p.box&&p.id!==replacing).slice(-11),pin]);choose(key);
+    // Promote the point selection to a cutout and keep separate products
+    // distinct even when both carry the same logo.
+    setPins(list=>[...list.filter(p=>p.box&&p.id!==replacing&&(
+      p.custom||p.tag||p.brand||p.edited||!p.point||
+      (!hints.includes(p.hints[0])&&Math.hypot(p.point.x-point.x,p.point.y-point.y)>.006)
+    )).slice(-11),pin]);choose(key);
     const itemView=renderSubject(source,mask,{maxSize:550,padding:.07,background:'#ecebe8'}).canvas;
     classifyItem(itemView).then(item=>{
       if(item)mark(key,p=>p.edited||p.custom||p.deepCategory?{}:{item,category:item});
@@ -301,7 +306,8 @@ export default function LabelReader({profiles,Report}){
       const guesses=hits.map(h=>candidate(h,profiles,'semantic')).filter(Boolean);
       const guess=guesses[0];
       const agrees=guess&&active.hints.some(h=>h.brandKey===guess.brandKey);
-      const progress=!guess?(category?'Possible item · '+category+'. No clear brand match.':'No clear visual match. Try a closer photo.'):
+      const noBrand=active.hints.length?'The appearance check couldn’t verify the logo.':'No clear brand match.';
+      const progress=!guess?(category?'Possible item · '+category+'. '+noBrand:noBrand+' Try a closer photo.'):
         agrees?'The appearance check also suggests '+guess.name+'.':
         'Two views of this selection suggest '+guess.name+'. Check the product to confirm.';
       if(!task.signal.aborted)edit(p=>({guesses,progress,...(!category||p.edited||p.custom?{}:{item:category,category,deepCategory:true})}));

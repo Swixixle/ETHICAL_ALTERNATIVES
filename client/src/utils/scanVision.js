@@ -411,7 +411,7 @@ export async function readVeganText(source,onStatus){
 
 // Limit the classifier to concrete product descriptors. No brand from appearance alone.
 const labels={
-  sweatshirt:'sweatshirt',jersey:'jersey',cardigan:'cardigan',jean:'jeans',jeans:'jeans',
+  sweatshirt:'sweatshirt',jersey:'shirt',cardigan:'cardigan',jean:'jeans',jeans:'jeans',
   'running shoe':'running shoes','loafer':'loafers','sandal':'sandals','cowboy boot':'cowboy boots',
   'trench coat':'trench coat','fur coat':'coat','suit':'suit','miniskirt':'mini skirt',
   'hoopskirt':'skirt','gown':'gown','kimono':'kimono','poncho':'poncho','bow tie':'bow tie',

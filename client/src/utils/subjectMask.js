@@ -290,14 +290,26 @@ export function subjectMask(image,point,prediction=null){
   const predicted=prob&&bestRegion(frame,tap,[.5,.68],null,prob);
   if(predicted){
     patchHoles(frame,predicted.mask,predicted.part,tap,prob);
-    if(predicted.part.count>frame.n*.065)return matte(image,frame,predicted.mask);
+
   }
   const edges=boundaries(frame);
   const local=bestRegion(frame,tap,[9,17,27,44,72],edges,null);
   if(local){
     joinPanels(frame,local,edges,tap);
     patchHoles(frame,local.mask,local.part,tap,null);
-    if(!predicted||enclosesMark(frame,local,predicted))return matte(image,frame,local.mask);
+    if(!predicted||(predicted.part.count<=frame.n*.065&&enclosesMark(frame,local,predicted)))
+      return matte(image,frame,local.mask);
+    // When both outlines agree closely, the color boundary can keep thin
+    // attached details such as straps which the coarse model missed. Require
+    // reciprocal overlap so adjacent products cannot be merged wholesale.
+    let common=0,modelSize=0;
+    for(let i=0;i<frame.n;i++){
+      if(!predicted.mask[i])continue;
+      modelSize++;
+      if(local.mask[i])common++;
+    }
+    if(common>=.91*modelSize&&common>=.875*local.part.count)
+      return matte(image,frame,local.mask);
   }
   return predicted?matte(image,frame,predicted.mask):null;
 }
