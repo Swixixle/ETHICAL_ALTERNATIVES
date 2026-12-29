@@ -38,3 +38,14 @@ test('an interrupted product scan does not load a detector',async()=>{
   controller.abort();
   await assert.rejects(findObjects(null,controller.signal),{name:'AbortError'});
 });
+
+test('a central backpack precedes a clearer small book at the edge',()=>{
+  const books=detection('book',0,30,.97);
+  books.boundingBox.height=12;
+  const large=detection('backpack',42,118,.58);
+  const rows=objectCandidates([books,large],200,100);
+  assert.equal(rows[0].item,'book');
+  const seeds=productSeeds(rows,[]);
+  assert.deepEqual(seeds.map(x=>x.item),['backpack','book']);
+  assert.equal(rows[0].item,'book');
+});

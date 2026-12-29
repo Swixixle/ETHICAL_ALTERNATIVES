@@ -130,9 +130,14 @@ export default function LabelReader({profiles,Report}){
     try{
       const frame=liftFrame(source);
       const object=detected.current.find(o=>Math.abs(o.point.x-point.x)<.41*o.box.w&&Math.abs(o.point.y-point.y)<.41*o.box.h);
-      const result=await isolate(source,frame,point,{signal:job.signal,box:object?.box,onProgress,
+      let result=await isolate(source,frame,point,{signal:job.signal,box:object?.box,onProgress,
         onQuick:mask=>{quick=mask;onProgress('Refining the outline…')}});
       if(!pending())return;
+      // A previous automatic scan must not make a direct hold less accurate.
+      if(!result&&object){
+        result=await isolate(source,frame,point,{signal:job.signal,onProgress});
+        if(!pending())return;
+      }
       if(!result)throw Error('No subject');
       finishLift(point,result.mask,null,result.basic);
     }catch{

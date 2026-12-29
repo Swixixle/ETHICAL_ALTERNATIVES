@@ -54,7 +54,14 @@ export async function findObjects(canvas,signal){
 // Keep each instance, even two products from the same company. Prefer a tap
 // on the body over a tiny printed brand when a detector found the full item.
 export function productSeeds(objects,marks){
-  const hits=objects.map(o=>({...o}));
+  // Detection confidence measures how clear a class is, not what the user
+  // wants. Favor a prominent, central object over a tiny peripheral one.
+  // Leave the detector's duplicate suppression and manual taps unchanged.
+  const prominence=({box,point,score})=>{
+    const distance=Math.floor(10*Math.hypot(point.x-.5,point.y-.5))/10;
+    return Math.sqrt(Math.min(.55,area(box)))*(.5+.5*score)*(1-.75*distance);
+  };
+  const hits=objects.map(o=>({...o})).sort((a,b)=>prominence(b)-prominence(a));
   const extras=[];
   for(const mark of marks){
     if(!mark?.box||area(mark.box)<.00032)continue;
