@@ -14,6 +14,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {sampleScene} from '../utils/scanDemo.js';
 import {scannerItem,shortcut} from '../utils/batchMatch.js';
 import {findBrands} from '../utils/scanMatch.js';
+import CloudRecognition from './CloudRecognition.jsx';
 import CutoutEditor from './CutoutEditor.jsx';
 import {CutoutTools} from './ProductCutout.jsx';
 import {findObjects,productSeeds,sameProduct,itemForMask} from '../utils/productFinder.js';
@@ -531,7 +532,7 @@ export default function LabelReader({profiles,Report}){
             {active.box&&<button className="lens-link" onClick={remove}>Remove selection</button>}
           </div>}
         </>:<div className="lens-empty"><p>Take or upload a photo, or search by name.</p><button className="lens-btn" onClick={()=>change(sample)}>Try a wordless sample</button></div>}
-        <p className="lens-note">Photos stay in this tab. Only a confirmed company is used to request a report.</p>
+        <p className="lens-note">Scans run on this device by default. Only Ask Claude sends the images you approve to Anthropic through EthicalAlt.</p>
         <div className="lens-under garment-access">
           <button className="lens-link" onClick={()=>{setClothes(true);requestLive(performance.now())}}><Icon camera/>Start live clothing scan</button>
           <button className="lens-link" onClick={()=>setClothes(true)}>Match clothing</button>
@@ -558,6 +559,15 @@ export default function LabelReader({profiles,Report}){
             </button>
             <small role="status">{active.progress||'Optional on-device model · about 102 MB on first use. Visual matches are suggestions.'}</small>
           </div>}
+          {photo&&active.box&&!lens&&!clothes&&!taking&&!refining&&!lifting&&!finding&&
+            <CloudRecognition key={active.id} pin={active} img={img}
+              save={claude=>edit({claude})}
+              onLocal={semantic&&active.point&&!active.tag&&!active.comparing?compareAppearance:null}
+              onBrand={name=>corrected(name)}
+              onTag={text=>{corrected(text);edit({tag:true})}}
+              onItem={item=>edit({item,edited:true})}
+              onSpot={({x,y})=>{void lift({x,y},{onMiss:()=>select({x,y},undefined,true)});
+                img.current?.scrollIntoView({block:'center'});}}/>}
           <label className="lens-label" htmlFor="brand-read">{active.tag?'Tag text · edit to correct':active.box?(active.hints.length&&!active.text?'Correct or enter a brand':'Text from selection · edit to correct'):'Search by brand or item'}</label>
           {active.tag?<textarea id="brand-read" className="lens-input" rows={5} maxLength={4000} value={active.text} onChange={e=>corrected(e.target.value)}
             placeholder={active.busy?'Reading the tag…':'Enter the label text'}/>:
@@ -609,6 +619,7 @@ export default function LabelReader({profiles,Report}){
       <p>Hold a product to lift it from the background. Use Refine to zoom in and brush details in or out. Turn off Snap to edges for a plain brush. Save PNG keeps the background transparent. On the keyboard, aim with arrow keys and press Shift + Enter for a cutout.</p>
       <p>Tap a product or slide the closed eye over it and release. With a keyboard, use the arrows, Shift for fine movement, then Enter. The last 12 selections stay here until you clear or replace the photo.</p>
       <p>For a fabric or product label, photograph the tag up close and choose Read full tag. The English text reader downloads on first use.</p>
+      <p>Ask Claude prepares an image preview on your device. Sending it shares that selection with Anthropic through EthicalAlt. Including the full photo also shares the background and tap location. Check each suggestion before looking up a company.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>
     </details>
   </div></div></main>;

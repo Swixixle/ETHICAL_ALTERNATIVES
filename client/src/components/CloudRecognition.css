@@ -1,0 +1,29 @@
+.cloud-check{
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  margin:14px 0;padding:14px 0;border-block:1px solid #464136;
+}
+.cloud-open{color:#ffdc97;border-color:#75613f;background:#30291e}
+.cloud-check small{display:block;font-size:13px;line-height:1.42;color:#c3beb4}
+.cloud-check>small{flex:1 1 128px}
+.cloud-check .cloud-prompt{
+  width:min(470px,94vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+  background:#201f1c;border:1px solid #696153;border-radius:18px;
+  color:#efeadd;padding:clamp(16px,4vw,25px);text-align:left;margin:auto;
+  box-shadow:0 18px 60px #0009;font:15px/1.48 system-ui,sans-serif;
+}
+.cloud-prompt::backdrop{background:#090908c9}
+.cloud-prompt p{margin:9px 0 15px;color:#cec9bf;font:inherit}
+.cloud-previews{display:flex;gap:10px;justify-content:center}
+.cloud-previews figure{flex:1;min-width:0;text-align:center;margin:0}
+.cloud-previews img{display:block;border-radius:9px;width:100%;height:clamp(90px,23svh,220px);object-fit:contain;background:#f9f8f4}
+.cloud-previews figcaption{font-size:13px;margin-top:4px}
+.cloud-consent{display:flex;align-items:flex-start;gap:11px;margin-top:14px;cursor:pointer}
+.cloud-consent input{flex:none;width:20px;height:20px;accent-color:#ffca72;margin:2px 0}
+.cloud-notice{margin:14px 0 5px;font-size:14px;color:#ffda99}
+.cloud-prompt .lens-actions{justify-content:space-between;margin-top:16px}
+.cloud-answer{width:100%;min-width:0;overflow-wrap:anywhere}
+.cloud-answer p{margin:4px 0}
+.cloud-answer summary{cursor:pointer;color:#ffd389}
+.cloud-tag{white-space:pre-wrap;max-height:180px;overflow:auto}
+.cloud-others{margin:12px 0}
+.cloud-answer .lens-link{text-align:left}

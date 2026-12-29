@@ -1,3 +1,4 @@
+import {scanRecognition} from './scan-recognition.mjs';
 import {foodLibrary} from './food-library.mjs';
 import {catalogService} from './catalog/service.mjs';
 import {evidenceService} from './evidence.mjs';
@@ -108,6 +109,7 @@ app.use((_,res,next)=>{
 catalogService(app,{refresh:!process.argv.includes('--check')});
 evidenceService(app,{refresh:!process.argv.includes('--check')});
 scanReports(app);
+scanRecognition(app);
 // The same small index goes to every scanner. No shopping query is sent.
 const groceries=foodLibrary(recovered);
 app.get('/api/v1/food-library',(_,res)=>res.set('Cache-Control','public, max-age=3600').json(groceries));
