@@ -111,3 +111,87 @@ test('aborting before and during a request stops recognition', async () => {
   }
   assert.equal(count, 1);
 });
+
+const openAI = text => ({
+  status: 'completed', output: [{type: 'reasoning'}, {
+    role: 'assistant', type: 'message', status: 'completed', content: [{type: 'output_text', text}]
+  }]
+});
+const gemini = text => ({
+  candidates: [{finishReason: 'STOP', content: {role: 'model', parts: [{text}]}}]
+});
+
+test('a missing or unsupported provider name and model path substitutions fail before fetching', async () => {
+  let calls = 0;
+  for (const config of [{provider: 'other'}, {provider: ''}, {provider: 'constructor'},
+    {provider: '__proto__'}, {provider: null}, {provider: 'gemini', model: '../other?key=foo'}]) {
+    await assert.rejects(recognize(crop, {...config, apiKey: 'test', fetchImpl: async () => {calls++}}),
+      {code: 'VISION_CONFIG'});
+  }
+  assert.equal(calls, 0);
+});
+
+for (const [provider, wrap] of [['openai', openAI], ['gemini', gemini]]) {
+  test(provider + ' uses its own authenticated endpoint and only the approved images', async () => {
+    for (const input of [crop, full]) {
+      const key = 'private-provider-key';
+      let call;
+      const result = await recognize(input, {apiKey: key, provider, model: 'test-model',
+        fetchImpl: async (url, init) => {
+          call = {url, ...init};
+          return Response.json(wrap(JSON.stringify({...sample, others: [bag]})));
+        }});
+      const body = JSON.parse(call.body);
+      assert.ok(!call.body.includes(key));
+      assert.ok(!call.url.includes(key));
+      assert.equal(call.redirect, 'error');
+      const images = input.scene ? [input.image, input.scene] : [input.image];
+      if (provider === 'openai') {
+        assert.equal(call.url, 'https://api.openai.com/v1/responses');
+        assert.deepEqual(call.headers, {'content-type': 'application/json', authorization: 'Bearer ' + key});
+        assert.equal(body.store, false);
+        assert.equal(body.model, 'test-model');
+        assert.equal(body.text.format.strict, true);
+        assert.equal(body.text.format.type, 'json_schema');
+        assert.equal(body.text.format.schema.additionalProperties, false);
+        assert.deepEqual(body.input[0].content.slice(0, -1), images.map(data => ({
+          type: 'input_image', detail: 'high', image_url: 'data:image/jpeg;base64,' + data
+        })));
+      } else {
+        assert.equal(call.url, 'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');
+        assert.deepEqual(call.headers, {'content-type': 'application/json', 'x-goog-api-key': key});
+        assert.equal(body.generationConfig.responseMimeType, 'application/json');
+        assert.equal(body.generationConfig.responseJsonSchema.additionalProperties, false);
+        assert.deepEqual(body.contents[0].parts.slice(0, -1),
+          images.map(data => ({inlineData: {mimeType: 'image/jpeg', data}})));
+      }
+      assert.equal(result.brand, 'Nike');
+      assert.equal(result.others.length, input.scene ? 1 : 0);
+      assert.equal(call.body.includes(full.scene), Boolean(input.scene));
+      assert.equal(call.body.includes('0.24'), Boolean(input.scene));
+    }
+  });
+
+  test(provider + ' rejects blocked, truncated and malformed results without provider fallback', async () => {
+    const text = JSON.stringify(sample);
+    const refusal = wrap(text);
+    const partial = wrap(text);
+    const extra = wrap(text);
+    if (provider === 'openai') {
+      refusal.output[1].content = [{type: 'refusal', refusal: 'Declined'}];
+      partial.status = 'incomplete';
+      extra.output.push({type: 'function_call'});
+    } else {
+      refusal.candidates[0].finishReason = 'SAFETY';
+      partial.candidates[0].finishReason = 'MAX_TOKENS';
+      extra.promptFeedback = {blockReason: 'SAFETY'};
+    }
+    for (const reply of [refusal, partial, extra, null, wrap('not JSON'), wrap('{}'),
+      wrap(JSON.stringify({...sample, basis: 'guess'}))]) {
+      let count = 0;
+      await assert.rejects(recognize(crop, {apiKey: 'test', provider,
+        fetchImpl: async () => {count++; return Response.json(reply)}}), {code: 'VISION_RESPONSE'});
+      assert.equal(count, 1);
+    }
+  });
+}

@@ -38,19 +38,33 @@ function sameOrigin(req){
   }catch{return false}
 }
 
+function providerConfig(env,provider,prefix){
+  const apiKey=env[prefix+'_API_KEY']?.trim();
+  const model=env[prefix+'_VISION_MODEL']?.trim()||undefined;
+  const limit=Number(env['EA_'+provider.toUpperCase()+'_DAILY_LIMIT']??40);
+  return {apiKey,model,limit,used:0,enabled:!!apiKey&&Number.isSafeInteger(limit)&&limit>0};
+}
+
 // Per-process safeguards for the public scanner. No image or query history.
-// Budget includes failed provider calls. No automatic retries.
+// Each provider has its own daily budget including failures. The per-client
+// allowance and concurrent request limit apply across all three providers.
 export function scanRecognition(app,{
-  apiKey=process.env.ANTHROPIC_API_KEY?.trim(),model=process.env.ANTHROPIC_VISION_MODEL?.trim()||undefined,
-  dailyLimit=Number(process.env.EA_CLAUDE_DAILY_LIMIT??40),identify=recognize,
-  now=Date.now,timeoutMs=55000
+  env=process.env,identify=recognize,now=Date.now,timeoutMs=55000
 }={}){
-  const enabled=!!apiKey&&Number.isSafeInteger(dailyLimit)&&dailyLimit>0;
-  let today=0,used=0,running=0;
+  const configs={
+    openai:providerConfig(env,'openai','OPENAI'),
+    claude:providerConfig(env,'claude','ANTHROPIC'),
+    gemini:providerConfig(env,'gemini','GEMINI')
+  };
+  const providers=Object.fromEntries(Object.entries(configs).map(([name,c])=>[name,c.enabled]));
+  let today=0,running=0;
   const clients=new Map();
   function remaining(req){
     const t=now(),date=Math.floor(t/86400000);
-    if(date!==today){today=date;used=0}
+    if(date!==today){
+      today=date;
+      for(const config of Object.values(configs))config.used=0;
+    }
     for(const [k,v] of clients)if(v.until<=t)clients.delete(k);
     // Railway sets the forwarded client address. The independent global
     // budget applies even when the proxy address changes.
@@ -59,17 +73,25 @@ export function scanRecognition(app,{
   }
   const reject=(res,status)=>res.status(status).json({error:status===429?'limit':status===503?'unavailable':'scan_failed'});
   app.all(path,(_,res,next)=>{res.set('Cache-Control','no-store');next()});
-  app.get(path,(_,res)=>res.json({available:enabled}));
+  // The original client only offers Claude, and doesn't send a provider
+  // header. Never reinterpret its consent as permission for another service.
+  app.get(path,(_,res)=>res.json({available:providers.claude,providers}));
   app.post(path,(req,res,next)=>{
-    if(!enabled)return reject(res,503);
     if(!sameOrigin(req))return reject(res,403);
+    const provider=req.get('x-ethicalalt-provider')??'claude';
+    if(typeof provider!=='string'||!Object.hasOwn(configs,provider))return reject(res,400);
+    const config=configs[provider];
+    if(!config.enabled)return reject(res,503);
     if(!req.is('application/json'))return reject(res,415);
     const {client}=remaining(req);
-    if(used>=dailyLimit||running>=3||client?.count>=4)return reject(res,429);
+    if(config.used>=config.limit||running>=3||client?.count>=4)return reject(res,429);
+    res.locals.provider=provider;
     next();
   },express.json({limit:'2800kb',inflate:false,strict:true}),(req,res)=>{
     if(!validScope(req.body))return reject(res,400);
     if(running>=3)return reject(res,429);
+    const {provider}=res.locals;
+    const config=configs[provider];
     running++;
     const task=new AbortController();
     const timer=setTimeout(()=>task.abort(),timeoutMs);
@@ -86,10 +108,11 @@ export function scanRecognition(app,{
       if(res.destroyed)return;
       if(task.signal.aborted)return reject(res,504);
       const {address,t,client}=remaining(req);
-      if(used>=dailyLimit||client?.count>=4)return reject(res,429);
+      if(config.used>=config.limit||client?.count>=4)return reject(res,429);
       clients.set(address,{count:(client?.count||0)+1,until:client?.until||t+600000});
-      used++;
-      const result=await identify({image,...(scene?{scene,point}:{}),signal:task.signal},{apiKey,model});
+      config.used++;
+      const result=await identify({image,...(scene?{scene,point}:{}),signal:task.signal},
+        {apiKey:config.apiKey,model:config.model,provider});
       if(!res.destroyed){
         if(task.signal.aborted)return reject(res,504);
         res.json(result);

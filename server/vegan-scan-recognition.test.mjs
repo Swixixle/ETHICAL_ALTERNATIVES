@@ -11,11 +11,16 @@ const image=(await photo.withExif({IFD0:{Copyright:'hidden-mark'}}).jpeg().toBuf
 const single={consent:'selection',image};
 const pair={consent:'selection+scene',image,scene:image,point:{x:.4,y:.8}};
 const answer={item:'bag',brand:'',tag:'',confidence:'low',evidence:'',others:[]};
+const provider=name=>({'x-ethicalalt-provider':name});
+const allKeys={
+  OPENAI_API_KEY:'test-openai',ANTHROPIC_API_KEY:'test-claude',GEMINI_API_KEY:'test-gemini',
+  OPENAI_VISION_MODEL:'openai-model',ANTHROPIC_VISION_MODEL:'claude-model',GEMINI_VISION_MODEL:'gemini-model'
+};
 async function serve(t,options={}){
-  const calls=[];
+  const calls=[],routes=[];
   const app=express();
-  scanRecognition(app,{apiKey:'test-only',dailyLimit:6,
-    identify:async(input)=>{calls.push(input);return answer},...options});
+  scanRecognition(app,{env:{ANTHROPIC_API_KEY:'test-only',EA_CLAUDE_DAILY_LIMIT:'6'},
+    identify:async(input,route)=>{calls.push(input);routes.push(route);return answer},...options});
   // Exercise the Express router and JSON parser in memory, including on
   // build workers and offline environments that cannot open a network port.
   const origin='https://example.test';
@@ -46,19 +51,81 @@ async function serve(t,options={}){
   }
   const post=(value,overrides={})=>request('POST',typeof value==='string'?value:JSON.stringify(value),
     {origin,'content-type':'application/json','x-ethicalalt-scan':'1',...overrides});
-  return {post,calls,get:()=>request('GET')};
+  return {post,calls,routes,get:()=>request('GET')};
 }
 test('missing server key disables all uploads and returns no credentials',async t=>{
-  const {post,calls,get}=await serve(t,{apiKey:''});
+  const {post,calls,get}=await serve(t,{env:{}});
   const check=await get();
-  assert.deepEqual(await check.json(),{available:false});
+  assert.deepEqual(await check.json(),{available:false,providers:{openai:false,claude:false,gemini:false}});
   assert.equal(check.headers.get('cache-control'),'no-store');
   assert.equal((await post(single)).status,503);
+  for(const name of ['claude','openai','gemini'])assert.equal((await post(single,provider(name))).status,503);
   assert.equal(calls.length,0);
+});
+test('legacy clients can use only Claude, even when other providers are configured',async t=>{
+  const {post,get,routes}=await serve(t,{env:{...allKeys,ANTHROPIC_API_KEY:' ',EA_GEMINI_DAILY_LIMIT:'0'}});
+  assert.deepEqual(await (await get()).json(),{available:false,providers:{openai:true,claude:false,gemini:false}});
+  assert.equal((await post(single)).status,503);
+  assert.equal((await post(single,provider('claude'))).status,503);
+  assert.equal((await post(single,provider('gemini'))).status,503);
+  assert.equal((await post(single,provider('openai'))).status,200);
+  assert.deepEqual(routes,[{provider:'openai',apiKey:'test-openai',model:'openai-model'}]);
+});
+test('selection and scene use exactly the chosen provider and its server configuration',async t=>{
+  const {post,get,routes,calls}=await serve(t,{env:allKeys});
+  assert.deepEqual(await (await get()).json(),{available:true,providers:{openai:true,claude:true,gemini:true}});
+  for(const name of ['openai','claude','gemini']){
+    const response=await post(pair,{...provider(name),authorization:'Bearer ignored','x-api-key':'ignored'});
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),answer);
+    assert.deepEqual(routes.at(-1),{provider:name,model:name+'-model',apiKey:'test-'+name});
+    assert.deepEqual(calls.at(-1).point,pair.point);
+    assert.ok(calls.at(-1).scene&&calls.at(-1).scene!==image);
+  }
+  assert.equal((await post(single)).status,200);
+  assert.equal(routes.at(-1).provider,'claude');
+  assert.equal(routes.length,4);
+});
+test('rejects unknown or ambiguous provider headers, wrong origins and untrusted client settings',async t=>{
+  const {post,calls}=await serve(t,{env:allKeys});
+  for(const value of ['','OPENAI','unknown','constructor','__proto__','openai, claude']){
+    assert.equal((await post(single,provider(value))).status,400);
+  }
+  for(const name of ['openai','claude','gemini']){
+    assert.equal((await post(single,{...provider(name),origin:'https://other.test'})).status,403);
+    for(const extra of [{apiKey:'bad'},{provider:'openai'},{model:'bad'},{scene:image}]){
+      assert.equal((await post({...single,...extra},provider(name))).status,400);
+    }
+  }
+  assert.equal(calls.length,0);
+});
+test('failed calls consume only their own provider budget without switching providers',async t=>{
+  const routed=[];
+  const {post}=await serve(t,{env:{...allKeys,EA_GEMINI_DAILY_LIMIT:'1',EA_OPENAI_DAILY_LIMIT:'1'},
+    identify:async(_,route)=>{
+      routed.push(route.provider);
+      if(route.provider==='gemini')throw Error('provider unavailable');
+      return answer;
+    }});
+  assert.equal((await post(single,provider('gemini'))).status,502);
+  assert.equal((await post(single,provider('gemini'))).status,429);
+  assert.equal((await post(single,provider('openai'))).status,200);
+  assert.equal((await post(single,provider('openai'))).status,429);
+  assert.equal((await post(single,provider('claude'))).status,200);
+  assert.deepEqual(routed,['gemini','openai','claude']);
+});
+test('changing providers cannot bypass the shared client cooldown',async t=>{
+  let clock=1;
+  const {post,calls}=await serve(t,{env:allKeys,now:()=>clock});
+  for(const name of ['openai','claude','gemini','claude'])assert.equal((await post(single,provider(name))).status,200);
+  assert.equal((await post(single,provider('gemini'))).status,429);
+  assert.equal(calls.length,4);
+  clock+=600001;
+  assert.equal((await post(single,provider('openai'))).status,200);
 });
 test('single selection discards metadata and conveys no context',async t=>{
   const {post,calls,get}=await serve(t);
-  assert.deepEqual(await (await get()).json(),{available:true});
+  assert.deepEqual(await (await get()).json(),{available:true,providers:{openai:false,claude:true,gemini:false}});
   const response=await post(single);
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),answer);
@@ -111,7 +178,7 @@ test('time limits cancel recognition and upstream errors remain private',async t
 });
 test('per-client cooldown and service limit count upstream requests only',async t=>{
   let clock=1;
-  const {post,calls}=await serve(t,{now:()=>clock,dailyLimit:5});
+  const {post,calls}=await serve(t,{now:()=>clock,env:{ANTHROPIC_API_KEY:'test-only',EA_CLAUDE_DAILY_LIMIT:'5'}});
   for(let i=0;i<4;i++)assert.equal((await post(single)).status,200);
   assert.equal((await post(pair)).status,429);
   clock+=600001;

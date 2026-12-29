@@ -98,6 +98,7 @@ export default function LabelReader({profiles,Report}){
   const [taking,setTaking]=useState(false);
   const generation=useRef(0);
   const [scene,setScene]=useState(blankScene);
+  const [provider,setProvider]=useState('openai');
   const [semantic,setSemantic]=useState(false);
   const deep=useRef(null);
   const groups=groupScene(scene.logos,scene.labels);
@@ -532,7 +533,7 @@ export default function LabelReader({profiles,Report}){
             {active.box&&<button className="lens-link" onClick={remove}>Remove selection</button>}
           </div>}
         </>:<div className="lens-empty"><p>Take or upload a photo, or search by name.</p><button className="lens-btn" onClick={()=>change(sample)}>Try a wordless sample</button></div>}
-        <p className="lens-note">Scans run on this device by default. Only Ask Claude sends the images you approve to Anthropic through EthicalAlt.</p>
+        <p className="lens-note">Scans run on this device by default. Ask AI lets you choose a provider and review the image before sharing.</p>
         <div className="lens-under garment-access">
           <button className="lens-link" onClick={()=>{setClothes(true);requestLive(performance.now())}}><Icon camera/>Start live clothing scan</button>
           <button className="lens-link" onClick={()=>setClothes(true)}>Match clothing</button>
@@ -561,7 +562,7 @@ export default function LabelReader({profiles,Report}){
           </div>}
           {photo&&active.box&&!lens&&!clothes&&!taking&&!refining&&!lifting&&!finding&&
             <CloudRecognition key={active.id} pin={active} img={img}
-              save={claude=>edit({claude})}
+              provider={provider} chooseProvider={setProvider} save={aiResult=>edit({aiResult})}
               onLocal={semantic&&active.point&&!active.tag&&!active.comparing?compareAppearance:null}
               onBrand={name=>corrected(name)}
               onTag={text=>{corrected(text);edit({tag:true})}}
@@ -619,7 +620,7 @@ export default function LabelReader({profiles,Report}){
       <p>Hold a product to lift it from the background. Use Refine to zoom in and brush details in or out. Turn off Snap to edges for a plain brush. Save PNG keeps the background transparent. On the keyboard, aim with arrow keys and press Shift + Enter for a cutout.</p>
       <p>Tap a product or slide the closed eye over it and release. With a keyboard, use the arrows, Shift for fine movement, then Enter. The last 12 selections stay here until you clear or replace the photo.</p>
       <p>For a fabric or product label, photograph the tag up close and choose Read full tag. The English text reader downloads on first use.</p>
-      <p>Ask Claude prepares an image preview on your device. Sending it shares that selection with Anthropic through EthicalAlt. Including the full photo also shares the background and tap location. Check each suggestion before looking up a company.</p>
+      <p>Ask AI prepares a preview on your device. Copy it into your own chat or, when connected, send it through EthicalAlt to the provider you choose. The full photo includes the background. A direct check with both images also sends your tap location. Check each suggestion before looking up a company.</p>
       <p>Item suggestions cover a limited set of products and can be wrong. Search links use only the description you see. The archive and maker links do not establish current ethical performance.</p>
     </details>
   </div></div></main>;
