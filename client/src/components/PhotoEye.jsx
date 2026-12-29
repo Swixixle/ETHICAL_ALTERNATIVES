@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 
+import {Outline} from './ProductCutout.jsx';
+
 const keep=n=>Math.min(1,Math.max(0,n));
 const origin={x:.5,y:.5};
 
@@ -13,22 +15,39 @@ export function Eye({open}){
 
 // The pointer position always refers to original photo pixels. The badge is
 // inset at the edges only for display. A drag repositions the eye, never crops.
-export default function PhotoEye({photo,img,active,onReady,onPoint,fail}){
+export default function PhotoEye({photo,img,active,onReady,onPoint,onLift,lifting,fail}){
   const [ratio,setRatio]=useState(0);
   const [aim,setAim]=useState(null);
   const down=useRef(null),keyboard=useRef(false);
+  const [holding,setHolding]=useState(false);
+  const liftRef=useRef(onLift);
+  liftRef.current=onLift;
+  useEffect(()=>()=>{
+    clearTimeout(down.current?.timer);
+    down.current=null;
+  },[]);
+  function cancel(){
+    clearTimeout(down.current?.timer);
+    down.current=null;setHolding(false);setAim(null);
+  }
   const point=e=>{
     const r=e.currentTarget.getBoundingClientRect();
     return {x:keep((e.clientX-r.left)/r.width),y:keep((e.clientY-r.top)/r.height)};
   };
-  const pos=aim||active.point||origin;
-  const open=!aim&&!!active.point;
+  const pos=aim||lifting?.point||active.point||origin;
+  const open=!aim&&!!(lifting||active.point);
+  const outline=lifting?lifting.quick:active.cutout;
   useEffect(()=>{setAim(null)},[active.id]);
   function inspect(p){
     setAim(null);
     onPoint(p);
   }
   function onKey(e){
+    if(e.shiftKey&&e.key==='Enter'&&ratio){
+      e.preventDefault();
+      if(!e.repeat){setAim(null);onLift(pos)}
+      return;
+    }
     const step=e.shiftKey?.01:.045;
     const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
     if(!delta||!ratio)return;
@@ -37,34 +56,52 @@ export default function PhotoEye({photo,img,active,onReady,onPoint,fail}){
     setAim({x:keep(pos.x+delta[0]),y:keep(pos.y+delta[1])});
   }
   return <button type="button" className="lens-photo eye-stage" style={{maxWidth:ratio?Math.round(ratio*57)+'svh':undefined}}
-    aria-label="Inspect a product. Point and click, or move with arrow keys and press Enter." aria-pressed={open}
-    onKeyDown={onKey}
+    aria-label="Inspect a product. Point and click, or move with arrow keys and press Enter. Hold or press Shift and Enter for a cutout." aria-pressed={open}
+    onKeyDown={onKey} onContextMenu={e=>e.preventDefault()}
     onClick={e=>{if(e.detail===0&&ratio)inspect(pos)}}
     onPointerDown={e=>{
       if(!ratio||e.isPrimary===false||e.button!==0)return;
       keyboard.current=false;
-      down.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);setAim(point(e));
+      cancel();
+      const p=point(e);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setAim(p);setHolding(true);
+      const start=down.current={id:e.pointerId,x:e.clientX,y:e.clientY};
+      start.timer=setTimeout(()=>{
+        if(start!==down.current)return;
+        start.lifted=true;
+        setHolding(false);setAim(null);liftRef.current(p);
+      },440);
     }}
     onPointerMove={e=>{
       if(e.isPrimary===false||!ratio)return;
-      if(e.pointerType==='touch'&&down.current!==e.pointerId)return;
+      const start=down.current;
+      if(e.pointerType==='touch'&&start?.id!==e.pointerId)return;
+      if(start?.lifted)return;
+      if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10){
+        clearTimeout(start.timer);setHolding(false);
+      }
       keyboard.current=false;
       const next=point(e);
       if(open&&down.current===null&&Math.hypot(next.x-pos.x,next.y-pos.y)<.008)return;
       setAim(next);
     }}
     onPointerUp={e=>{
-      if(down.current!==e.pointerId)return;
-      down.current=null;inspect(point(e));
+      if(down.current?.id!==e.pointerId)return;
+      const held=down.current.lifted;
+      cancel();
+      if(!held)inspect(point(e));
     }}
-    onPointerCancel={()=>{down.current=null;setAim(null)}}
+    onPointerCancel={cancel} onLostPointerCapture={e=>{if(down.current?.id===e.pointerId)cancel()}}
     onPointerLeave={()=>{if(down.current===null&&!keyboard.current)setAim(null)}}
-    onBlur={()=>{keyboard.current=false;setAim(null)}}>
+    onBlur={()=>{keyboard.current=false;cancel()}}>
     <img ref={img} draggable={false} src={photo.url} onLoad={e=>{
       setRatio(e.target.naturalWidth/e.target.naturalHeight);onReady(e.target);
     }} onError={fail} alt={photo.demo?'A folded sweatshirt, canvas bag and tablet with wordless logos':'Your selected photo'}/>
-    {ratio>0&&<span className="eye-target" style={{left:'clamp(21px,'+pos.x*100+'%,100% - 21px)',top:'clamp(21px,'+pos.y*100+'%,100% - 21px)'}}>
+    {outline&&<Outline mask={outline}/>}
+    {ratio>0&&<span className={'eye-target'+(holding?' is-holding':'')+(lifting?' is-lifting':'')+(active.cutout&&!aim&&!lifting?' over-subject':'')} style={{left:'clamp(21px,'+pos.x*100+'%,100% - 21px)',top:'clamp(21px,'+pos.y*100+'%,100% - 21px)'}}>
       <Eye open={open}/>
+      {(holding||lifting)&&<svg className="hold-ring" viewBox="0 0 48 48" aria-hidden="true"><circle pathLength="100" cx="24" cy="24" r="22"/></svg>}
     </span>}
   </button>;
 }

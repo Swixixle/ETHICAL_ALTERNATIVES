@@ -50,7 +50,7 @@ function release() {
 // Single-flight so two taps cannot hold two copies of the weights. Aborting
 // also interrupts an in-flight download or a long-running WASM evaluation.
 export async function semanticBrands(canvas, {
-  signal, onProgress, point = {x: .5, y: .5}
+  signal, onProgress, onItem, point = {x: .5, y: .5}
 } = {}) {
   signal?.throwIfAborted();
   const images = views(canvas, point);
@@ -80,11 +80,14 @@ export async function semanticBrands(canvas, {
     worker.onerror = worker.onmessageerror = fail;
     worker.onmessage = ({data}) => {
       if (data.progress) onProgress?.(data.progress);
-      else if (Array.isArray(data.results)) finish(null, data.results);
+      else if (Array.isArray(data.results)) {
+        if (data.item && onItem) onItem(data.item);
+        finish(null, data.results);
+      }
       else fail();
     };
     try {
-      worker.postMessage(images, images.map(t => t.buffer));
+      worker.postMessage({images, item: !!onItem}, images.map(t => t.buffer));
     } catch { fail(); }
   });
 }

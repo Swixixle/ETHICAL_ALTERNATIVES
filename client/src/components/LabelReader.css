@@ -73,7 +73,7 @@
 .lens-capture{gap:9px 12px}
 .lens-capture .lens-link{padding:0 4px}
 
-/* One eye follows the pointer. No mask, bounding box or numbered overlays. */
+/* The eye tracks the pointer above the product outline. */
 .lens .eye-stage{appearance:none;display:block;padding:0;border:0;background:none;line-height:0;cursor:none;touch-action:none;isolation:isolate;-webkit-tap-highlight-color:transparent}
 .lens .eye-stage:focus-visible{outline:3px solid #ffd27d;outline-offset:-4px}
 .eye-stage img,.eye-stage svg,.eye-target{pointer-events:none}
@@ -118,3 +118,50 @@
 .photo-camera::backdrop{background:#080705d9}
 .photo-camera video{display:block;width:100%;max-height:63svh;min-height:150px;object-fit:contain;background:#0b0a09;border-radius:9px}
 .photo-camera .lens-note{margin:10px 0 14px}
+
+.eye-target.over-subject{opacity:0;transition:opacity .25s ease .3s}
+.hold-ring{position:absolute;width:54px;height:54px;left:-5px;top:-5px;transform:rotate(-90deg);overflow:visible;fill:none;stroke:#fff7d7;stroke-width:3px;stroke-linecap:round;stroke-dasharray:100;animation:hold-fill .44s linear both}
+.is-lifting .hold-ring{stroke-dasharray:64 36;animation:hold-turn .8s linear infinite}
+@keyframes hold-fill{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes hold-turn{to{transform:rotate(270deg)}}
+.lift-outline,.lift-brush{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.eye-stage .lift-outline{animation:cut-show .24s ease-out both}
+@keyframes cut-show{from{opacity:0}to{opacity:1}}
+.cut-tools{margin-top:12px;border-radius:13px;border:1px solid #514735;padding:12px 15px;background:#1e1c18}
+.cut-info,.cut-busy{display:flex;gap:12px;align-items:center}
+.cut-info>div{min-width:0;overflow-wrap:anywhere}
+.cut-info strong{font:600 17px/1.25 system-ui,sans-serif}
+.cut-info small{display:block;color:#c7bfac;line-height:1.35;font-size:13px;margin-top:3px}
+.cut-info .cut-close,.cut-busy .lens-link{margin-left:auto}
+.cut-info .cut-close{font-size:25px;min-width:32px}
+.cut-busy{font-size:14px;margin:6px 0;color:#f3dba6}
+.cut-tools .lens-actions{margin-top:11px;gap:7px 20px}
+.cut-tools .lens-link{min-height:42px}
+.cut-tools a.lens-btn{text-decoration:none}
+.cut-thumb,.cut-preview img{background:repeating-conic-gradient(#403e38 0% 25%,#34332f 25% 50%) 0 / 16px 16px}
+.cut-thumb{border:1px solid #645a45;display:block;flex:none;width:64px;height:64px;padding:4px;border-radius:8px}
+.cut-thumb img{width:100%;height:100%;object-fit:contain}
+.cut-editor{width:min(94vw,800px);padding:12px 16px 17px;margin:auto;max-height:95svh;overflow:auto;background:#161513;color:#fff1cf;border:1px solid #625541;border-radius:16px;overscroll-behavior:contain}
+.cut-editor::backdrop{background:#090807e8}
+.cut-editor label{display:flex;gap:20px;align-items:center;font-size:14px}
+.cut-editor label input[type=range]{flex:1;max-width:360px;min-width:60px;height:42px;padding:0;accent-color:#fbbe56}
+.cut-editor .lens-actions{gap:10px 14px;margin:10px 0}
+.cut-work{position:relative;margin:10px auto;border-radius:7px;overflow:hidden;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
+.cut-work img,.cut-preview img{display:block;width:100%;height:auto}
+.cut-preview img{max-height:73svh;object-fit:contain}
+.lift-brush{cursor:crosshair;touch-action:none;pointer-events:auto}
+.lens .cut-action{justify-content:flex-start;gap:8px}
+.cut-action svg{flex:none}
+@media(max-width:480px){
+ .cut-tools{padding:10px}.cut-tools .lens-actions{gap:4px 14px}
+ .cut-tools .lens-link{font-size:14px}
+ .cut-tools .lens-btn{font-size:14px;padding:10px 12px}
+ .cut-info{gap:9px}.cut-info strong{font-size:15px}
+ .cut-info small{font-size:12px}.cut-thumb{width:55px;height:55px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hold-ring,.is-lifting .hold-ring,.eye-stage .lift-outline{animation:none}
+ .eye-target.over-subject{transition:none}
+}
+.lens-pins .cut-pin{max-width:32px;height:25px;object-fit:contain}
+.cut-busy .lens-link{flex:none}.cut-busy .lens-link+.lens-link{margin-left:0}

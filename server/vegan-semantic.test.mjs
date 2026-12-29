@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {embeddingSize, imageSize, imageTensor, semanticMatch, unit} from '../client/src/utils/semanticScores.js';
+import {embeddingSize, imageSize, imageTensor, semanticItem, semanticMatch, unit} from '../client/src/utils/semanticScores.js';
 import {semanticAvailable, semanticBrands} from '../client/src/utils/semanticVision.js';
 
 // Orthogonal test vocabulary with one generic rejection class. These tests
@@ -46,4 +46,14 @@ test('an unavailable worker does not trigger automatic image processing', async 
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(semanticBrands(null, {signal: controller.signal}), {name: 'AbortError'});
+});
+
+test('item suggestions stay independent of brand guesses and require two agreeing views',()=>{
+  const names=['shopping bag','tablet',null];
+  const a=view(.31,.22),b=view(.23,.32);
+  assert.equal(semanticItem([a,a],index,names),'shopping bag');
+  assert.equal(semanticItem([b,b],index,names),'tablet');
+  assert.equal(semanticItem([a,b],index,names),'');
+  assert.equal(semanticItem([a,view(.31,.22,.34)],index,names),'');
+  assert.equal(semanticItem([a,a],index,names.slice(1)),'');
 });

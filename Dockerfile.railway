@@ -23,6 +23,9 @@ RUN (npm install --prefix /opt/semantic --ignore-scripts --no-audit --no-fund --
       @huggingface/tokenizers@0.2.0 onnxruntime-node@1.22.0 onnxruntime-web@1.22.0 \
     && node /opt/semantic/scripts/build-semantic.mjs client/public/vision/clip-v1) \
     || { rm -rf client/public/vision/clip-v1; echo "WARNING: optional CLIP model unavailable. Local logo, barcode and text recognition remain enabled." >&2; }
+# Pin the single-tap model to the InteractiveSegmenter API in the runtime above.
+COPY scripts/build-subject.mjs ./scripts/
+RUN node scripts/build-subject.mjs
 COPY client/index.html client/vite.config.js ./client/
 COPY client/src ./client/src
 COPY client/public/ethicalalt-check.zip ./client/public/

@@ -420,7 +420,22 @@ const labels={
   'sunglass':'sunglasses','cowboy hat':'cowboy hat','sombrero':'hat','umbrella':'umbrella',
   'coffee mug':'coffee mug','cup':'cup','espresso':'coffee','water bottle':'water bottle',
   'beer bottle':'bottle','sweatband':'sweatband','sneaker':'sneakers','t-shirt':'t-shirt',
-  'laptop':'laptop','headphone':'headphones','cellular telephone':'mobile phone','watch':'watch'
+  'laptop':'laptop','headphone':'headphones','cellular telephone':'mobile phone','watch':'watch',
+  'shopping bag':'shopping bag','plastic bag':'plastic bag','mailbag':'bag','paper towel':'paper towels',
+  'desktop computer':'desktop computer',monitor:'monitor',notebook:'laptop',mouse:'computer mouse',
+  'computer keyboard':'keyboard','television':'television','remote control':'remote control',
+  'ipod':'music player','reflex camera':'camera',printer:'printer',loudspeaker:'speaker',
+  'beer glass':'glass','wine bottle':'wine bottle','pop bottle':'soda bottle','water jug':'jug',
+  'milk can':'milk can','carton':'carton','packet':'packet','pill bottle':'bottle','soap dispenser':'soap dispenser',
+  'hair spray':'hair spray','perfume':'perfume',lipstick:'lipstick','sunscreen':'sunscreen',
+  'bath towel':'towel',pillow:'pillow',vase:'vase',candle:'candle','table lamp':'lamp',
+  'flowerpot':'plant pot',bookcase:'bookcase','rocking chair':'chair','folding chair':'chair',
+  'frying pan':'frying pan','coffee maker':'coffee maker',toaster:'toaster',microwave:'microwave',
+  'electric fan':'fan','vacuum':'vacuum cleaner','electric guitar':'guitar','acoustic guitar':'guitar',
+  'teddy':'stuffed toy','soccer ball':'soccer ball','basketball':'basketball','tennis ball':'tennis ball',
+  'mountain bike':'bicycle','crash helmet':'helmet',screwdriver:'screwdriver',hammer:'hammer',
+  'ballpoint':'pen','book jacket':'book','digital watch':'watch','analog clock':'clock',
+  'digital clock':'clock'
 };
 let classifier;
 async function loadClassifier(){

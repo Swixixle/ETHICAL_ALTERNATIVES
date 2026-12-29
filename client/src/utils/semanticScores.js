@@ -61,3 +61,14 @@ export function semanticMatch(images, vectors, labels) {
     score: (a.score + b.score) / 2
   }];
 }
+
+// Classify the selected product independently. An ambiguous product category
+// must never cause a brand or parent company to be inferred.
+export function semanticItem(images,vectors,labels) {
+  if (images.length !== 2 || vectors.length !== labels.length * embeddingSize ||
+      !labels.includes(null) || labels.filter(Boolean).length < 2 || !vectors.every(Number.isFinite)) return '';
+  const [a,b]=images.map(img=>rank(img,vectors,labels));
+  if (a.brand!==b.brand || Math.min(a.score,b.score)<.215 ||
+      Math.min(a.background,b.background)<.012 || (a.margin+b.margin)/2<.012) return '';
+  return a.brand;
+}

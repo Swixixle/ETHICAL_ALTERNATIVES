@@ -51,6 +51,27 @@ for (const item of [
   ...Object.keys(groups).map(kind => 'a photo of generic ' + kind)
 ]) prompts.push([null, item, item]);
 
+// Score the object independently of the brand. A familiar bag or shoe can
+// be recognized even if its maker is unknown.
+const itemStart = prompts.length;
+const itemGroups = [
+  'sweatshirt|hoodie|T-shirt|button-up shirt|polo shirt|sports jersey|sweater|cardigan|tank top|blouse|sports bra|jacket|blazer|winter coat|vest|dress|skirt|jeans|trousers|leggings|shorts|socks|swimsuit|scarf|gloves|necktie|belt|baseball cap|beanie|sun hat',
+  'sneakers|boots|high heels|sandals|loafers|slippers|sunglasses|eyeglasses|watch|necklace|bracelet|ring|earrings',
+  'shopping bag|handbag|backpack|duffel bag|suitcase|wallet|fanny pack|lunch box|umbrella|gift box|cardboard box|shipping envelope',
+  'smartphone|tablet computer|laptop|computer monitor|computer keyboard|computer mouse|camera|headphones|earbuds|speaker|game controller|television|remote control|phone charger|power cable|battery|printer',
+  'coffee cup|mug|drinking glass|water bottle|soda can|beverage bottle|milk carton|bag of chips|cereal box|chocolate bar|candy|jar of food|can of food|yogurt container|coffee bag|pizza box|takeout container|bread|fruit|vegetable|burger|sandwich',
+  'shampoo bottle|lotion|perfume|lipstick|mascara|deodorant|toothbrush|toothpaste|razor|soap|detergent|spray bottle|tissue box|toilet paper|paper towels|diapers|medicine bottle|bandages|face mask',
+  'plate|bowl|fork|spoon|kitchen knife|frying pan|cooking pot|kettle|coffee maker|blender|toaster|microwave|refrigerator|vacuum cleaner|fan|chair|table|sofa|lamp|pillow|blanket|towel|plant pot|vase|candle|picture frame',
+  'book|notebook|pen|pencil|scissors|stuffed toy|doll|toy car|building blocks|board game|ball|tennis racket|bicycle|skateboard|helmet|guitar|drill|hammer|screwdriver|wrench|keys|car|pet food bag'
+];
+for (const group of itemGroups) for (const item of group.split('|')) {
+  const noun = item === 'shopping bag' ? 'shopping bag or canvas tote bag with handles' : item;
+  prompts.push([item, 'a photo of the ' + noun, 'a product photo of ' + noun + ' on a plain background']);
+}
+for (const negative of ['an unknown object', 'a logo', 'text', 'a face', 'a piece of fabric', 'a group of objects', 'a blank image']) {
+  prompts.push([null, negative, 'a photo of ' + negative]);
+}
+
 const [textBytes, imageBytes, tokenizerJson, tokenizerConfig] = await Promise.all([
   download('onnx/text_model_quantized.onnx', '73baab855d406190da9faa498cfedf65f15cf309f4cc7385b7b032e6d08e5c3a'),
   download('onnx/vision_model_quantized.onnx', '583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299'),
@@ -92,7 +113,8 @@ for (const file of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-
   await copyFile(join(dist, file), join(out, file));
 }
 await writeFile(join(out, 'vision.onnx'), imageBytes);
-await writeFile(join(out, 'labels.bin'), index);
+await writeFile(join(out, 'labels.bin'), index.subarray(0,itemStart*embeddingSize));
+await writeFile(join(out, 'items.bin'), index.subarray(itemStart*embeddingSize));
 await writeFile(join(out, 'LICENSE.txt'), `OpenAI CLIP, Q8 conversion by Xenova
 https://huggingface.co/Xenova/clip-vit-base-patch32/tree/${revision}
 Copyright (c) 2021 OpenAI
@@ -120,6 +142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `);
 await writeFile(join(out, 'manifest.json'), JSON.stringify({
-  version: 1, bytes: imageBytes.byteLength, revision, brands, labels: prompts.map(p => p[0])
+  version: 1, bytes: imageBytes.byteLength, revision, brands, labels: prompts.slice(0,itemStart).map(p => p[0]),
+  items: prompts.slice(itemStart).map(p => p[0])
 }));
 console.log('On-device CLIP ready:', brands, 'brand candidates');
